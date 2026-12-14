@@ -6,11 +6,13 @@ import {
   DEFAULT_SERVER_LIMITS,
   FILES_ROOT,
   type AdapterCapabilities,
+  type Activity,
   type Allocation,
   type Backup,
   type ConsoleLine,
   type CreateBackup,
   type CreateDatabase,
+  type CreateSchedule,
   type CreateServer,
   type CreateSubuser,
   type Database,
@@ -23,12 +25,15 @@ import {
   type PanelScope,
   type PermissionGroup,
   type ResourceUsage,
+  type Schedule,
+  type ScheduleAction,
   type Server,
   type Software,
   type SoftwareGroup,
   type SoftwareVariable,
   type Startup,
   type Subuser,
+  type UpdateSchedule,
   type UpdateServer,
   type UpdateNode,
   type UpdateStartup,
@@ -60,6 +65,50 @@ type CalagopusServerFeatureLimits = {
   backups?: number;
   schedules?: number;
 };
+
+type CalagopusTask = {
+  action: string;
+  payload?: string;
+  time_offset?: number;
+  sequence_id?: number;
+  continue_on_failure?: boolean;
+};
+
+type CalagopusCron = {
+  minute: string;
+  hour: string;
+  day_of_month: string;
+  month: string;
+  day_of_week: string;
+};
+
+type CalagopusSchedule = {
+  id: number;
+  name: string;
+  cron: CalagopusCron | string;
+  is_active?: boolean;
+  enabled?: boolean;
+  last_run_at?: string | null;
+  next_run_at?: string | null;
+  tasks?: CalagopusTask[];
+  relationships?: {
+    tasks?: { data?: Array<{ attributes: CalagopusTask }> };
+  };
+};
+
+type CalagopusActivity = {
+  id: number | string;
+  event: string;
+  description?: string;
+  ip_address?: string | null;
+  timestamp?: string;
+  actor?: string | { username?: string; email?: string };
+  relationships?: {
+    actor?: { attributes?: { username?: string; email?: string } };
+  };
+};
+
+const POWER_ACTIONS = new Set(["start", "stop", "restart", "kill"]);
 
 type CalagopusServer = {
   uuid: string;
@@ -307,14 +356,14 @@ export class Calagopus extends Adapter {
       power: true,
     },
     console: { commands: true, history: true, websocket: true },
-    files: { read: true, write: true, upload: true, manage: false },
+    files: { read: true, write: true, upload: true, manage: true },
     allocations: true,
     backups: true,
     databases: true,
-    schedules: false,
+    schedules: true,
     startup: true,
     subusers: true,
-    activities: false,
+    activities: true,
     resources: true,
     accounts: { link: true, create: true, delete: true },
     nodes: { list: true, update: true },
@@ -1060,6 +1109,170 @@ export class Calagopus extends Adapter {
       uptime: resources.uptime,
       state: STATUS_MAP[resources.state] ?? "unknown",
     };
+  }
+
+  #scheduleCron(schedule: CalagopusSchedule): string {
+    if (typeof schedule.cron === "string") return schedule.cron;
+    const { minute, hour, day_of_month, month, day_of_week } = schedule.cron;
+    return [minute, hour, day_of_month, month, day_of_week].join(" ");
+  }
+
+  #parseCron(cron: string): CalagopusCron {
+    const [minute = "*", hour = "*", day_of_month = "*", month = "*", day_of_week = "*"] =
+      cron.trim().split(/\s+/);
+    return { minute, hour, day_of_month, month, day_of_week };
+  }
+
+  #actionTask(action: ScheduleAction): CalagopusTask {
+    if (POWER_ACTIONS.has(action)) {
+      return { action: "power", payload: action, sequence_id: 1 };
+    }
+    if (action === "backup run") {
+      return { action: "backup", payload: "", sequence_id: 1 };
+    }
+    return { action: "command", payload: action, sequence_id: 1 };
+  }
+
+  #taskAction(task?: CalagopusTask): ScheduleAction {
+    if (!task) return "start";
+    if (task.action === "power") return task.payload || "start";
+    if (task.action === "backup") return "backup run";
+    if (task.action === "command") return task.payload || "";
+    return task.action;
+  }
+
+  #scheduleTasks(schedule: CalagopusSchedule): CalagopusTask[] {
+    if (Array.isArray(schedule.tasks)) return schedule.tasks;
+    return (schedule.relationships?.tasks?.data ?? []).map((entry) => entry.attributes);
+  }
+
+  #toSchedule(schedule: CalagopusSchedule): Schedule {
+    const task = this.#scheduleTasks(schedule)[0];
+    return {
+      id: String(schedule.id),
+      name: schedule.name,
+      cron: this.#scheduleCron(schedule),
+      action: this.#taskAction(task),
+      enabled: schedule.is_active ?? schedule.enabled ?? true,
+      lastRun: schedule.last_run_at ?? null,
+      nextRun: schedule.next_run_at ?? "",
+      actions: ["toggle", "delete"],
+    };
+  }
+
+  async #findSchedule(id: string, scheduleId: string): Promise<Schedule | null> {
+    const schedules = await this.listSchedules(id);
+    return schedules.find((schedule) => schedule.id === scheduleId) ?? null;
+  }
+
+  async #rawSchedule(id: string, scheduleId: string): Promise<CalagopusSchedule | null> {
+    try {
+      const response = await this.request<Record<string, unknown>>(
+        `/api/client/servers/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}?include=tasks`,
+      );
+      return ((response.schedule as CalagopusSchedule | undefined) ??
+        (response.data as CalagopusSchedule | undefined) ??
+        (response as unknown as CalagopusSchedule)) as CalagopusSchedule;
+    } catch {
+      return null;
+    }
+  }
+
+  override async listSchedules(id: string): Promise<Schedule[]> {
+    const schedules = await this.#list<CalagopusSchedule>(
+      `/api/client/servers/${encodeURIComponent(id)}/schedules?include=tasks`,
+      "schedules",
+    );
+    return schedules.map((schedule) => this.#toSchedule(schedule));
+  }
+
+  override async createSchedule(id: string, input: CreateSchedule): Promise<Schedule> {
+    const response = (await (
+      await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/schedules`, "POST", {
+        name: input.name,
+        is_active: input.enabled ?? true,
+        only_when_online: false,
+        cron: this.#parseCron(input.cron),
+        tasks: [this.#actionTask(input.action)],
+      })
+    ).json()) as { schedule?: CalagopusSchedule } & Partial<CalagopusSchedule>;
+
+    const created = response.schedule ?? (response as CalagopusSchedule);
+    if (created?.id !== undefined) {
+      const found = await this.#findSchedule(id, String(created.id));
+      if (found) return found;
+      return this.#toSchedule(created);
+    }
+
+    throw new AdapterError("The schedule could not be created.", "UNKNOWN");
+  }
+
+  override async updateSchedule(
+    id: string,
+    scheduleId: string,
+    input: UpdateSchedule,
+  ): Promise<Schedule> {
+    const current = await this.#findSchedule(id, scheduleId);
+    const raw = current ? await this.#rawSchedule(id, scheduleId) : null;
+    const existingTasks = raw
+      ? this.#scheduleTasks(raw).map((task, index) => ({
+          ...task,
+          sequence_id: task.sequence_id ?? index + 1,
+        }))
+      : [];
+
+    await this.#jsonRequest(
+      `/api/client/servers/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}`,
+      "POST",
+      {
+        name: input.name ?? current?.name ?? "Schedule",
+        is_active: input.enabled ?? current?.enabled ?? true,
+        only_when_online: false,
+        cron: this.#parseCron(input.cron ?? current?.cron ?? "* * * * *"),
+        tasks: input.action ? [this.#actionTask(input.action)] : existingTasks,
+      },
+    );
+
+    const updated = await this.#findSchedule(id, scheduleId);
+    if (!updated) {
+      throw new AdapterError("Schedule was not found", "NOT_FOUND");
+    }
+    return updated;
+  }
+
+  override async deleteSchedule(id: string, scheduleId: string): Promise<void> {
+    await this.#jsonRequest(
+      `/api/client/servers/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}`,
+      "DELETE",
+      undefined,
+    );
+  }
+
+  override async listActivities(id: string): Promise<Activity[]> {
+    const activities = await this.#list<CalagopusActivity>(
+      `/api/client/servers/${encodeURIComponent(id)}/activity`,
+      "activities",
+    );
+
+    return activities.map((activity) => {
+      const actorAttributes = activity.relationships?.actor?.attributes;
+      const actorValue =
+        actorAttributes?.username ??
+        actorAttributes?.email ??
+        (typeof activity.actor === "string"
+          ? activity.actor
+          : (activity.actor?.username ?? activity.actor?.email)) ??
+        "System";
+
+      return {
+        id: String(activity.id),
+        actor: actorValue,
+        event: activity.event,
+        detail: activity.description ?? "",
+        ip: activity.ip_address ?? "",
+        timestamp: activity.timestamp ?? new Date(0).toISOString(),
+      };
+    });
   }
 
   override async getStartup(id: string): Promise<Startup> {

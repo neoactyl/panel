@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { Adapter, AdapterError, FILES_ROOT } from "#lib/adapter/sdk.ts";
 import type {
   Activity,
@@ -17,6 +18,7 @@ import type {
   PanelActionRequest,
   PanelActionResult,
   PanelBlueprint,
+  PanelPrompt,
   PanelScope,
   PermissionGroup,
   ResourceUsage,
@@ -356,9 +358,64 @@ export class MockAdapter extends Adapter {
     };
   }*/
 
+  override async getPanelPrompts(
+    scope: PanelScope,
+    serverId?: string,
+    context?: { output?: string },
+  ): Promise<PanelPrompt[]> {
+    if (scope !== "server" || !serverId) return [];
+
+    const output = context?.output;
+    if (
+      output &&
+      !/you need to agree to the eula|go to eula\.txt|agree to the eula/i.test(output)
+    ) {
+      return [];
+    }
+
+    const content = this.#locate(serverId, "/eula.txt")?.content ?? null;
+    if (content !== null && /eula\s*=\s*true/i.test(content)) return [];
+    if (!output && content === null) return [];
+
+    return [
+      {
+        id: `minecraft-eula:${serverId}`,
+        scope: "server",
+        serverId,
+        title: "Minecraft EULA required",
+        message:
+          "This server stopped because the Minecraft EULA has not been accepted. You must agree to the Minecraft EULA before it can start.",
+        tone: "warning",
+        link: {
+          label: "Minecraft EULA",
+          href: "https://www.minecraft.net/en-us/eula",
+        },
+        confirmLabel: "Accept & start",
+        cancelLabel: "Later",
+        actionId: "accept",
+        dismissible: true,
+      },
+    ];
+  }
+
   override async runPanelAction(
     request: PanelActionRequest,
   ): Promise<PanelActionResult> {
+    if (
+      request.scope === "server" &&
+      request.serverId &&
+      request.promptId?.startsWith("minecraft-eula") &&
+      request.actionId === "accept"
+    ) {
+      await this.writeFile(request.serverId, "/eula.txt", "eula=true\n");
+      try {
+        await this.startServer(request.serverId);
+      } catch {
+        /* already running */
+      }
+      return { message: "EULA accepted. Starting server.", refresh: true };
+    }
+
     if (request.pageId === "blueprint-app" && request.actionId === "redirect") {
       return {
         prompt: {
@@ -1044,6 +1101,13 @@ export class MockAdapter extends Adapter {
 
   override async readFile(id: string, path: string): Promise<string> {
     return this.#locate(id, path)?.content ?? "";
+  }
+
+  override async getFileDownloadUrl(id: string, path: string): Promise<string | null> {
+    const entry = this.#locate(id, path);
+    if (!entry || entry.type === "dir") return null;
+    const content = entry.content ?? "";
+    return `data:application/octet-stream;base64,${Buffer.from(content, "utf8").toString("base64")}`;
   }
 
   override async writeFile(

@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { WebSocket } from "ws";
 import { FetchTimeoutError, fetchWithTimeout } from "#lib/http.ts";
 import {
   Adapter,
@@ -380,8 +381,8 @@ export class Pterodactyl extends Adapter {
         suspend: true,
         power: client,
       },
-      console: { commands: client, history: false, websocket: client },
-      files: { read: client, write: client, upload: client, manage: false },
+      console: { commands: client, history: client, websocket: client },
+      files: { read: client, write: client, upload: client, manage: client },
       allocations: client,
       backups: client,
       databases: client,
@@ -1375,6 +1376,107 @@ export class Pterodactyl extends Adapter {
     }
 
     return usage;
+  }
+
+  override async getConsole(id: string): Promise<ConsoleLine[]> {
+    if (!this.#clientToken) {
+      this.unsupported("getConsole");
+    }
+
+    const credentials = await this.getWebsocket(id);
+
+    return new Promise<ConsoleLine[]>((resolve, reject) => {
+      const lines: ConsoleLine[] = [];
+      let settled = false;
+      let socket: WebSocket;
+
+      try {
+        socket = new WebSocket(credentials.url);
+      } catch {
+        reject(new AdapterError("Unable to connect to the server console.", "NETWORK"));
+        return;
+      }
+
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try {
+          socket.terminate();
+        } catch {
+          /* already closed */
+        }
+        resolve(lines.slice(-200));
+      };
+
+      const fail = () => {
+        if (settled) return;
+        if (lines.length > 0) {
+          finish();
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        reject(new AdapterError("Unable to connect to the server console.", "NETWORK"));
+      };
+
+      const timer = setTimeout(finish, 4000);
+
+      socket.on("open", () => {
+        try {
+          socket.send(JSON.stringify({ event: "auth", args: [credentials.token] }));
+        } catch {
+          /* the error handler settles */
+        }
+      });
+
+      socket.on("message", (data) => {
+        let payload: { event?: string; args?: unknown[] } | null = null;
+        try {
+          payload = JSON.parse(String(data)) as { event?: string; args?: unknown[] };
+        } catch {
+          return;
+        }
+
+        const args = Array.isArray(payload?.args) ? payload.args.map(String) : [];
+
+        if (payload?.event === "auth success") {
+          try {
+            socket.send(JSON.stringify({ event: "send logs", args: [] }));
+            socket.send(JSON.stringify({ event: "send stats", args: [] }));
+          } catch {
+            /* the close handler settles */
+          }
+          return;
+        }
+
+        if (payload?.event === "console output" || payload?.event === "install output") {
+          for (const raw of args.join("").replace(/\r/g, "").split("\n")) {
+            const clean = raw.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").trimEnd();
+            if (!clean) continue;
+            const match = clean.match(/^\[(\d{2}:\d{2}:\d{2})\]\s*(.*)$/);
+            const body = match?.[2] ?? clean;
+            const level: ConsoleLine["level"] = /\/ERROR\]|ERROR/.test(body)
+              ? "ERROR"
+              : /\/WARN\]|WARN/.test(body)
+                ? "WARN"
+                : "INFO";
+            lines.push({ time: match?.[1] ?? "", level, text: body });
+            if (lines.length > 1000) lines.splice(0, lines.length - 1000);
+          }
+          return;
+        }
+
+        if (payload?.event === "stats" && lines.length > 0) {
+          finish();
+        }
+      });
+
+      socket.on("error", fail);
+      socket.on("close", () => {
+        if (!settled && lines.length > 0) finish();
+      });
+    });
   }
 
   override async getWebsocket(id: string): Promise<WebsocketCredentials> {

@@ -127,6 +127,7 @@
 	};
 
 	let consoleEl = $state<HTMLDivElement | null>(null);
+	let historySynced = false;
 
 	$effect(() => {
 		panel.lines.length;
@@ -146,7 +147,10 @@
 			.then(async (lines) => {
 				if (cancelled) return;
 
-				if (!panel.lines.length) panel.syncLines(lines);
+				if (!panel.lines.length && lines.length) {
+					panel.syncLines(lines);
+					historySynced = true;
+				}
 
 				// A server that stopped for the EULA only reports it in its
 				// history, before the websocket (or this page) was opened.
@@ -250,6 +254,10 @@
 				switch (payload.event) {
 					case 'ready':
 						streamReady = true;
+						if (historySynced) {
+							panel.syncLines([]);
+							historySynced = false;
+						}
 						break;
 					case 'console output':
 					case 'install output':

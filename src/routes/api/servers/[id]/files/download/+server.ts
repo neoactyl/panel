@@ -45,6 +45,8 @@ const assertSafeFinalUrl = (raw: string) => {
     panelHostname = "";
   }
 
+  if (parsed.protocol === "data:") return;
+
   const isPanelHost = parsed.hostname.toLowerCase() === panelHostname;
   if (!isPanelHost && (parsed.protocol !== "https:" || isPrivateHostname(parsed.hostname))) {
     error(502, { message: "The download was redirected to an unsafe address." });

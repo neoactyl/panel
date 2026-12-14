@@ -1,3 +1,5 @@
+import type { AddressInfo } from "node:net";
+import { WebSocketServer } from "ws";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdapterError } from "#lib/adapter/sdk.ts";
 import { Pterodactyl } from "./pterodactyl.ts";
@@ -150,7 +152,73 @@ describe("Pterodactyl adapter", () => {
 
     expect(withoutClient.capabilities.servers.power).toBe(false);
     expect(withoutClient.capabilities.files.read).toBe(false);
+    expect(withoutClient.capabilities.files.manage).toBe(false);
+    expect(withoutClient.capabilities.console.history).toBe(false);
     expect(withClient.capabilities.servers.power).toBe(true);
     expect(withClient.capabilities.files.read).toBe(true);
+    expect(withClient.capabilities.files.manage).toBe(true);
+    expect(withClient.capabilities.console.history).toBe(true);
   });
-});
+
+  it("collects console history over a short-lived websocket", async () => {
+    const wss = new WebSocketServer({ port: 0 });
+    const port = (wss.address() as AddressInfo).port;
+
+    wss.on("connection", (socket) => {
+      socket.on("message", (raw) => {
+        const message = JSON.parse(String(raw)) as { event?: string };
+        if (message.event === "auth") {
+          socket.send(JSON.stringify({ event: "auth success", args: [] }));
+        }
+        if (message.event === "send logs") {
+          socket.send(
+            JSON.stringify({
+              event: "console output",
+              args: [
+                "[12:00:01] [Server/INFO]: Server started\n[12:00:02] [Server/WARN]: Low memory\n",
+              ],
+            }),
+          );
+          socket.send(JSON.stringify({ event: "stats", args: ["{}"] }));
+        }
+      });
+    });
+
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = new URL(String(input));
+          return route(url, {
+            "/api/application/servers": () =>
+              json({
+                data: [{ attributes: serverAttributes }],
+                meta: { pagination: { total_pages: 1 } },
+              }),
+            "/api/client/servers/abc12345/websocket": () =>
+              json({
+                data: { socket: `ws://127.0.0.1:${port}`, token: "ws-token" },
+              }),
+          });
+        }),
+      );
+
+      const adapter = new Pterodactyl(
+        "https://panel.example.com",
+        "ptla_application",
+        "ptlc_client",
+      );
+
+      await adapter.getServers();
+      const lines = await adapter.getConsole("7");
+
+      expect(lines).toEqual([
+        { time: "12:00:01", level: "INFO", text: "[Server/INFO]: Server started" },
+        { time: "12:00:02", level: "WARN", text: "[Server/WARN]: Low memory" },
+      ]);
+    } finally {
+      for (const client of wss.clients) client.terminate();
+      await new Promise<void>((resolve) => wss.close(() => resolve()));
+    }
+  });
+ });
