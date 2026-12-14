@@ -82,6 +82,14 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Make package public
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GHCR_ADMIN_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          PACKAGE_NAME="${IMAGE_NAME##*/}"
+          gh api -X PATCH "/user/packages/container/${PACKAGE_NAME}/visibility" -H "Accept: application/vnd.github+json" -f visibility=public || echo "::warning::Could not set the package public via the API. Set it once in the package settings (Packages -> ${PACKAGE_NAME} -> Settings -> Change visibility -> Public), or store a PAT with admin access as the GHCR_ADMIN_TOKEN secret."
+
       # Sign the resulting Docker image digest except on PRs.
       # This will only write to the public Rekor transparency log when the Docker
       # repository is public to avoid leaking data.  If you would like to publish
