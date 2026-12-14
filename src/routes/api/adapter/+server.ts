@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { error, json } from "@sveltejs/kit";
 import { AdapterError } from "#lib/adapter/sdk.ts";
 import { getUserAdapter } from "#lib/server/panel/adapter.ts";
@@ -65,7 +66,6 @@ const ALLOWED = new Set([
   "compressFiles",
   "decompressFile",
   "uploadFiles",
-  "downloadToServer",
 ]);
 
 const buckets = new Map<string, { count: number; reset: number }>();
@@ -90,7 +90,6 @@ const FEATURE_FOR_METHOD: Record<string, string> = {
   compressFiles: "filemanager",
   decompressFile: "filemanager",
   uploadFiles: "filemanager",
-  downloadToServer: "filemanager",
   listDatabases: "databases",
   createDatabase: "databases",
   deleteDatabase: "databases",
@@ -129,6 +128,13 @@ const RESOURCE_FIELDS = [
 
 const allow = (userId: string) => {
   const now = Date.now();
+
+  if (buckets.size > 1000) {
+    for (const [key, bucket] of buckets) {
+      if (bucket.reset <= now) buckets.delete(key);
+    }
+  }
+
   const bucket = buckets.get(userId);
 
   if (!bucket || bucket.reset <= now) {
@@ -169,7 +175,31 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     error(429, "Too many panel requests. Try again shortly.");
   }
 
-  const body = (await request.json().catch(() => null)) as {
+  const readBodyText = async (): Promise<string> => {
+    const reader = request.body?.getReader();
+    if (!reader) return request.text();
+
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        error(413, "Request body is too large");
+      }
+      chunks.push(value);
+    }
+
+    return new TextDecoder().decode(
+      Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))),
+    );
+  };
+
+  const body = (await readBodyText()
+    .then((text) => (text ? JSON.parse(text) : null))
+    .catch(() => null)) as {
     method?: string;
     args?: unknown[];
   } | null;
@@ -235,7 +265,19 @@ export const POST: RequestHandler = async ({ request, locals }) => {
               ? 429
               : 400;
 
-      return json({ message: cause.message, code: cause.code }, { status });
+      console.error(`Adapter ${method} failed (${cause.code})`, cause.message);
+      const messages: Record<string, string> = {
+        NOT_FOUND: "Server or resource not found.",
+        UNAUTHORIZED: "You do not have access to this server.",
+        RATE_LIMITED: "The panel is rate limiting requests. Try again shortly.",
+        VALIDATION: "The request was invalid.",
+        UNSUPPORTED: "This operation is not supported by the connected panel."
+      };
+
+      return json(
+        { message: messages[cause.code] ?? "Panel request failed.", code: cause.code },
+        { status }
+      );
     }
 
     console.error("Adapter request failed", cause);

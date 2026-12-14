@@ -13,8 +13,16 @@ import { superValidate, message } from "sveltekit-superforms/server";
 import { zod4 } from "sveltekit-superforms/adapters";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals }) => {
+const PAGE_SIZE = 50;
+
+export const load: PageServerLoad = async ({ locals, url }) => {
   requireAdmin(locals);
+
+  const requestedPage = Math.max(1, Math.floor(Number(url.searchParams.get("page") ?? "1") || 1));
+  const [totalRow] = await db.select({ total: count() }).from(user);
+  const total = totalRow?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(requestedPage, totalPages);
 
   const [users, roleForm, banForm, deleteForm] = await Promise.all([
     db
@@ -28,13 +36,15 @@ export const load: PageServerLoad = async ({ locals }) => {
         createdAt: user.createdAt,
       })
       .from(user)
-      .orderBy(desc(user.createdAt)),
+      .orderBy(desc(user.createdAt))
+      .limit(PAGE_SIZE)
+      .offset((page - 1) * PAGE_SIZE),
     superValidate(zod4(roleSchema), { id: "role" }),
     superValidate(zod4(banSchema), { id: "ban" }),
     superValidate(zod4(deleteSchema), { id: "delete" }),
   ]);
 
-  return { users, roleForm, banForm, deleteForm };
+  return { users, roleForm, banForm, deleteForm, page, totalPages, total };
 };
 
 export const actions: Actions = {

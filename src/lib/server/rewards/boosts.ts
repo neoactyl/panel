@@ -1,7 +1,7 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull } from 'drizzle-orm';
 import { addCreditsWith } from '#lib/server/billing/credits.ts';
 import { account } from '#lib/server/db/auth.schema.ts';
-import { db } from '#lib/server/db/index.ts';
+import { db, withBusyRetry } from '#lib/server/db/index.ts';
 import { discordBoostReward } from '#lib/server/db/ops.ts';
 import { getDiscordRewardConfig } from '#lib/server/rewards/config.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
@@ -47,7 +47,26 @@ export const recordBoostReward = async (event: DiscordBoostEvent) => {
 	const userId = await linkedUserId(event.discordId);
 	const reward = config.boostRewardCoins;
 
-	const result = await db.transaction(async (tx) => {
+	const result = await withBusyRetry(() => db.transaction(async (tx) => {
+		const recent = await tx
+			.select({ creditedAt: discordBoostReward.creditedAt })
+			.from(discordBoostReward)
+			.where(
+				and(
+					eq(discordBoostReward.guildId, event.guildId),
+					eq(discordBoostReward.discordId, event.discordId),
+					isNotNull(discordBoostReward.creditedAt),
+					gte(discordBoostReward.creditedAt, new Date(Date.now() - 30 * 24 * 3600_000))
+				)
+			)
+			.orderBy(desc(discordBoostReward.creditedAt))
+			.limit(1)
+			.get();
+
+		if (recent) {
+			return { recorded: false as const, reason: 'recent_reward' as const };
+		}
+
 		const inserted = await tx
 			.insert(discordBoostReward)
 			.values({
@@ -101,7 +120,7 @@ export const recordBoostReward = async (event: DiscordBoostEvent) => {
 			reward,
 			userId
 		};
-	});
+	}));
 
 	if (result.recorded && !result.credited) {
 		logActivity({

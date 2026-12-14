@@ -8,6 +8,13 @@
       "when": 1793631543501,
       "tag": "0000_past_polaris",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797263451695,
+      "tag": "0001_lookup_indexes",
+      "breakpoints": true
     }
   ]
 }

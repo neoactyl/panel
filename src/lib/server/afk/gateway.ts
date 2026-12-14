@@ -1028,9 +1028,16 @@ export const attachAfkGateway = (
       if (connection.nextChallengeTimer)
         clearTimeout(connection.nextChallengeTimer);
       removeFromIndex(connection, byUser, byIp);
-      void postIngest(options, connection, "end", connection.lastSeq).catch(
-        () => undefined,
-      );
+      void (async () => {
+        if (connection.challenge) {
+          await postIngest(options, connection, "challenge-fail", connection.lastSeq, 0, {
+            reason: "abandoned",
+          }).catch(() => undefined);
+        }
+        await postIngest(options, connection, "end", connection.lastSeq).catch(
+          () => undefined,
+        );
+      })();
     });
 
     socket.on("error", () => {

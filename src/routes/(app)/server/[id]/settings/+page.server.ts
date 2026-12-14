@@ -11,7 +11,7 @@ import { CreditError } from "#lib/server/billing/credits.ts";
 import { formatTimeRemaining, getRenewalWindow } from "#lib/renewal-window.ts";
 import { toInt } from "#lib/server/forms.ts";
 import { getUserAdapter } from "#lib/server/panel/adapter.ts";
-import { resourceTotals } from "#lib/server/quota/resources.ts";
+import { quotaIsEnforced, resourceTotals, withUserQuotaLock } from "#lib/server/quota/resources.ts";
 import { getEffectiveQuota } from "#lib/server/quota/user.ts";
 import { logActivity } from "#lib/server/system/logs.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -48,7 +48,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       }
     : null;
 
-  const quotaEnforced = adapter.capabilities.accounts.link;
+  const quotaEnforced = quotaIsEnforced();
 
   if (!quotaEnforced || !adapter.capabilities.servers.update) {
     return { ...empty, billing: billingView };
@@ -131,7 +131,7 @@ export const actions: Actions = {
       );
     }
 
-    const quotaEnforced = adapter.capabilities.accounts.link;
+    const quotaEnforced = quotaIsEnforced();
 
     if (quotaEnforced) {
       const quota = await getEffectiveQuota(locals.user.id);
@@ -180,12 +180,48 @@ export const actions: Actions = {
     }
 
     try {
-      const server = await adapter.updateServer(params.id, {
-        cpu,
-        ram,
-        disk,
-        databases,
-        allocations,
+      const userId = locals.user.id;
+      const server = await withUserQuotaLock(userId, async () => {
+        if (quotaEnforced) {
+          const [freshServers, freshQuota] = await Promise.all([
+            adapter.getServers(),
+            getEffectiveQuota(userId),
+          ]);
+          const freshUsed = resourceTotals(
+            freshServers.filter((entry) => entry.id !== params.id),
+          );
+          const freshExceeded: string[] = [];
+          if (cpu > freshQuota.cpu - freshUsed.cpu) freshExceeded.push(`CPU ${cpu}%`);
+          if (ram > freshQuota.memory - freshUsed.memory) freshExceeded.push(`memory ${ram} MB`);
+          if (disk > freshQuota.disk - freshUsed.disk) freshExceeded.push(`disk ${disk} MB`);
+          if (
+            freshQuota.maxDatabases > 0 &&
+            databases > freshQuota.maxDatabases
+          ) {
+            freshExceeded.push(`${databases} databases`);
+          }
+          const freshExtraAllocations = Math.max(0, allocations - 1);
+          if (
+            freshQuota.maxAllocations > 0 &&
+            freshExtraAllocations > freshQuota.maxAllocations
+          ) {
+            freshExceeded.push(`${freshExtraAllocations} extra allocations`);
+          }
+          if (freshExceeded.length > 0) {
+            throw new AdapterError(
+              `These resources exceed your allocation: ${freshExceeded.join(", ")}.`,
+              "VALIDATION",
+            );
+          }
+        }
+
+        return adapter.updateServer(params.id, {
+          cpu,
+          ram,
+          disk,
+          databases,
+          allocations,
+        });
       });
 
       logActivity({

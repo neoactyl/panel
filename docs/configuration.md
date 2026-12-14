@@ -55,7 +55,7 @@ TURSO_AUTH_TOKEN=replace-with-the-token
 bun run db:migrate:prod
 ```
 
-Remote databases work with every `drizzle-kit` command (`db:push`, `db:generate`, `db:migrate`, and `db:studio`) because `drizzle.config.ts` detects `libsql://`, `https://`, and `wss://` URLs automatically. Use `db:push` only for development; production installations should apply the migrations in `drizzle/`.
+Remote databases work with every `drizzle-kit` command (`db:push`, `db:generate`, `db:migrate`, and `db:studio`) because `drizzle.config.ts` detects `libsql://`, `https://`, and `wss://` URLs automatically. Use `db:push` only for development; production installations should apply the migrations in `drizzle/`. The migrations own the auth, settings, and panel-link tables; the operational tables (credits, billing, storefront, and so on) are created and migrated idempotently by the app itself on first request, so a database provisioned only from `drizzle/` still needs one app start before it is complete.
 
 Turso's embedded replicas (a local file kept in sync with a remote primary) are not configured by Neoactyl. Use the direct `libsql://` URL so every web process and bot shard sees the same database.
 
@@ -82,6 +82,7 @@ Use a dedicated `SETTINGS_ENCRYPTION_KEY` in production. Changing it after panel
 | `DISCORD_EMBED_BOT`     | `true` (default) starts the bot in the web process. Set `false` when running the bot separately. |
 | `DISCORD_SHARD_COUNT`   | Total number of gateway shards. Must match across every bot process.                             |
 | `DISCORD_SHARD_IDS`     | Comma-separated shard IDs handled by this process. Defaults to `0`.                              |
+| `NEOACTYL_ALLOW_MOCK`   | Set to `1` to allow the mock demo adapter in production. Leave unset: the mock adapter is disabled in production and a missing panel configuration fails closed instead of silently falling back to it. |
 
 ### Runtime and proxy
 
@@ -132,3 +133,10 @@ Outgoing email is configured from `/admin/email`. The SMTP password is stored as
 Customised templates are stored as JSON on disk, never in the database. The file is written next to the SQLite database when `DATABASE_URL` uses a `file:` URL (for example `/data/email-templates.json` in the Docker setup), otherwise to `data/email-templates.json`. Set `EMAIL_TEMPLATES_FILE` to choose another path. Only templates that differ from the built-in defaults are stored, so back up that file if you want to keep your edits across container rebuilds. The process needs write access to the directory.
 
 Email is sent through `nodemailer`. The app supports implicit TLS (usually port 465), STARTTLS upgrade, and unauthenticated relays.
+
+## Secrets
+
+- `.env` is ignored by Git. Never commit real secrets.
+- Panel API tokens are encrypted at rest with `SETTINGS_ENCRYPTION_KEY` (or `BETTER_AUTH_SECRET` when no dedicated key is set).
+- Rotate the auth secret only when you accept that existing sessions will be invalidated.
+- If you run the Discord bot as a separate process, it needs the same `DATABASE_URL` and `BETTER_AUTH_SECRET` as the web process.

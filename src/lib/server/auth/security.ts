@@ -1,4 +1,4 @@
-import { and, eq, gte, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, sql } from 'drizzle-orm';
 import { fetchWithTimeout } from '#lib/http.ts';
 import { db } from '#lib/server/db/index.ts';
 import { activityLog } from '#lib/server/db/ops.ts';
@@ -36,7 +36,8 @@ const normalizeIp = (value: string): string => {
 };
 
 const isPrivateAddress = (ip: string): boolean => {
-	if (!ip || ip === 'unknown' || ip === '::1' || ip === '127.0.0.1') return true;
+	if (!ip || ip === 'unknown') return false;
+	if (ip === '::1' || ip === '127.0.0.1') return true;
 	if (ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('169.254.')) return true;
 	if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return true;
 	if (ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe80:')) return true;
@@ -49,6 +50,7 @@ export const checkVpnOrProxy = async (
 	ip: string
 ): Promise<{ blocked: boolean; reason?: string }> => {
 	if (!getBool('security.blockVpn')) return { blocked: false };
+	if (!ip || ip === 'unknown') return { blocked: false };
 	if (isPrivateAddress(ip)) return { blocked: false };
 
 	const cached = proxyCache.get(ip);
@@ -125,16 +127,43 @@ export const recordRegistration = (ip: string, userId: string, email: string) =>
 	});
 };
 
-export const assertLoginAllowed = (ip: string) => {
+export const assertLoginAllowed = async (ip: string) => {
 	const max = getNumber('security.maxFailedLogins');
 	if (max <= 0) return;
 
-	const windowMs = Math.max(1, getNumber('security.lockoutMinutes')) * 60 * 1000;
+	const windowMinutes = Math.max(1, getNumber('security.lockoutMinutes'));
+	const windowMs = windowMinutes * 60 * 1000;
 	const now = Date.now();
 	const recent = (failures.get(ip) ?? []).filter((at) => now - at < windowMs);
 	failures.set(ip, recent);
 
-	if (recent.length >= max) {
+	let persisted = 0;
+	try {
+		const since = new Date(now - windowMs);
+		const [lastSuccess] = await db
+			.select({ at: sql<Date | null>`max(${activityLog.createdAt})` })
+			.from(activityLog)
+			.where(and(eq(activityLog.action, 'auth.login.success'), eq(activityLog.ip, ip)));
+
+		const conditions = [
+			eq(activityLog.action, 'auth.login.failed'),
+			eq(activityLog.ip, ip),
+			gte(activityLog.createdAt, since)
+		];
+		if (lastSuccess?.at) conditions.push(gt(activityLog.createdAt, new Date(lastSuccess.at)));
+
+		const rows = await db
+			.select({ id: activityLog.id })
+			.from(activityLog)
+			.where(and(...conditions))
+			.limit(max);
+		persisted = rows.length;
+	} catch {
+	}
+
+	const attempts = Math.max(recent.length, persisted);
+
+	if (attempts >= max) {
 		const oldest = recent[0] ?? now;
 		const unlockIn = Math.ceil((windowMs - (now - oldest)) / 60000);
 		throw new SecurityError(
@@ -162,4 +191,10 @@ export const recordLoginFailure = (ip: string, email: string) => {
 
 export const clearLoginFailures = (ip: string) => {
 	failures.delete(ip);
+	logActivity({
+		action: 'auth.login.success',
+		severity: 'info',
+		message: 'Successful sign-in.',
+		ip
+	});
 };

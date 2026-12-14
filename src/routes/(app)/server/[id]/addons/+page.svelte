@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeExternalUrl } from '#lib/client/url-policy.ts';
 	import { enhance } from '$app/forms';
 	import IconSearch from '@tabler/icons-svelte/icons/search';
 	import IconDownload from '@tabler/icons-svelte/icons/download';
@@ -239,7 +240,7 @@
 			{#each data.results as result (result.source + result.id)}
 				<div class="flex items-start gap-4 border border-white/10 bg-[#1a1a1a] p-4">
 					{#if result.iconUrl}
-						<img src={result.iconUrl} alt="" class="size-12 shrink-0 object-cover" />
+						<img src={safeExternalUrl(result.iconUrl)} alt="" class="size-12 shrink-0 object-cover" />
 					{:else}
 						<div class="flex size-12 shrink-0 items-center justify-center bg-white/5">
 							<IconPackage class="size-5 text-white/30" />
@@ -249,7 +250,7 @@
 					<div class="min-w-0 flex-1">
 						<div class="flex flex-wrap items-center gap-2">
 							<a
-								href={result.url}
+								href={safeExternalUrl(result.url)}
 								target="_blank"
 								rel="noopener noreferrer"
 								class="text-sm font-semibold text-white hover:text-indigo-300"

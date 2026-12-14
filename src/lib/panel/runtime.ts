@@ -1,6 +1,7 @@
 import { goto, invalidateAll } from '$app/navigation';
 import type { PanelActionResult } from '#lib/adapter/sdk.ts';
 import { feedback } from './feedback.svelte.ts';
+import { safeExternalUrl, safeInternalPath } from '#lib/client/url-policy.ts';
 import { panelPrompts } from './prompts.svelte.ts';
 
 export const handlePanelResult = async (result?: PanelActionResult | null) => {
@@ -12,9 +13,11 @@ export const handlePanelResult = async (result?: PanelActionResult | null) => {
 
 	if (result.redirect) {
 		if (result.external) {
-			window.open(result.redirect, '_blank', 'noopener,noreferrer');
+			const url = safeExternalUrl(result.redirect);
+			if (url !== '#') window.open(url, '_blank', 'noopener,noreferrer');
 		} else {
-			await goto(result.redirect);
+			const path = safeInternalPath(result.redirect);
+			if (path) await goto(path);
 		}
 	} else if (result.refresh) {
 		await invalidateAll();

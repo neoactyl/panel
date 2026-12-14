@@ -18,7 +18,9 @@ export const GET: RequestHandler = async () => {
 
 	const [, mimeType, encoded] = match;
 
-	if (!mimeType || !encoded) {
+	const allowedMimeTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+
+	if (!mimeType || !encoded || !allowedMimeTypes.has(mimeType) || encoded.length > 1_400_000) {
 		error(404, 'The stored logo is invalid.');
 	}
 
@@ -28,7 +30,9 @@ export const GET: RequestHandler = async () => {
 		headers: {
 			'content-type': mimeType,
 			'cache-control': 'public, max-age=60',
-			'content-length': String(body.byteLength)
+			'content-length': String(body.byteLength),
+			'content-security-policy': "default-src 'none'; sandbox",
+			'x-content-type-options': 'nosniff'
 		}
 	});
 };

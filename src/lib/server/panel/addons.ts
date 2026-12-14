@@ -351,7 +351,6 @@ export const installAddon = async (
 		loader: AddonLoader;
 		directory: string;
 		versionId?: string;
-		url?: string;
 		filename?: string;
 	}
 ): Promise<FileEntry> => {
@@ -360,30 +359,23 @@ export const installAddon = async (
 		return adapter.downloadToServer(serverId, input.directory, file.filename, file.url);
 	}
 
-	let selectedUrl = input.url;
-	let selectedFilename = input.filename;
-
-	if (input.versionId) {
-		const versions = await listCurseforgeVersions(input.projectId);
-		const version = versions.find((entry) => entry.id === input.versionId);
-
-		if (!version) {
-			throw new Error('The selected CurseForge version is no longer available.');
-		}
-
-		selectedUrl = version.url ?? undefined;
-		selectedFilename = version.filename ?? selectedFilename;
-
-		if (!selectedUrl) {
-			throw new Error(
-				'CurseForge did not provide a direct download URL for that version. Upload the file manually or use Modrinth.'
-			);
-		}
+	if (!input.versionId) {
+		throw new Error('Select a version to install.');
 	}
+
+	const versions = await listCurseforgeVersions(input.projectId);
+	const version = versions.find((entry) => entry.id === input.versionId);
+
+	if (!version) {
+		throw new Error('The selected CurseForge version is no longer available.');
+	}
+
+	const selectedUrl = version.url ?? undefined;
+	const selectedFilename = version.filename ?? input.filename;
 
 	if (!selectedUrl) {
 		throw new Error(
-			'CurseForge did not provide a direct download URL. Upload the file manually or use Modrinth.'
+			'CurseForge did not provide a direct download URL for that version. Upload the file manually or use Modrinth.'
 		);
 	}
 
@@ -394,8 +386,8 @@ export const installAddon = async (
 		throw new Error('The addon download URL is invalid.');
 	}
 
-	if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-		throw new Error('Only HTTP(S) addon downloads are supported.');
+	if (parsed.protocol !== 'https:') {
+		throw new Error('Only HTTPS addon downloads are supported.');
 	}
 
 	return adapter.downloadToServer(

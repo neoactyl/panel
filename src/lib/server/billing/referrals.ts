@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { desc, eq, sql } from 'drizzle-orm';
-import { addCredits } from '#lib/server/billing/credits.ts';
-import { db } from '#lib/server/db/index.ts';
+import { and, desc, eq, gte, sql } from 'drizzle-orm';
+import { addCreditsWith } from '#lib/server/billing/credits.ts';
+import { db, withBusyRetry } from '#lib/server/db/index.ts';
 import { user } from '#lib/server/db/auth.schema.ts';
-import { referral, referralProfile } from '#lib/server/db/ops.ts';
+import { activityLog, referral, referralProfile } from '#lib/server/db/ops.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { notifyUser } from '#lib/server/system/notifications.ts';
 import { getBool, getNumber } from '#lib/server/config/settings.ts';
@@ -67,6 +67,26 @@ export const resolveReferralCode = async (code: string) => {
 	);
 };
 
+const registrationIp = async (userId: string): Promise<string | null> => {
+	const row = await db
+		.select({ ip: activityLog.ip })
+		.from(activityLog)
+		.where(and(eq(activityLog.action, 'auth.register'), eq(activityLog.userId, userId)))
+		.orderBy(desc(activityLog.createdAt))
+		.limit(1)
+		.get();
+	return row?.ip ?? null;
+};
+
+const isShareableIp = (ip: string | null): boolean =>
+	Boolean(ip) &&
+	ip !== 'unknown' &&
+	ip !== '::1' &&
+	ip !== '127.0.0.1' &&
+	!ip!.startsWith('10.') &&
+	!ip!.startsWith('192.168.') &&
+	!/^172\.(1[6-9]|2\d|3[01])\./.test(ip!);
+
 export const applyReferral = async (inviteeId: string, code: string) => {
 	if (!getBool('invites.enabled')) return null;
 
@@ -82,7 +102,7 @@ export const applyReferral = async (inviteeId: string, code: string) => {
 
 	if (existing) return null;
 
-	const rewards = {
+	const configuredRewards = {
 		rewardCoins: Math.max(0, getNumber('invites.rewardCoins')),
 		rewardCpu: Math.max(0, getNumber('invites.rewardCpu')),
 		rewardMemory: Math.max(0, getNumber('invites.rewardMemory')),
@@ -90,35 +110,73 @@ export const applyReferral = async (inviteeId: string, code: string) => {
 		rewardServerSlots: Math.max(0, getNumber('invites.rewardServerSlots'))
 	};
 
-	await db
-		.insert(referral)
-		.values({
-			inviterId: profile.userId,
-			inviteeId,
-			code: profile.code,
-			...rewards,
-			createdAt: new Date()
-		})
-		.run();
-
-	if (rewards.rewardCoins > 0) {
-		await addCredits({
-			userId: profile.userId,
-			amount: rewards.rewardCoins,
-			kind: 'referral',
-			reference: `referral:${inviteeId}`,
-			description: 'Referral reward',
-			metadata: { inviteeId }
-		});
+	let suppressionReason: 'same_ip' | 'velocity' | null = null;
+	const [inviteeIp, inviterIp] = await Promise.all([
+		registrationIp(inviteeId),
+		registrationIp(profile.userId)
+	]);
+	if (isShareableIp(inviteeIp) && inviteeIp === inviterIp) {
+		suppressionReason = 'same_ip';
+	} else {
+		const since = new Date(Date.now() - 24 * 3600_000);
+		const recent = await db
+			.select({ id: referral.id })
+			.from(referral)
+			.where(and(eq(referral.inviterId, profile.userId), gte(referral.createdAt, since)))
+			.limit(21);
+		if (recent.length >= 20) suppressionReason = 'velocity';
 	}
 
-	if (rewards.rewardCpu || rewards.rewardMemory || rewards.rewardDisk || rewards.rewardServerSlots) {
-		await addUserQuota(profile.userId, {
-			cpu: rewards.rewardCpu,
-			memory: rewards.rewardMemory,
-			disk: rewards.rewardDisk,
-			maxServers: rewards.rewardServerSlots
+	const rewards = suppressionReason
+		? { rewardCoins: 0, rewardCpu: 0, rewardMemory: 0, rewardDisk: 0, rewardServerSlots: 0 }
+		: configuredRewards;
+
+	await withBusyRetry(() => db.transaction(async (tx) => {
+		await tx
+			.insert(referral)
+			.values({
+				inviterId: profile.userId,
+				inviteeId,
+				code: profile.code,
+				...rewards,
+				createdAt: new Date()
+			})
+			.run();
+
+		if (rewards.rewardCoins > 0) {
+			await addCreditsWith(tx, {
+				userId: profile.userId,
+				amount: rewards.rewardCoins,
+				kind: 'referral',
+				reference: `referral:${inviteeId}`,
+				description: 'Referral reward',
+				metadata: { inviteeId }
+			});
+		}
+
+		if (rewards.rewardCpu || rewards.rewardMemory || rewards.rewardDisk || rewards.rewardServerSlots) {
+			await addUserQuota(
+				profile.userId,
+				{
+					cpu: rewards.rewardCpu,
+					memory: rewards.rewardMemory,
+					disk: rewards.rewardDisk,
+					maxServers: rewards.rewardServerSlots
+				},
+				tx
+			);
+		}
+	}));
+
+	if (suppressionReason) {
+		logActivity({
+			userId: profile.userId,
+			action: 'referral.suppressed',
+			severity: 'warning',
+			message: `Referral reward suppressed (${suppressionReason}).`,
+			metadata: { inviteeId, code: profile.code, reason: suppressionReason }
 		});
+		return { inviterId: profile.userId, ...rewards, suppressed: suppressionReason };
 	}
 
 	logActivity({
@@ -155,30 +213,37 @@ export const getReferralStats = async (userId: string): Promise<ReferralStats> =
 	const enabled = getBool('invites.enabled');
 	const code = await getReferralCode(userId);
 
-	const rows = await db
-		.select({
-			id: referral.id,
-			name: user.name,
-			email: user.email,
-			createdAt: referral.createdAt
-		})
-		.from(referral)
-		.innerJoin(user, eq(user.id, referral.inviteeId))
-		.where(eq(referral.inviterId, userId))
-		.orderBy(desc(referral.createdAt));
-
-	const totals = await db
-		.select({
-			rewardCoins: sql<number>`coalesce(sum(${referral.rewardCoins}), 0)`
-		})
-		.from(referral)
-		.where(eq(referral.inviterId, userId))
-		.get();
+	const [rows, countRow, totals] = await Promise.all([
+		db
+			.select({
+				id: referral.id,
+				name: user.name,
+				email: user.email,
+				createdAt: referral.createdAt
+			})
+			.from(referral)
+			.innerJoin(user, eq(user.id, referral.inviteeId))
+			.where(eq(referral.inviterId, userId))
+			.orderBy(desc(referral.createdAt))
+			.limit(200),
+		db
+			.select({ total: sql<number>`count(*)` })
+			.from(referral)
+			.where(eq(referral.inviterId, userId))
+			.get(),
+		db
+			.select({
+				rewardCoins: sql<number>`coalesce(sum(${referral.rewardCoins}), 0)`
+			})
+			.from(referral)
+			.where(eq(referral.inviterId, userId))
+			.get()
+	]);
 
 	return {
 		enabled,
 		code,
-		total: rows.length,
+		total: countRow?.total ?? rows.length,
 		rewardCoins: totals?.rewardCoins ?? 0,
 		referrals: rows.map((row) => ({
 			id: row.id,

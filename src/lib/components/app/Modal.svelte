@@ -22,15 +22,48 @@
 	} = $props();
 
 	let dialog = $state<HTMLDivElement | null>(null);
+	let previouslyFocused: HTMLElement | null = null;
 
 	$effect(() => {
-		if (!open) return;
-
-		queueMicrotask(() => dialog?.focus());
+		if (open) {
+			previouslyFocused =
+				document.activeElement instanceof HTMLElement ? document.activeElement : null;
+			queueMicrotask(() => dialog?.focus());
+		} else if (previouslyFocused) {
+			previouslyFocused.focus?.();
+			previouslyFocused = null;
+		}
 	});
 
 	const handleKeydown = (event: KeyboardEvent) => {
-		if (open && event.key === 'Escape') onclose();
+		if (!open) return;
+		if (event.key === 'Escape') {
+			onclose();
+			return;
+		}
+		if (event.key !== 'Tab' || !dialog) return;
+
+		const focusable = [
+			...dialog.querySelectorAll<HTMLElement>(
+				'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+			)
+		].filter((element) => element.offsetParent !== null || element === document.activeElement);
+
+		if (focusable.length === 0) {
+			event.preventDefault();
+			dialog.focus();
+			return;
+		}
+
+		const first = focusable[0]!;
+		const last = focusable[focusable.length - 1]!;
+		if (event.shiftKey && document.activeElement === first) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && document.activeElement === last) {
+			event.preventDefault();
+			first.focus();
+		}
 	};
 </script>
 

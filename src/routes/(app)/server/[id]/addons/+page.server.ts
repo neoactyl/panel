@@ -67,14 +67,17 @@ export const actions: Actions = {
 		const projectId = String(data.get('projectId') ?? '').trim();
 		const versionId = String(data.get('versionId') ?? '').trim() || undefined;
 		const loader = parseLoader(String(data.get('loader') ?? 'paper'));
-		const directory = String(data.get('directory') ?? '/plugins').trim() || '/plugins';
-		const url = String(data.get('url') ?? '').trim() || undefined;
-		const filename = String(data.get('filename') ?? '').trim() || undefined;
+		const rawDirectory = String(data.get('directory') ?? '/plugins').trim() || '/plugins';
+		const directorySegments = rawDirectory
+			.replace(/\\/g, '/')
+			.split('/')
+			.filter(Boolean);
+		if (directorySegments.some((segment) => segment === '.' || segment === '..')) {
+			return fail(400, { error: 'The install directory is invalid.' });
+		}
+		const directory = `/${directorySegments.join('/')}`;
 
 		if (!projectId) return fail(400, { error: 'Choose a project to install.' });
-		if (!directory.startsWith('/')) {
-			return fail(400, { error: 'The install directory must be an absolute path.' });
-		}
 
 		const adapter = getUserAdapter(locals.user?.id, locals.panelUserId);
 
@@ -84,9 +87,7 @@ export const actions: Actions = {
 				projectId,
 				loader,
 				directory,
-				versionId,
-				url,
-				filename
+				versionId
 			});
 
 			logActivity({

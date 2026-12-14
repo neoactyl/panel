@@ -2,7 +2,7 @@ import { maybeRunRenewals } from '#lib/server/billing/billing.ts';
 import { ensureOperationalSchema } from '#lib/server/db/bootstrap.ts';
 import { loadSettings } from '#lib/server/config/settings.ts';
 import { startDiscordBot, stopDiscordBot } from '#lib/server/discord/bot.ts';
-import { logError, pruneExpiredLogs } from '#lib/server/system/logs.ts';
+import { flushLogs, logError, pruneExpiredLogs } from '#lib/server/system/logs.ts';
 import { createBanner } from '#lib/taag.ts';
 
 const inflight = new Set<Promise<unknown>>();
@@ -85,14 +85,26 @@ export const initializeServer = () => {
 	);
 	renewalsTimer.unref();
 
-	(process as NodeJS.EventEmitter).once('sveltekit:shutdown', async () => {
+	(process as NodeJS.EventEmitter).once('sveltekit:shutdown', () => {
+		void shutdownServer();
+	});
+};
+
+let shutdownPromise: Promise<void> | undefined;
+
+export const shutdownServer = (): Promise<void> => {
+	shutdownPromise ??= (async () => {
 		if (renewalsTimer) clearInterval(renewalsTimer);
 		await stopDiscordBot().catch((cause) => {
 			console.error('[discord] Unable to stop the embedded invite bot.', cause);
 		});
+		await flushLogs().catch(() => undefined);
 		await Promise.race([
 			Promise.allSettled([...inflight]),
 			new Promise((resolve) => setTimeout(resolve, 10_000))
 		]);
-	});
+		await flushLogs().catch(() => undefined);
+	})();
+
+	return shutdownPromise;
 };

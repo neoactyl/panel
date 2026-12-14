@@ -8,7 +8,7 @@ const credentials = databaseConfig(process.env);
 const remote = isRemoteDatabase(credentials.url);
 
 const shared = {
-	schema: './src/lib/server/db/schema.ts',
+	schema: './src/lib/server/db/migrations-schema.ts',
 	verbose: true,
 	strict: true
 } as const;

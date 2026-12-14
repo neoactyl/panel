@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { db } from "./index.ts";
 
 let ready: Promise<void> | undefined;
@@ -354,7 +354,26 @@ const statements = [
 	)`,
   sql`CREATE UNIQUE INDEX IF NOT EXISTS discord_boost_reward_unique_idx ON discord_boost_reward (guild_id, discord_id, premium_since)`,
   sql`CREATE INDEX IF NOT EXISTS discord_boost_reward_user_idx ON discord_boost_reward (user_id, created_at)`,
+  sql`CREATE TABLE IF NOT EXISTS _bootstrap_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )`,
 ];
+
+const lookupIndexes: Array<{ table: string; statement: SQL }> = [
+  { table: "account", statement: sql`CREATE INDEX IF NOT EXISTS account_provider_account_idx ON account (provider_id, account_id)` },
+  { table: "user", statement: sql`CREATE INDEX IF NOT EXISTS user_role_idx ON "user" (role)` },
+  { table: "user", statement: sql`CREATE INDEX IF NOT EXISTS user_created_at_idx ON "user" (created_at)` },
+  { table: "session", statement: sql`CREATE INDEX IF NOT EXISTS session_expires_at_idx ON session (expires_at)` },
+  { table: "verification", statement: sql`CREATE INDEX IF NOT EXISTS verification_expires_at_idx ON verification (expires_at)` },
+  { table: "error_log", statement: sql`CREATE INDEX IF NOT EXISTS error_log_user_idx ON error_log (user_id)` },
+  { table: "server_billing", statement: sql`CREATE INDEX IF NOT EXISTS server_billing_item_idx ON server_billing (storefront_item_id)` },
+  { table: "server_billing", statement: sql`CREATE INDEX IF NOT EXISTS server_billing_status_renewal_idx ON server_billing (status, next_renewal_at)` },
+  { table: "server_entitlement", statement: sql`CREATE INDEX IF NOT EXISTS server_entitlement_item_idx ON server_entitlement (storefront_item_id)` },
+  { table: "earn_task_completion", statement: sql`CREATE INDEX IF NOT EXISTS earn_task_completion_task_idx ON earn_task_completion (task_id, user_id)` },
+];
+
+const BOOTSTRAP_VERSION = "1";
 
 const migrateUserQuota = async () => {
   const columns = new Set(
@@ -676,18 +695,56 @@ export const ensureOperationalSchema = () => {
         await db.run(statement);
       }
 
-      await migrateUsers();
-      await migrateServerBilling();
-      await migrateServerOwnership();
-      await migrateUserQuota();
-      await migrateStorefrontItems();
-      await migrateStorefrontRedemptions();
-      await migrateErrorLog();
-      await migrateSoftwareSettings();
-      await migrateInvitedUsers();
-      await migrateEarnTaskCompletion();
-      await migrateAfkSession();
-      await migrateDiscordJ4rClaims();
+      const existingTables = new Set(
+        (
+          await db.all<{ name: string }>(
+            sql`SELECT name FROM sqlite_master WHERE type = 'table'`,
+          )
+        ).map(({ name }) => name),
+      );
+
+      for (const { table, statement } of lookupIndexes) {
+        if (!existingTables.has(table)) continue;
+        try {
+          await db.run(statement);
+        } catch (cause) {
+          console.warn(
+            `[db] Could not create lookup index on ${table}:`,
+            cause,
+          );
+        }
+      }
+
+      const markerRows = await db
+        .all<{ value: string }>(
+          sql`SELECT value FROM _bootstrap_meta WHERE key = 'version'`,
+        )
+        .catch(() => [] as Array<{ value: string }>);
+      const marker = markerRows[0];
+
+      const alreadyMigrated = Number(marker?.value ?? 0) >= Number(BOOTSTRAP_VERSION);
+
+      if (!alreadyMigrated) {
+        await migrateUsers();
+        await migrateServerBilling();
+        await migrateServerOwnership();
+        await migrateUserQuota();
+        await migrateStorefrontItems();
+        await migrateStorefrontRedemptions();
+        await migrateErrorLog();
+        await migrateSoftwareSettings();
+        await migrateInvitedUsers();
+        await migrateEarnTaskCompletion();
+        await migrateAfkSession();
+        await migrateDiscordJ4rClaims();
+
+        await db
+          .run(
+            sql`INSERT INTO _bootstrap_meta (key, value) VALUES ('version', ${BOOTSTRAP_VERSION})
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          )
+          .catch(() => undefined);
+      }
     })().catch((cause) => {
       ready = undefined;
       throw cause;

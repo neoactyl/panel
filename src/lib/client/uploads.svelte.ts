@@ -1,4 +1,7 @@
-export type UploadStatus = 'uploading' | 'done' | 'error' | 'canceled';
+export type UploadStatus = 'queued' | 'uploading' | 'done' | 'error' | 'canceled';
+
+const MAX_CONCURRENT_UPLOADS = 3;
+const MAX_RETAINED_FINISHED = 20;
 
 export type UploadItem = {
 	id: string;
@@ -19,7 +22,29 @@ let items = $state<UploadItem[]>([]);
 let sequence = 0;
 
 const requests = new Map<string, XMLHttpRequest>();
+const pendingFiles = new Map<string, File>();
 const listeners = new Map<string, Set<CompleteListener>>();
+
+const pruneFinished = () => {
+	const finished = items.filter((item) => item.status !== 'queued' && item.status !== 'uploading');
+	if (finished.length > MAX_RETAINED_FINISHED) {
+		const remove = new Set(finished.slice(0, finished.length - MAX_RETAINED_FINISHED).map((item) => item.id));
+		items = items.filter((item) => !remove.has(item.id));
+	}
+};
+
+const pumpQueue = () => {
+	let active = items.filter((item) => item.status === 'uploading').length;
+	for (const item of items) {
+		if (active >= MAX_CONCURRENT_UPLOADS) break;
+		if (item.status !== 'queued') continue;
+		const file = pendingFiles.get(item.id);
+		if (!file) continue;
+		pendingFiles.delete(item.id);
+		active += 1;
+		launch(item.id, file);
+	}
+};
 
 const find = (id: string) => items.find((item) => item.id === id);
 
@@ -40,9 +65,10 @@ const emitComplete = (item: UploadItem) => {
 	}
 };
 
-const start = (id: string, file: File) => {
+const launch = (id: string, file: File) => {
 	const item = find(id);
 	if (!item) return;
+	update(id, { status: 'uploading' });
 
 	const xhr = new XMLHttpRequest();
 	const params = new URLSearchParams({
@@ -75,6 +101,8 @@ const start = (id: string, file: File) => {
 
 			const latest = find(id);
 			if (latest) emitComplete(latest);
+			pruneFinished();
+			pumpQueue();
 			return;
 		}
 
@@ -82,16 +110,22 @@ const start = (id: string, file: File) => {
 			status: 'error',
 			error: body?.message ?? `Upload failed (${xhr.status}).`
 		});
+		pruneFinished();
+		pumpQueue();
 	};
 
 	xhr.onerror = () => {
 		requests.delete(id);
 		update(id, { status: 'error', error: 'The upload connection was interrupted.' });
+		pruneFinished();
+		pumpQueue();
 	};
 
 	xhr.onabort = () => {
 		requests.delete(id);
 		update(id, { status: 'canceled', error: 'Upload canceled.' });
+		pruneFinished();
+		pumpQueue();
 	};
 
 	xhr.send(file);
@@ -122,24 +156,31 @@ export const uploads = {
 				name: file.name,
 				size: file.size,
 				loaded: 0,
-				status: 'uploading',
+				status: 'queued',
 				error: '',
 				startedAt: Date.now()
 			};
 
 			items.push(item);
 			ids.push(item.id);
-			start(item.id, file);
+			pendingFiles.set(item.id, file);
 		}
 
+		pumpQueue();
 		return ids;
 	},
 
 	cancel(id: string) {
+		if (pendingFiles.delete(id)) {
+			update(id, { status: 'canceled', error: 'Upload canceled.' });
+			pruneFinished();
+			return;
+		}
 		requests.get(id)?.abort();
 	},
 
 	dismiss(id: string) {
+		pendingFiles.delete(id);
 		const request = requests.get(id);
 		if (request) {
 			requests.delete(id);
@@ -150,12 +191,15 @@ export const uploads = {
 	},
 
 	dismissFinished() {
-		items = items.filter((item) => item.status === 'uploading');
+		items = items.filter(
+			(item) => item.status === 'uploading' || item.status === 'queued'
+		);
 	},
 
 	dismissAll() {
 		for (const request of requests.values()) request.abort();
 		requests.clear();
+		pendingFiles.clear();
 		items = [];
 	},
 

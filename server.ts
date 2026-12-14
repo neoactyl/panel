@@ -28,6 +28,33 @@ const { server } = await import('./build/index.js');
 
 const configuredPort = Number.parseInt(process.env.PORT ?? '', 10);
 
+try {
+	server.headersTimeout = 60_000;
+	server.keepAliveTimeout = 5_000;
+	server.maxRequestsPerSocket = 100;
+} catch {
+}
+
+const { shutdownServer } = await import('./src/lib/server/lifecycle.ts');
+let shuttingDown = false;
+const onSignal = () => {
+	if (shuttingDown) return;
+	shuttingDown = true;
+
+	const forceExit = setTimeout(() => process.exit(1), 12_000);
+	forceExit.unref?.();
+
+	void shutdownServer()
+		.catch(() => undefined)
+		.finally(() => {
+			clearTimeout(forceExit);
+			server.close(() => process.exit(0));
+			setTimeout(() => process.exit(0), 250).unref?.();
+		});
+};
+process.once('SIGTERM', onSignal);
+process.once('SIGINT', onSignal);
+
 attachAfkWhenListening(server, {
 	secret: process.env.BETTER_AUTH_SECRET,
 	internalUrl: process.env.AFK_INTERNAL_URL,

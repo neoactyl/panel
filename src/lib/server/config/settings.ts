@@ -165,6 +165,28 @@ const defaults: Record<SettingKey, string> = { ...SETTING_DEFAULTS };
 let cache: Record<string, string> = { ...defaults };
 let loaded = false;
 let loadFailureLogged = false;
+let loadingSettings: Promise<void> | undefined;
+let lastLoadedAt = 0;
+let lastLoadFailedAt = 0;
+let settingsVersion = 0;
+
+const SETTINGS_TTL_MS = 30_000;
+const SETTINGS_FAILURE_BACKOFF_MS = 5_000;
+
+export const getSettingsVersion = () => settingsVersion;
+
+export const isSecurePanelUrl = (value: string): boolean => {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:") return true;
+    if (url.protocol !== "http:") return false;
+    return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(
+      url.hostname.toLowerCase(),
+    );
+  } catch {
+    return false;
+  }
+};
 
 export const SETTING_KEYS = Object.keys(SETTING_DEFAULTS) as SettingKey[];
 
@@ -251,63 +273,90 @@ export const SERVER_FEATURES = [
 }[];
 
 export const loadSettings = async (force = false) => {
-  if (loaded && !force) {
+  if (loadingSettings) return loadingSettings;
+
+  const now = Date.now();
+
+  if (!force && loaded && now - lastLoadedAt < SETTINGS_TTL_MS) {
     recordSettingsCache(true);
     return;
   }
 
-  recordSettingsCache(false);
-
-  try {
-    const rows = await db.select().from(settings);
-    const next: Record<string, string> = { ...defaults };
-    const plaintextSecrets: Array<{ key: SettingKey; value: string }> = [];
-
-    for (const row of rows) {
-      if (!(row.key in defaults)) continue;
-
-      const key = row.key as SettingKey;
-
-      if (!isSecretSetting(key)) {
-        next[key] = row.value;
-        continue;
-      }
-
-      try {
-        next[key] = decryptSecret(row.value);
-        if (row.value && !isEncryptedSecret(row.value)) {
-          plaintextSecrets.push({ key, value: next[key] });
-        }
-      } catch (cause) {
-        console.error(`Unable to decrypt the stored "${key}" setting.`, cause);
-        next[key] = "";
-      }
-    }
-
-    cache = next;
-    loaded = true;
-    loadFailureLogged = false;
-
-    for (const secret of plaintextSecrets) {
-      try {
-        await db
-          .update(settings)
-          .set({ value: encryptSecret(secret.value), updatedAt: new Date() })
-          .where(eq(settings.key, secret.key))
-          .run();
-      } catch (cause) {
-        console.error(
-          `Unable to encrypt the stored "${secret.key}" setting.`,
-          cause,
-        );
-      }
-    }
-  } catch (cause) {
-    if (!loadFailureLogged) {
-      console.error("Unable to load settings; using defaults.", cause);
-      loadFailureLogged = true;
-    }
+  if (!force && now - lastLoadFailedAt < SETTINGS_FAILURE_BACKOFF_MS) {
+    recordSettingsCache(true);
+    return;
   }
+
+  loadingSettings = (async () => {
+    recordSettingsCache(false);
+
+    try {
+      const rows = await db.select().from(settings);
+      const next: Record<string, string> = { ...defaults };
+      const plaintextSecrets: Array<{ key: SettingKey; value: string }> = [];
+
+      for (const row of rows) {
+        if (!Object.hasOwn(defaults, row.key)) continue;
+
+        const key = row.key as SettingKey;
+
+        if (!isSecretSetting(key)) {
+          next[key] = row.value;
+          continue;
+        }
+
+        try {
+          next[key] = decryptSecret(row.value);
+          if (row.value && !isEncryptedSecret(row.value)) {
+            plaintextSecrets.push({ key, value: next[key] });
+          }
+        } catch (cause) {
+          console.error(
+            `Unable to decrypt the stored "${key}" setting. ` +
+              `The stored value was left unchanged; check SETTINGS_ENCRYPTION_KEY ` +
+              `(or BETTER_AUTH_SECRET if no dedicated key is set).`,
+            cause,
+          );
+          next[key] = "";
+        }
+      }
+
+      const changed =
+        !loaded ||
+        Object.keys(next).some((key) => next[key] !== cache[key]);
+      cache = next;
+      loaded = true;
+      lastLoadedAt = Date.now();
+      lastLoadFailedAt = 0;
+      loadFailureLogged = false;
+      if (changed) settingsVersion++;
+
+      for (const secret of plaintextSecrets) {
+        try {
+          await db
+            .update(settings)
+            .set({ value: encryptSecret(secret.value), updatedAt: new Date() })
+            .where(eq(settings.key, secret.key))
+            .run();
+        } catch (cause) {
+          console.error(
+            `Unable to encrypt the stored "${secret.key}" setting.`,
+            cause,
+          );
+        }
+      }
+    } catch (cause) {
+      lastLoadFailedAt = Date.now();
+      if (!loadFailureLogged) {
+        console.error("Unable to load settings; using defaults.", cause);
+        loadFailureLogged = true;
+      }
+    } finally {
+      loadingSettings = undefined;
+    }
+  })();
+
+  return loadingSettings;
 };
 
 export const getSetting = (key: SettingKey): string =>
@@ -396,7 +445,7 @@ export const updateSettings = async (
   values: Partial<Record<SettingKey, string>>,
 ) => {
   const entries = Object.entries(values)
-    .filter(([key]) => key in defaults)
+    .filter(([key]) => Object.hasOwn(defaults, key))
     .map(([key, value]) => ({ key, value: String(value ?? "") }));
 
   if (entries.length === 0) return;
@@ -422,9 +471,13 @@ export const updateSettings = async (
     })
     .run();
 
+  let changed = false;
   for (const entry of entries) {
+    if (cache[entry.key] !== entry.value) changed = true;
     cache[entry.key] = entry.value;
   }
+  if (changed) settingsVersion++;
 
   loaded = true;
+  lastLoadedAt = Date.now();
 };

@@ -6,6 +6,7 @@ import {
 	getRenewalSettings,
 	getServerBilling,
 	listServerBillings,
+	listServerBillingsForServers,
 	renewBillingNow
 } from '#lib/server/billing/billing.ts';
 import { CreditError } from '#lib/server/billing/credits.ts';
@@ -23,19 +24,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	const adapter = getUserAdapter(locals.user?.id, locals.panelUserId);
 	const renewal = getRenewalSettings();
-	const [servers, currentBillings] = await Promise.all([
-		adapter.getServers(),
-		listServerBillings(locals.user.id)
-	]);
+	const servers = await adapter.getServers();
+	const serverIds = servers.map((server) => server.id);
 
-	await ensureServerBillings(
-		servers.map((server) => server.id),
-		locals.user.id
-	);
+	await ensureServerBillings(serverIds, locals.user.id);
 
 	const billings = renewal.enabled
-		? await listServerBillings(locals.user.id)
-		: currentBillings;
+		? await listServerBillingsForServers(locals.user.id, serverIds)
+		: await listServerBillings(locals.user.id);
 
 	return {
 		servers,

@@ -1,11 +1,13 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import {
   addCredits,
+  addCreditsWith,
   getCreditBalance,
   spendCredits,
+  spendCreditsWith,
 } from "#lib/server/billing/credits.ts";
-import { db } from "#lib/server/db/index.ts";
+import { db, withBusyRetry } from "#lib/server/db/index.ts";
 import {
   earnTask,
   earnTaskCompletion,
@@ -183,20 +185,32 @@ export const listEarnTasks = async (
     });
 };
 
-export const startEarnTask = async (userId: string, taskId: string) => {
-  if (!getBool("credits.enabled") || !getBool("credits.allowEarn")) {
-    throw new EarnError("Earning is currently disabled.", "DISABLED");
-  }
+const expireOtherPendings = async (
+  userId: string,
+  taskId: string,
+  keepId?: string,
+) => {
+  const conditions = [
+    eq(earnTaskCompletion.taskId, taskId),
+    eq(earnTaskCompletion.userId, userId),
+    inArray(earnTaskCompletion.status, ["pending", "verified"]),
+  ];
+  if (keepId) conditions.push(ne(earnTaskCompletion.id, keepId));
 
-  const task = await db
-    .select()
-    .from(earnTask)
-    .where(eq(earnTask.id, taskId))
-    .get();
-  if (!task || !task.enabled)
-    throw new EarnError("That task is not available.", "NOT_FOUND");
+  await db
+    .update(earnTaskCompletion)
+    .set({ status: "expired" })
+    .where(and(...conditions))
+    .run();
+};
 
+const assertNotOnCooldown = async (
+  userId: string,
+  task: typeof earnTask.$inferSelect,
+) => {
   const cooldownHours = task.cooldownHours || getNumber("tasks.cooldownHours");
+  if (cooldownHours <= 0) return;
+
   const lastCompleted = await db
     .select()
     .from(earnTaskCompletion)
@@ -210,15 +224,28 @@ export const startEarnTask = async (userId: string, taskId: string) => {
     .orderBy(desc(earnTaskCompletion.completedAt))
     .get();
 
-  if (lastCompleted?.completedAt && cooldownHours > 0) {
+  if (lastCompleted?.completedAt) {
     const next = lastCompleted.completedAt.getTime() + cooldownHours * 3600_000;
     if (next > Date.now()) {
-      throw new EarnError(
-        "You already completed this task recently.",
-        "COOLDOWN",
-      );
+      throw new EarnError("You already completed this task recently.", "COOLDOWN");
     }
   }
+};
+
+export const startEarnTask = async (userId: string, taskId: string) => {
+  if (!getBool("credits.enabled") || !getBool("credits.allowEarn")) {
+    throw new EarnError("Earning is currently disabled.", "DISABLED");
+  }
+
+  const task = await db
+    .select()
+    .from(earnTask)
+    .where(eq(earnTask.id, taskId))
+    .get();
+  if (!task || !task.enabled)
+    throw new EarnError("That task is not available.", "NOT_FOUND");
+
+  await assertNotOnCooldown(userId, task);
 
   const publisherId = isLinkvertiseProvider(task)
     ? linkvertisePublisherId()
@@ -264,6 +291,9 @@ export const startEarnTask = async (userId: string, taskId: string) => {
   }
 
   const needsVerification = usesLinkvertiseVerification(task, publisherId);
+
+  await expireOtherPendings(userId, task.id);
+
   const [inserted] = await db
     .insert(earnTaskCompletion)
     .values({
@@ -333,6 +363,20 @@ export const completeEarnTask = async (userId: string, token: string) => {
     );
   }
 
+  if (!task.enabled || !getBool("credits.allowEarn")) {
+    throw new EarnError("That task is no longer available.", "NOT_FOUND");
+  }
+
+  const elapsedSeconds = (Date.now() - completion.startedAt.getTime()) / 1000;
+  if (elapsedSeconds < task.minSeconds) {
+    throw new EarnError(
+      `Give the task a little longer (${Math.ceil(task.minSeconds - elapsedSeconds)}s remaining).`,
+      "TOO_SOON",
+    );
+  }
+
+  await assertNotOnCooldown(userId, task);
+
   const reward = task.reward || getNumber("tasks.defaultReward");
 
   if (reward > 0) {
@@ -355,6 +399,8 @@ export const completeEarnTask = async (userId: string, token: string) => {
     })
     .where(eq(earnTaskCompletion.id, completion.id))
     .run();
+
+  await expireOtherPendings(userId, task.id, completion.id);
 
   return {
     taskId: completion.taskId,
@@ -391,6 +437,13 @@ export const claimEarnTask = async (userId: string, taskId: string) => {
 
   if (!pending)
     throw new EarnError("Start this task before claiming it.", "NOT_FOUND");
+
+  if (Date.now() - pending.startedAt.getTime() > 3600_000) {
+    await expireOtherPendings(userId, task.id);
+    throw new EarnError("That task attempt has expired. Start the task again.", "EXPIRED");
+  }
+
+  await assertNotOnCooldown(userId, task);
 
   // Linkvertise rewards are always granted by the completion callback, never by
   // the manual claim button. This also closes the old "claimed without a token"
@@ -434,6 +487,8 @@ export const claimEarnTask = async (userId: string, taskId: string) => {
     .where(eq(earnTaskCompletion.id, pending.id))
     .run();
 
+  await expireOtherPendings(userId, task.id, pending.id);
+
   return { reward, balance: grant.balance };
 };
 
@@ -471,56 +526,44 @@ export const redeemVoucher = async (userId: string, code: string) => {
     throw new EarnError("That voucher has been fully redeemed.", "EXHAUSTED");
   }
 
-  // Claim this redemption first. The unique (voucher, user) index makes a
-  // concurrent double-submit a no-op instead of a duplicate grant.
-  const claimed = await db
-    .insert(voucherRedemption)
-    .values({ voucherId: entry.id, userId, createdAt: new Date() })
-    .onConflictDoNothing()
-    .returning({ id: voucherRedemption.id });
+  await withBusyRetry(() => db.transaction(async (tx) => {
+    const claimed = await tx
+      .insert(voucherRedemption)
+      .values({ voucherId: entry.id, userId, createdAt: new Date() })
+      .onConflictDoNothing()
+      .returning({ id: voucherRedemption.id });
 
-  if (claimed.length === 0) {
-    throw new EarnError(
-      "You already redeemed this voucher.",
-      "ALREADY_REDEEMED",
-    );
-  }
+    if (claimed.length === 0) {
+      throw new EarnError("You already redeemed this voucher.", "ALREADY_REDEEMED");
+    }
 
-  // Reserve a use atomically so `maxUses` can never be exceeded by two users
-  // redeeming the final slot at the same time.
-  const reserved = await db
-    .update(voucher)
-    .set({ usedCount: sql`${voucher.usedCount} + 1` })
-    .where(
-      and(
-        eq(voucher.id, entry.id),
-        sql`(${voucher.maxUses} = 0 OR ${voucher.usedCount} < ${voucher.maxUses})`,
-      ),
-    )
-    .returning({ id: voucher.id });
-
-  if (reserved.length === 0) {
-    await db
-      .delete(voucherRedemption)
+    const reserved = await tx
+      .update(voucher)
+      .set({ usedCount: sql`${voucher.usedCount} + 1` })
       .where(
         and(
-          eq(voucherRedemption.voucherId, entry.id),
-          eq(voucherRedemption.userId, userId),
+          eq(voucher.id, entry.id),
+          sql`(${voucher.maxUses} = 0 OR ${voucher.usedCount} < ${voucher.maxUses})`,
         ),
       )
-      .run();
-    throw new EarnError("That voucher has been fully redeemed.", "EXHAUSTED");
-  }
+      .returning({ id: voucher.id });
 
-  try {
+    if (reserved.length === 0) {
+      throw new EarnError("That voucher has been fully redeemed.", "EXHAUSTED");
+    }
+
     if (entry.kind === "resource") {
-      await addUserQuota(userId, {
-        cpu: entry.cpu,
-        memory: entry.memory,
-        disk: entry.disk,
-      });
+      await addUserQuota(
+        userId,
+        {
+          cpu: entry.cpu,
+          memory: entry.memory,
+          disk: entry.disk,
+        },
+        tx,
+      );
     } else if (entry.credits > 0) {
-      await addCredits({
+      await addCreditsWith(tx, {
         userId,
         amount: entry.credits,
         kind: "voucher",
@@ -529,25 +572,7 @@ export const redeemVoucher = async (userId: string, code: string) => {
         metadata: { voucherId: entry.id },
       });
     }
-  } catch (cause) {
-    // Release both the redemption and the reserved use so the code can be
-    // retried and the counter stays accurate.
-    await db
-      .delete(voucherRedemption)
-      .where(
-        and(
-          eq(voucherRedemption.voucherId, entry.id),
-          eq(voucherRedemption.userId, userId),
-        ),
-      )
-      .run();
-    await db
-      .update(voucher)
-      .set({ usedCount: sql`MAX(0, ${voucher.usedCount} - 1)` })
-      .where(eq(voucher.id, entry.id))
-      .run();
-    throw cause;
-  }
+  }));
 
   logActivity({
     userId,
@@ -598,17 +623,17 @@ export const giftCredits = async (
 
   const id = crypto.randomUUID();
 
-  await spendCredits({
-    userId: fromUserId,
-    amount,
-    kind: "gift_sent",
-    reference: `gift:out:${id}`,
-    description: `Gifted ${amount} credits.`,
-    metadata: { toUserId },
-  });
+  await withBusyRetry(() => db.transaction(async (tx) => {
+    await spendCreditsWith(tx, {
+      userId: fromUserId,
+      amount,
+      kind: "gift_sent",
+      reference: `gift:out:${id}`,
+      description: `Gifted ${amount} credits.`,
+      metadata: { toUserId },
+    });
 
-  try {
-    await addCredits({
+    await addCreditsWith(tx, {
       userId: toUserId,
       amount,
       kind: "gift_received",
@@ -616,16 +641,7 @@ export const giftCredits = async (
       description: `Received ${amount} credits as a gift.`,
       metadata: { fromUserId },
     });
-  } catch (cause) {
-    await addCredits({
-      userId: fromUserId,
-      amount,
-      kind: "gift_refund",
-      reference: `gift:refund:${id}`,
-      description: "Gift could not be delivered and was refunded.",
-    });
-    throw cause;
-  }
+  }));
 
   await notifyUser({
     userId: toUserId,
@@ -649,9 +665,9 @@ export const listVouchers = async () =>
 
 export const createVoucher = async (input: VoucherInput) => {
   const code = input.code.trim().toUpperCase();
-  if (!/^[A-Z0-9_-]{3,32}$/.test(code)) {
+  if (!/^[A-Z0-9_-]{8,32}$/.test(code)) {
     throw new EarnError(
-      "Voucher codes must be 3-32 characters (A-Z, 0-9, _ or -).",
+      "Voucher codes must be 8-32 characters (A-Z, 0-9, _ or -). Short codes are too easy to guess.",
       "INVALID",
     );
   }

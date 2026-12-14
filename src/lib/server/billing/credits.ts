@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { db } from "#lib/server/db/index.ts";
+import { db, withBusyRetry } from "#lib/server/db/index.ts";
 import { creditAccount, creditTransaction } from "#lib/server/db/ops.ts";
 
 export class CreditError extends Error {
@@ -206,7 +206,7 @@ const applyEntryWith = async (
 };
 
 const applyEntry = (entry: CreditEntry, delta: number) =>
-  applyEntryWith(db, entry, delta);
+  withBusyRetry(() => db.transaction((tx) => applyEntryWith(tx, entry, delta)));
 
 export const addCredits = async (
   entry: Omit<CreditEntry, "amount"> & { amount: number },
@@ -228,6 +228,14 @@ export const spendCredits = async (
 ) => {
   requirePositive(entry.amount);
   return applyEntry(entry, -entry.amount);
+};
+
+export const spendCreditsWith = async (
+  executor: CreditExecutor,
+  entry: Omit<CreditEntry, "amount"> & { amount: number },
+) => {
+  requirePositive(entry.amount);
+  return applyEntryWith(executor, entry, -entry.amount);
 };
 
 export const grantCredits = async ({

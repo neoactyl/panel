@@ -10,7 +10,7 @@ import {
 	effectiveSoftwarePolicy,
 	getSoftwarePolicies
 } from '#lib/server/catalog/software-policy.ts';
-import { assertWithinQuota, remainingResources, resourceTotals } from '#lib/server/quota/resources.ts';
+import { assertWithinQuota, quotaIsEnforced, remainingResources, resourceTotals, withUserQuotaLock } from '#lib/server/quota/resources.ts';
 import { getEffectiveQuota } from '#lib/server/quota/user.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -57,7 +57,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			)
 		}));
 
-	const quotaEnforced = adapter.capabilities.accounts.link;
+	const quotaEnforced = quotaIsEnforced() && Boolean(locals.user?.id);
 	const effectiveQuota = quotaEnforced ? await getEffectiveQuota(locals.user?.id) : null;
 	const renewal = getRenewalSettings();
 
@@ -166,7 +166,7 @@ export const actions: Actions = {
 		}
 
 		const defaults = getDefaultServerLimits();
-		const quotaEnforced = adapter.capabilities.accounts.link;
+		const quotaEnforced = quotaIsEnforced() && Boolean(locals.user?.id);
 		const effectiveQuota = quotaEnforced ? await getEffectiveQuota(locals.user?.id) : null;
 		const requestedDatabases = databases ?? 0;
 		const requestedAllocations = allocations ?? 0;
@@ -308,8 +308,13 @@ export const actions: Actions = {
 		let serverId: string;
 
 		try {
-			await assertWithinQuota(adapter, input, effectiveQuota ?? undefined);
-			const server = await adapter.createServer(input);
+			const server = await withUserQuotaLock(locals.user?.id ?? 'anonymous', async () => {
+				const freshQuota = quotaIsEnforced()
+					? await getEffectiveQuota(locals.user?.id)
+					: null;
+				await assertWithinQuota(adapter, input, freshQuota ?? undefined);
+				return adapter.createServer(input);
+			});
 			serverId = server.id;
 		} catch (cause) {
 			if (charged > 0 && locals.user) {

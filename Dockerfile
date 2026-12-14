@@ -33,7 +33,11 @@ COPY --from=build /app/static ./static
 COPY --from=build /app/drizzle.config.ts ./drizzle.config.ts
 
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh && chown -R bun:bun /app /data
+
+# Run as the unprivileged bun user (uid 1000). The host data directory must
+# be writable by uid 1000, e.g. `chown -R 1000:1000 ./data` before first start.
+USER bun
 
 EXPOSE 3000
 

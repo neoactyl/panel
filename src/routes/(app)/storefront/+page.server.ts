@@ -1,5 +1,5 @@
 import { fail, isRedirect, redirect } from "@sveltejs/kit";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import {
   AdapterError,
   type CreateServer,
@@ -7,8 +7,10 @@ import {
 } from "#lib/adapter/sdk.ts";
 import {
   assertWithinQuota,
+  quotaIsEnforced,
   remainingResources,
   resourceTotals,
+  withUserQuotaLock,
 } from "#lib/server/quota/resources.ts";
 import { getAdapter, getUserAdapter } from "#lib/server/panel/adapter.ts";
 import {
@@ -45,7 +47,9 @@ export const load: PageServerLoad = async ({ locals }) => {
       createdAt: storefrontRedemption.createdAt,
     })
     .from(storefrontRedemption)
-    .where(eq(storefrontRedemption.userId, locals.user!.id));
+    .where(eq(storefrontRedemption.userId, locals.user!.id))
+    .orderBy(desc(storefrontRedemption.createdAt))
+    .limit(200);
 
   const base = getAdapter();
   const linkRequired = base.capabilities.accounts.link;
@@ -53,7 +57,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   const adapter = available
     ? getUserAdapter(locals.user?.id, locals.panelUserId)
     : null;
-  const quotaEnforced = Boolean(adapter && adapter.capabilities.accounts.link);
+  const quotaEnforced = Boolean(adapter && locals.user?.id && quotaIsEnforced());
   const effectiveQuota = quotaEnforced
     ? await getEffectiveQuota(locals.user?.id)
     : null;
@@ -107,6 +111,13 @@ const refund = async (
     });
   } catch (cause) {
     console.error("Unable to refund storefront credits.", cause);
+    logActivity({
+      userId,
+      action: "storefront.refund_failed",
+      severity: "error",
+      message: `Storefront refund of ${amount} credits failed and needs a retry.`,
+      metadata: { reference, amount },
+    });
   }
 };
 
@@ -326,7 +337,7 @@ export const actions: Actions = {
         });
       }
 
-      const quotaEnforced = adapter.capabilities.accounts.link;
+      const quotaEnforced = quotaIsEnforced();
 
       const input: CreateServer = {
         name: item.name,
@@ -372,11 +383,14 @@ export const actions: Actions = {
       await addUserQuota(locals.user.id, quotaGrant);
       quotaGranted = true;
 
-      const updatedQuota = quotaEnforced
-        ? await getEffectiveQuota(locals.user.id)
-        : null;
-      await assertWithinQuota(adapter, input, updatedQuota ?? undefined);
-      const server = await adapter.createServer(input);
+      const purchaserId = locals.user.id;
+      const server = await withUserQuotaLock(purchaserId, async () => {
+        const updatedQuota = quotaEnforced
+          ? await getEffectiveQuota(purchaserId)
+          : null;
+        await assertWithinQuota(adapter, input, updatedQuota ?? undefined);
+        return adapter.createServer(input);
+      });
       created = true;
 
       if (renewal.enabled) {
@@ -392,9 +406,19 @@ export const actions: Actions = {
           });
         } catch (cause) {
           console.error(
-            "Unable to create billing for a storefront server.",
+            "Unable to create billing for a storefront server; deleting the server and refunding.",
             cause,
           );
+          try {
+            await adapter.deleteServer(server.id);
+          } catch (deleteCause) {
+            console.error(
+              "Unable to delete storefront server after billing failure.",
+              deleteCause,
+            );
+          }
+          created = false;
+          throw cause;
         }
       }
 

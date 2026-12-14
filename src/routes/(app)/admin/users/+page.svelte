@@ -161,4 +161,30 @@
 			</Table.Body>
 		</Table.Root>
 	</div>
+
+	{#if data.totalPages > 1}
+		<nav class="flex items-center justify-between text-sm" aria-label="Users pages">
+			<p class="text-xs text-white/40">
+				Page {data.page} of {data.totalPages} · {data.total} users
+			</p>
+			<div class="flex gap-2">
+				{#if data.page > 1}
+					<a
+						href="/admin/users?page={data.page - 1}"
+						class="border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/70 transition hover:bg-white/10"
+					>
+						Previous
+					</a>
+				{/if}
+				{#if data.page < data.totalPages}
+					<a
+						href="/admin/users?page={data.page + 1}"
+						class="border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/70 transition hover:bg-white/10"
+					>
+						Next
+					</a>
+				{/if}
+			</div>
+		</nav>
+	{/if}
 </div>

@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { getAdapter } from "#lib/server/panel/adapter.ts";
 import { deleteServerOwner } from "#lib/server/panel/ownership.ts";
 import { CreditError, spendCredits } from "#lib/server/billing/credits.ts";
+import { invalidateBillingAccessCache } from "#lib/server/billing/access.ts";
 import { db } from "#lib/server/db/index.ts";
 import { serverBilling, serverEntitlement } from "#lib/server/db/ops.ts";
 import { logActivity } from "#lib/server/system/logs.ts";
@@ -58,6 +59,22 @@ export const getServerBilling = async (serverId: string) =>
 export const listServerBillings = async (userId: string) =>
   db.select().from(serverBilling).where(eq(serverBilling.userId, userId));
 
+export const listServerBillingsForServers = async (
+  userId: string,
+  serverIds: string[],
+) => {
+  if (serverIds.length === 0) return [];
+  return db
+    .select()
+    .from(serverBilling)
+    .where(
+      and(
+        eq(serverBilling.userId, userId),
+        inArray(serverBilling.serverId, serverIds),
+      ),
+    );
+};
+
 /**
  * Create billing rows for servers that predate renewals being enabled.
  *
@@ -81,19 +98,14 @@ export const ensureServerBillings = async (
     existing.map((billing) => [billing.serverId, billing]),
   );
   const now = new Date();
+  const missing: string[] = [];
+  const repairIds: string[] = [];
 
   for (const serverId of serverIds) {
     const billing = byServer.get(serverId);
 
     if (!billing) {
-      await createServerBilling({
-        serverId,
-        userId,
-        intervalDays: settings.intervalDays,
-        baseRenewalPrice: settings.defaultRenewalPrice,
-        renewalPrice: settings.defaultRenewalPrice,
-        autoRenew: false,
-      });
+      missing.push(serverId);
       continue;
     }
 
@@ -107,8 +119,30 @@ export const ensureServerBillings = async (
       billing.renewalPrice <= 0 &&
       settings.defaultRenewalPrice > 0;
 
-    if (!repair) continue;
+    if (repair) repairIds.push(billing.id);
+  }
 
+  if (missing.length > 0) {
+    await db
+      .insert(serverBilling)
+      .values(
+        missing.map((serverId) => ({
+          serverId,
+          userId,
+          storefrontItemId: null,
+          intervalDays: settings.intervalDays,
+          baseRenewalPrice: settings.defaultRenewalPrice,
+          renewalPrice: settings.defaultRenewalPrice,
+          nextRenewalAt: addDays(now, settings.intervalDays),
+          autoRenew: false,
+          status: "active",
+        })),
+      )
+      .onConflictDoNothing()
+      .run();
+  }
+
+  if (repairIds.length > 0) {
     await db
       .update(serverBilling)
       .set({
@@ -118,7 +152,7 @@ export const ensureServerBillings = async (
         nextRenewalAt: addDays(now, settings.intervalDays),
         updatedAt: now,
       })
-      .where(eq(serverBilling.id, billing.id))
+      .where(inArray(serverBilling.id, repairIds))
       .run();
   }
 };
@@ -271,6 +305,30 @@ const suspendBilling = async (
   billing: typeof serverBilling.$inferSelect,
   reason: string,
 ) => {
+  const settings = getRenewalSettings();
+  const now = new Date();
+  const deleteAt = addDays(now, settings.deleteAfterDays);
+
+  const claimed = await db
+    .update(serverBilling)
+    .set({
+      status: "suspended",
+      suspendedAt: now,
+      deleteAt,
+      deletionWarnedAt: null,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(serverBilling.id, billing.id),
+        eq(serverBilling.status, "active"),
+      ),
+    )
+    .returning({ id: serverBilling.id });
+
+  if (claimed.length === 0) return;
+  invalidateBillingAccessCache(billing.serverId);
+
   const adapter = getAdapter();
   let suspended = false;
 
@@ -295,21 +353,6 @@ const suspendBilling = async (
     );
   }
 
-  const settings = getRenewalSettings();
-  const now = new Date();
-  const deleteAt = addDays(now, settings.deleteAfterDays);
-
-  await db
-    .update(serverBilling)
-    .set({
-      status: "suspended",
-      suspendedAt: now,
-      deleteAt,
-      deletionWarnedAt: null,
-      updatedAt: now,
-    })
-    .where(eq(serverBilling.id, billing.id))
-    .run();
 
   logActivity({
     action: "billing.suspend",
@@ -352,6 +395,20 @@ const suspendBilling = async (
 const deleteBillingServer = async (
   billing: typeof serverBilling.$inferSelect,
 ) => {
+  const claimed = await db
+    .update(serverBilling)
+    .set({ status: "deleted", updatedAt: new Date() })
+    .where(
+      and(
+        eq(serverBilling.id, billing.id),
+        eq(serverBilling.status, "suspended"),
+      ),
+    )
+    .returning({ id: serverBilling.id });
+
+  if (claimed.length === 0) return;
+  invalidateBillingAccessCache(billing.serverId);
+
   const adapter = getAdapter();
 
   try {
@@ -363,15 +420,15 @@ const deleteBillingServer = async (
         `Unable to delete server ${billing.serverId} for billing.`,
         cause,
       );
+      await db
+        .update(serverBilling)
+        .set({ status: "suspended", updatedAt: new Date() })
+        .where(eq(serverBilling.id, billing.id))
+        .run()
+        .catch(() => undefined);
       return;
     }
   }
-
-  await db
-    .update(serverBilling)
-    .set({ status: "deleted", updatedAt: new Date() })
-    .where(eq(serverBilling.id, billing.id))
-    .run();
 
   await deleteServerOwner(billing.serverId);
 
@@ -570,6 +627,8 @@ export const renewBillingNow = async (userId: string, serverId: string) => {
     .where(eq(serverBilling.id, billing.id))
     .run();
 
+  invalidateBillingAccessCache(serverId);
+
   if (billing.status === "suspended") {
     await resumeBillingServer(billing.serverId);
   }
@@ -605,10 +664,21 @@ export const runRenewals = async () => {
 
   const now = new Date();
   const retryWindow = settings.retryHours * 60 * 60 * 1000;
+  const horizon = new Date(
+    now.getTime() + Math.max(retryWindow, 31 * DAY),
+  );
   const billings = await db
     .select()
     .from(serverBilling)
-    .where(inArray(serverBilling.status, ["active", "suspended"]));
+    .where(
+      or(
+        eq(serverBilling.status, "suspended"),
+        and(
+          eq(serverBilling.status, "active"),
+          lte(serverBilling.nextRenewalAt, horizon),
+        ),
+      ),
+    );
 
   let renewed = 0;
   let suspended = 0;
@@ -827,6 +897,10 @@ export const runRenewals = async () => {
     });
 
     renewed += 1;
+  }
+
+  if (renewed > 0 || suspended > 0 || deleted > 0) {
+    invalidateBillingAccessCache();
   }
 
   return { processed: billings.length, renewed, suspended, deleted };

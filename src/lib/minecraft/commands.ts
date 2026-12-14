@@ -109,7 +109,8 @@ export const loadCommands = async (version: string): Promise<Record<string, Comm
 	const request = (async () => {
 		try {
 			const response = await fetch(
-				`${API_BASE}/versions/release/${encodeURIComponent(version)}/reports/commands.json`
+				`${API_BASE}/versions/release/${encodeURIComponent(version)}/reports/commands.json`,
+				{ signal: AbortSignal.timeout(5000) }
 			);
 			if (!response.ok) throw new Error(`mc-data responded ${response.status}`);
 

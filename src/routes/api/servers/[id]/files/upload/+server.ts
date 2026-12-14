@@ -7,6 +7,9 @@ import type { RequestHandler } from "./$types";
 
 const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
 
+const MAX_CONCURRENT_UPLOADS_PER_USER = 2;
+const activeUploadsByUser = new Map<string, number>();
+
 const safeFilename = (value: string) =>
   value
     .replace(/[\\/]/g, "_")
@@ -87,9 +90,30 @@ export const POST: RequestHandler = async ({
     });
   }
 
-  const body = new Uint8Array(await request.arrayBuffer());
+  const activeUploads = activeUploadsByUser.get(locals.user.id) ?? 0;
+  if (activeUploads >= MAX_CONCURRENT_UPLOADS_PER_USER) {
+    error(429, {
+      message: "Too many uploads in progress. Wait for another upload to finish.",
+    });
+  }
+  activeUploadsByUser.set(locals.user.id, activeUploads + 1);
+
+  let body: Uint8Array;
+  try {
+    body = new Uint8Array(await request.arrayBuffer());
+  } catch {
+    activeUploadsByUser.set(
+      locals.user.id,
+      Math.max(0, (activeUploadsByUser.get(locals.user.id) ?? 1) - 1),
+    );
+    throw error(400, { message: "The upload could not be read." });
+  }
 
   if (body.byteLength > MAX_UPLOAD_BYTES) {
+    activeUploadsByUser.set(
+      locals.user.id,
+      Math.max(0, (activeUploadsByUser.get(locals.user.id) ?? 1) - 1),
+    );
     error(413, {
       message: "This file is larger than the 512 MB upload limit.",
     });
@@ -117,6 +141,11 @@ export const POST: RequestHandler = async ({
     return json(
       { message: "The file could not be uploaded." },
       { status: 500 },
+    );
+  } finally {
+    activeUploadsByUser.set(
+      locals.user.id,
+      Math.max(0, (activeUploadsByUser.get(locals.user.id) ?? 1) - 1),
     );
   }
 };

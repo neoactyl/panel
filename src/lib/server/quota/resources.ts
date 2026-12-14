@@ -1,6 +1,29 @@
 import { AdapterError } from '#lib/adapter/sdk.ts';
 import type { Adapter, CreateServer, Server } from '#lib/adapter/sdk.ts';
-import { getDefaultServerLimits, getNumber, getQuota } from '#lib/server/config/settings.ts';
+import {
+	getDefaultServerLimits,
+	getNumber,
+	getPanelConfig,
+	getQuota
+} from '#lib/server/config/settings.ts';
+
+export const quotaIsEnforced = (): boolean => getPanelConfig().adapter !== 'mock';
+
+const userQuotaChains = new Map<string, Promise<unknown>>();
+
+export const withUserQuotaLock = <T>(userId: string, work: () => Promise<T>): Promise<T> => {
+	const previous = userQuotaChains.get(userId) ?? Promise.resolve();
+	const run = previous.then(work, work);
+	const settled = run.then(
+		() => undefined,
+		() => undefined
+	);
+	userQuotaChains.set(userId, settled);
+	void settled.then(() => {
+		if (userQuotaChains.get(userId) === settled) userQuotaChains.delete(userId);
+	});
+	return run;
+};
 
 export type ResourceTotals = {
 	cpu: number;
@@ -61,7 +84,7 @@ export const assertWithinQuota = async (
 		maxAllocations: number;
 	}
 ) => {
-	if (!adapter.capabilities.accounts.link) return;
+	if (!quotaIsEnforced()) return;
 
 	const defaults = getQuota();
 	const quota = limits ?? { ...defaults, maxServers: maxServersPerUser() };

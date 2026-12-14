@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeExternalUrl } from '#lib/client/url-policy.ts';
 	import { page } from '$app/state';
 	import { enhance } from '$app/forms';
 	import IconUsers from '@tabler/icons-svelte/icons/users';
@@ -158,7 +159,7 @@
 			<div class="flex flex-col gap-2 sm:flex-row">
 				{#if data.inviteUrl}
 					<a
-						href={data.inviteUrl}
+						href={safeExternalUrl(data.inviteUrl)}
 						target="_blank"
 						rel="noopener noreferrer"
 						class="flex items-center justify-center gap-2 border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20"

@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { FetchTimeoutError, fetchWithTimeout } from "#lib/http.ts";
 import {
   Adapter,
@@ -219,6 +220,50 @@ function errorForStatus(status: number): PanelErrorCode {
   return "UNKNOWN";
 }
 
+
+const MAX_READ_FILE_BYTES = 10 * 1024 * 1024;
+
+const readResponseTextCapped = async (response: Response): Promise<string> => {
+  const declared = Number(response.headers.get("content-length") ?? 0);
+  if (declared > MAX_READ_FILE_BYTES) {
+    throw new AdapterError(
+      "That file is too large to edit here (10 MB max). Download it instead.",
+      "VALIDATION",
+    );
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) {
+    const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > MAX_READ_FILE_BYTES) {
+      throw new AdapterError(
+        "That file is too large to edit here (10 MB max). Download it instead.",
+        "VALIDATION",
+      );
+    }
+    return text;
+  }
+
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_READ_FILE_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      throw new AdapterError(
+        "That file is too large to edit here (10 MB max). Download it instead.",
+        "VALIDATION",
+      );
+    }
+    chunks.push(decoder.decode(value, { stream: true }));
+  }
+  chunks.push(decoder.decode());
+  return chunks.join("");
+};
+
 export class Calagopus extends Adapter {
   private static readonly PER_PAGE = 100;
   private static readonly METADATA_TTL = 60_000;
@@ -232,6 +277,14 @@ export class Calagopus extends Adapter {
   ): Promise<T> {
     const hit = this.#cache.get(key);
     if (hit && hit.expires > Date.now()) return hit.promise as Promise<T>;
+
+    if (this.#cache.size > 500) {
+      const now = Date.now();
+      for (const [key, entry] of this.#cache) {
+        if (entry.expires <= now) this.#cache.delete(key);
+      }
+      if (this.#cache.size > 500) this.#cache.clear();
+    }
 
     const promise = load();
     this.#cache.set(key, { expires: Date.now() + ttl, promise });
@@ -334,7 +387,7 @@ export class Calagopus extends Adapter {
 
   async #requestText(path: string, init: RequestInit = {}): Promise<string> {
     const response = await this.#http(path, init);
-    return response.text();
+    return readResponseTextCapped(response);
   }
 
   async #jsonRequest(
@@ -458,9 +511,8 @@ export class Calagopus extends Adapter {
   }
 
   async getServers(ownerId?: string): Promise<Server[]> {
-    const listed = await this.#list<CalagopusServer>(
-      "/api/admin/servers",
-      "servers",
+    const listed = await this.#cached("servers:all", 10_000, () =>
+      this.#list<CalagopusServer>("/api/admin/servers", "servers"),
     );
     const raw = ownerId
       ? listed.filter((server) => server.owner?.uuid === ownerId)
@@ -478,7 +530,7 @@ export class Calagopus extends Adapter {
 
   async getServer(id: string): Promise<Server> {
     const [response, usage] = await Promise.all([
-      this.request<{ server: CalagopusServer }>(`/api/client/servers/${id}`),
+      this.request<{ server: CalagopusServer }>(`/api/client/servers/${encodeURIComponent(id)}`),
       this.getResources(id).catch(() => null),
     ]);
 
@@ -488,7 +540,7 @@ export class Calagopus extends Adapter {
   override async getServerOwner(id: string): Promise<string | null> {
     return this.#cached(`owner:${id}`, 15_000, async () => {
       const response = await this.request<{ server: CalagopusServer }>(
-        `/api/admin/servers/${id}`,
+        `/api/admin/servers/${encodeURIComponent(id)}`,
       );
       return response.server.owner?.uuid ?? null;
     });
@@ -531,7 +583,7 @@ export class Calagopus extends Adapter {
       };
     }
 
-    await this.#jsonRequest(`/api/admin/nodes/${id}`, "PATCH", body);
+    await this.#jsonRequest(`/api/admin/nodes/${encodeURIComponent(id)}`, "PATCH", body);
 
     const nodes = await this.getNodes();
     const node = nodes.find((entry) => entry.id === id);
@@ -894,7 +946,7 @@ export class Calagopus extends Adapter {
     input: UpdateServer,
   ): Promise<Server> {
     const current = await this.request<{ server: CalagopusServer }>(
-      `/api/admin/servers/${id}`,
+      `/api/admin/servers/${encodeURIComponent(id)}`,
     );
     const limits = current.server.limits;
 
@@ -924,7 +976,7 @@ export class Calagopus extends Adapter {
       };
     }
 
-    await this.#jsonRequest(`/api/admin/servers/${id}`, "PATCH", body);
+    await this.#jsonRequest(`/api/admin/servers/${encodeURIComponent(id)}`, "PATCH", body);
 
     return this.#toServer(
       {
@@ -941,26 +993,26 @@ export class Calagopus extends Adapter {
   }
 
   override async deleteServer(id: string): Promise<void> {
-    await this.#jsonRequest(`/api/admin/servers/${id}`, "DELETE", {
+    await this.#jsonRequest(`/api/admin/servers/${encodeURIComponent(id)}`, "DELETE", {
       force: false,
       delete_backups: true,
     });
   }
 
   override async suspendServer(id: string): Promise<void> {
-    await this.#jsonRequest(`/api/admin/servers/${id}`, "PATCH", {
+    await this.#jsonRequest(`/api/admin/servers/${encodeURIComponent(id)}`, "PATCH", {
       suspended: true,
     });
   }
 
   override async unsuspendServer(id: string): Promise<void> {
-    await this.#jsonRequest(`/api/admin/servers/${id}`, "PATCH", {
+    await this.#jsonRequest(`/api/admin/servers/${encodeURIComponent(id)}`, "PATCH", {
       suspended: false,
     });
   }
 
   async #power(id: string, action: string): Promise<void> {
-    await this.#jsonRequest(`/api/client/servers/${id}/power`, "POST", {
+    await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/power`, "POST", {
       action,
     });
   }
@@ -983,21 +1035,21 @@ export class Calagopus extends Adapter {
 
   override async reinstallServer(id: string): Promise<void> {
     await this.#jsonRequest(
-      `/api/client/servers/${id}/settings/reinstall`,
+      `/api/client/servers/${encodeURIComponent(id)}/settings/reinstall`,
       "POST",
       {},
     );
   }
 
   override async sendCommand(id: string, command: string): Promise<void> {
-    await this.#jsonRequest(`/api/client/servers/${id}/command`, "POST", {
+    await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/command`, "POST", {
       command,
     });
   }
 
   override async getResources(id: string): Promise<ResourceUsage> {
     const response = await this.request<{ resources: CalagopusResources }>(
-      `/api/client/servers/${id}/resources`,
+      `/api/client/servers/${encodeURIComponent(id)}/resources`,
     );
     const resources = response.resources;
 
@@ -1012,9 +1064,9 @@ export class Calagopus extends Adapter {
 
   override async getStartup(id: string): Promise<Startup> {
     const [server, variables] = await Promise.all([
-      this.request<{ server: CalagopusServer }>(`/api/client/servers/${id}`),
+      this.request<{ server: CalagopusServer }>(`/api/client/servers/${encodeURIComponent(id)}`),
       this.request<{ variables: CalagopusServerVariable[] }>(
-        `/api/client/servers/${id}/startup/variables`,
+        `/api/client/servers/${encodeURIComponent(id)}/startup/variables`,
       ),
     ]);
 
@@ -1036,7 +1088,7 @@ export class Calagopus extends Adapter {
     input: UpdateStartup,
   ): Promise<Startup> {
     await this.#jsonRequest(
-      `/api/client/servers/${id}/startup/variables`,
+      `/api/client/servers/${encodeURIComponent(id)}/startup/variables`,
       "PUT",
       {
         variables: input.variables.map(({ key, value }) => ({
@@ -1136,13 +1188,13 @@ export class Calagopus extends Adapter {
 
   override async getWebsocket(id: string): Promise<WebsocketCredentials> {
     return this.request<WebsocketCredentials>(
-      `/api/client/servers/${id}/websocket`,
+      `/api/client/servers/${encodeURIComponent(id)}/websocket`,
     );
   }
 
   override async getConsole(id: string): Promise<ConsoleLine[]> {
     const text = await this.#requestText(
-      `/api/client/servers/${id}/logs?lines=200`,
+      `/api/client/servers/${encodeURIComponent(id)}/logs?lines=200`,
     );
 
     return text
@@ -1182,7 +1234,7 @@ export class Calagopus extends Adapter {
     const response = await this.request<{
       entries: Paginated<CalagopusFileEntry>;
     }>(
-      `/api/client/servers/${id}/files/list?directory=${encodeURIComponent(this.#panelPath(directory))}&sort=name_asc`,
+      `/api/client/servers/${encodeURIComponent(id)}/files/list?directory=${encodeURIComponent(this.#panelPath(directory))}&sort=name_asc`,
     );
 
     const entries = response.entries.data ?? [];
@@ -1234,7 +1286,7 @@ export class Calagopus extends Adapter {
     name: string,
   ): Promise<FileEntry> {
     await this.#jsonRequest(
-      `/api/client/servers/${id}/files/create-directory`,
+      `/api/client/servers/${encodeURIComponent(id)}/files/create-directory`,
       "POST",
       { root: this.#panelPath(directory), name },
     );
@@ -1260,7 +1312,7 @@ export class Calagopus extends Adapter {
 
     await Promise.all(
       [...groups].map(([root, files]) =>
-        this.#jsonRequest(`/api/client/servers/${id}/files/delete`, "POST", {
+        this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/delete`, "POST", {
           root: this.#panelPath(root),
           files,
         }),
@@ -1273,14 +1325,14 @@ export class Calagopus extends Adapter {
     from: string,
     to: string,
   ): Promise<void> {
-    await this.#jsonRequest(`/api/client/servers/${id}/files/rename`, "POST", {
+    await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/rename`, "POST", {
       root: this.#panelPath(this.#parent(from)),
       files: [{ from: this.#basename(from), to: this.#basename(to) }],
     });
   }
 
   override async copyFile(id: string, from: string, to: string): Promise<void> {
-    await this.#jsonRequest(`/api/client/servers/${id}/files/copy`, "POST", {
+    await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/copy`, "POST", {
       location: this.#panelPath(this.#parent(to)),
       files: [this.#basename(from)],
     });
@@ -1293,7 +1345,7 @@ export class Calagopus extends Adapter {
   ): Promise<FileEntry> {
     const response = (await (
       await this.#jsonRequest(
-        `/api/client/servers/${id}/files/compress`,
+        `/api/client/servers/${encodeURIComponent(id)}/files/compress`,
         "POST",
         {
           root: this.#panelPath(this.#parent(paths[0] ?? FILES_ROOT)),
@@ -1314,7 +1366,7 @@ export class Calagopus extends Adapter {
 
   override async decompressFile(id: string, path: string): Promise<void> {
     await this.#jsonRequest(
-      `/api/client/servers/${id}/files/decompress`,
+      `/api/client/servers/${encodeURIComponent(id)}/files/decompress`,
       "POST",
       { root: this.#panelPath(this.#parent(path)), file: this.#basename(path) },
     );
@@ -1328,7 +1380,7 @@ export class Calagopus extends Adapter {
     if (files.length === 0) return [];
 
     const { url } = await this.request<{ url: string }>(
-      `/api/client/servers/${id}/files/upload`,
+      `/api/client/servers/${encodeURIComponent(id)}/files/upload`,
     );
 
     const endpoint = new URL(url, this.url);
@@ -1380,7 +1432,7 @@ export class Calagopus extends Adapter {
       attributes?: { url?: string };
       url?: string;
     }>(
-      `/api/client/servers/${id}/files/download?file=${encodeURIComponent(this.#panelPath(path))}`,
+      `/api/client/servers/${encodeURIComponent(id)}/files/download?file=${encodeURIComponent(this.#panelPath(path))}`,
     );
 
     return response.attributes?.url ?? response.url ?? null;
@@ -1398,7 +1450,7 @@ export class Calagopus extends Adapter {
 
   override async readFile(id: string, path: string): Promise<string> {
     return this.#requestText(
-      `/api/client/servers/${id}/files/contents?file=${encodeURIComponent(this.#panelPath(path))}`,
+      `/api/client/servers/${encodeURIComponent(id)}/files/contents?file=${encodeURIComponent(this.#panelPath(path))}`,
     );
   }
 
@@ -1408,7 +1460,7 @@ export class Calagopus extends Adapter {
     content: string,
   ): Promise<void> {
     await this.#requestText(
-      `/api/client/servers/${id}/files/write?file=${encodeURIComponent(this.#panelPath(path))}`,
+      `/api/client/servers/${encodeURIComponent(id)}/files/write?file=${encodeURIComponent(this.#panelPath(path))}`,
       {
         method: "POST",
         body: content,
@@ -1439,12 +1491,42 @@ export class Calagopus extends Adapter {
       );
     }
 
-    const body = await download.arrayBuffer();
-    if (body.byteLength > 100 * 1024 * 1024) {
+    const MAX_ADDON_BYTES = 100 * 1024 * 1024;
+    const declaredLength = Number(download.headers.get("content-length") ?? 0);
+    if (declaredLength > MAX_ADDON_BYTES) {
       throw new AdapterError(
         "Addon files larger than 100 MB are not supported",
         "VALIDATION",
       );
+    }
+
+    const reader = download.body?.getReader();
+    let body: ArrayBuffer;
+    if (!reader) {
+      body = await download.arrayBuffer();
+      if (body.byteLength > MAX_ADDON_BYTES) {
+        throw new AdapterError(
+          "Addon files larger than 100 MB are not supported",
+          "VALIDATION",
+        );
+      }
+    } else {
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_ADDON_BYTES) {
+          await reader.cancel().catch(() => undefined);
+          throw new AdapterError(
+            "Addon files larger than 100 MB are not supported",
+            "VALIDATION",
+          );
+        }
+        chunks.push(value);
+      }
+      body = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).buffer;
     }
 
     // Use the multipart upload endpoint instead of `files/write`. The write
@@ -1467,7 +1549,7 @@ export class Calagopus extends Adapter {
 
   override async listBackups(id: string): Promise<Backup[]> {
     const raw = await this.#list<CalagopusBackup>(
-      `/api/client/servers/${id}/backups`,
+      `/api/client/servers/${encodeURIComponent(id)}/backups`,
       "backups",
     );
 
@@ -1490,7 +1572,7 @@ export class Calagopus extends Adapter {
     input?: CreateBackup,
   ): Promise<Backup> {
     const response = (await (
-      await this.#jsonRequest(`/api/client/servers/${id}/backups`, "POST", {
+      await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/backups`, "POST", {
         name: input?.name ?? null,
         ignored_files: [],
       })
@@ -1513,7 +1595,7 @@ export class Calagopus extends Adapter {
 
   override async deleteBackup(id: string, backupId: string): Promise<void> {
     await this.#jsonRequest(
-      `/api/client/servers/${id}/backups/${backupId}`,
+      `/api/client/servers/${encodeURIComponent(id)}/backups/${encodeURIComponent(backupId)}`,
       "DELETE",
       undefined,
     );
@@ -1521,7 +1603,7 @@ export class Calagopus extends Adapter {
 
   override async restoreBackup(id: string, backupId: string): Promise<void> {
     await this.#jsonRequest(
-      `/api/client/servers/${id}/backups/${backupId}/restore`,
+      `/api/client/servers/${encodeURIComponent(id)}/backups/${encodeURIComponent(backupId)}/restore`,
       "POST",
       { truncate: false },
     );
@@ -1534,14 +1616,14 @@ export class Calagopus extends Adapter {
     const response = await this.request<{
       attributes?: { url?: string };
       url?: string;
-    }>(`/api/client/servers/${id}/backups/${backupId}/download`);
+    }>(`/api/client/servers/${encodeURIComponent(id)}/backups/${encodeURIComponent(backupId)}/download`);
 
     return response.attributes?.url ?? response.url ?? null;
   }
 
   override async listDatabases(id: string): Promise<Database[]> {
     const raw = await this.#list<CalagopusDatabase>(
-      `/api/client/servers/${id}/databases`,
+      `/api/client/servers/${encodeURIComponent(id)}/databases`,
       "databases",
     );
 
@@ -1561,7 +1643,7 @@ export class Calagopus extends Adapter {
   ): Promise<Database> {
     const hosts = await this.request<{
       database_hosts: CalagopusDatabaseHost[];
-    }>(`/api/client/servers/${id}/databases/hosts`);
+    }>(`/api/client/servers/${encodeURIComponent(id)}/databases/hosts`);
 
     const host = hosts.database_hosts[0];
     if (!host) {
@@ -1569,7 +1651,7 @@ export class Calagopus extends Adapter {
     }
 
     const response = (await (
-      await this.#jsonRequest(`/api/client/servers/${id}/databases`, "POST", {
+      await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/databases`, "POST", {
         database_host_uuid: host.uuid,
         name: input.name,
       })
@@ -1588,7 +1670,7 @@ export class Calagopus extends Adapter {
 
   override async deleteDatabase(id: string, databaseId: string): Promise<void> {
     await this.#jsonRequest(
-      `/api/client/servers/${id}/databases/${databaseId}`,
+      `/api/client/servers/${encodeURIComponent(id)}/databases/${encodeURIComponent(databaseId)}`,
       "DELETE",
       undefined,
     );
@@ -1612,7 +1694,7 @@ export class Calagopus extends Adapter {
     return this.#cached(`allocations:${id}`, 10_000, async () => {
       const response = await this.request<{
         allocations: Paginated<CalagopusAllocation>;
-      }>(`/api/client/servers/${id}/allocations`);
+      }>(`/api/client/servers/${encodeURIComponent(id)}/allocations`);
 
       return (response.allocations.data ?? []).map((allocation) =>
         this.#toAllocation(allocation),
@@ -1623,7 +1705,7 @@ export class Calagopus extends Adapter {
   override async createAllocation(id: string): Promise<Allocation> {
     const response = (await (
       await this.#jsonRequest(
-        `/api/client/servers/${id}/allocations`,
+        `/api/client/servers/${encodeURIComponent(id)}/allocations`,
         "POST",
         {},
       )
@@ -1638,7 +1720,7 @@ export class Calagopus extends Adapter {
     allocationId: string,
   ): Promise<void> {
     await this.#jsonRequest(
-      `/api/client/servers/${id}/allocations/${allocationId}`,
+      `/api/client/servers/${encodeURIComponent(id)}/allocations/${encodeURIComponent(allocationId)}`,
       "DELETE",
       undefined,
     );
@@ -1650,7 +1732,7 @@ export class Calagopus extends Adapter {
     allocationId: string,
   ): Promise<Allocation[]> {
     await this.#jsonRequest(
-      `/api/client/servers/${id}/allocations/${allocationId}`,
+      `/api/client/servers/${encodeURIComponent(id)}/allocations/${encodeURIComponent(allocationId)}`,
       "PATCH",
       { primary: true },
     );
@@ -1671,7 +1753,7 @@ export class Calagopus extends Adapter {
 
   override async listSubusers(id: string): Promise<Subuser[]> {
     const raw = await this.#list<CalagopusSubuser>(
-      `/api/client/servers/${id}/subusers`,
+      `/api/client/servers/${encodeURIComponent(id)}/subusers`,
       "subusers",
     );
 
@@ -1683,11 +1765,11 @@ export class Calagopus extends Adapter {
     input: CreateSubuser,
   ): Promise<Subuser> {
     const current = await this.request<{ server: CalagopusServer }>(
-      `/api/client/servers/${id}`,
+      `/api/client/servers/${encodeURIComponent(id)}`,
     );
 
     const response = (await (
-      await this.#jsonRequest(`/api/client/servers/${id}/subusers`, "POST", {
+      await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/subusers`, "POST", {
         email: input.email,
         permissions: input.permissions ?? [],
         // Calagopus requires a subuser's ignored files to be at least as
@@ -1706,7 +1788,7 @@ export class Calagopus extends Adapter {
     input: UpdateSubuser,
   ): Promise<Subuser> {
     await this.#jsonRequest(
-      `/api/client/servers/${id}/subusers/${subuserId}`,
+      `/api/client/servers/${encodeURIComponent(id)}/subusers/${encodeURIComponent(subuserId)}`,
       "PATCH",
       { permissions: input.permissions },
     );
@@ -1726,7 +1808,7 @@ export class Calagopus extends Adapter {
     subuserId: string,
   ): Promise<void> {
     await this.#jsonRequest(
-      `/api/client/servers/${id}/subusers/${subuserId}`,
+      `/api/client/servers/${encodeURIComponent(id)}/subusers/${encodeURIComponent(subuserId)}`,
       "DELETE",
       undefined,
     );
@@ -1758,6 +1840,6 @@ export class Calagopus extends Adapter {
   }
 
   override async deleteUser(userId: string): Promise<void> {
-    await this.#jsonRequest(`/api/admin/users/${userId}`, "DELETE", undefined);
+    await this.#jsonRequest(`/api/admin/users/${encodeURIComponent(userId)}`, "DELETE", undefined);
   }
 }

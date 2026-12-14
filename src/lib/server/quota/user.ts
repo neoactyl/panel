@@ -130,6 +130,7 @@ export const addUserQuota = async (
     maxDatabases?: number;
     maxAllocations?: number;
   },
+  executor: Pick<typeof db, "insert"> = db,
 ) => {
   const defaults = getQuota();
   const defaultMaxServers = getNumber("server.maxPerUser");
@@ -166,7 +167,7 @@ export const addUserQuota = async (
 
   // Apply the delta in SQL so two concurrent grants cannot overwrite each
   // other. `COALESCE` keeps the "null means use the global default" behaviour.
-  await db
+  await executor
     .insert(userQuota)
     .values({
       userId,

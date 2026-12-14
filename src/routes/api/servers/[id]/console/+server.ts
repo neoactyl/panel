@@ -9,6 +9,31 @@ const AUTH_TIMEOUT_MS = 15_000;
 const HEARTBEAT_MS = 15_000;
 const RECONNECT_DELAY_MS = 2_000;
 const RETRY_CREDENTIALS_MS = 5_000;
+const MAX_STREAMS_PER_USER = 3;
+const MAX_STREAMS_PER_SERVER = 2;
+const RECHECK_INTERVAL_MS = 60_000;
+const MAX_REFRESH_FAILURES = 10;
+
+const streamsByUser = new Map<string, number>();
+const streamsByServer = new Map<string, number>();
+
+const acquireStreamSlot = (userId: string, serverId: string): (() => void) | null => {
+  const userStreams = streamsByUser.get(userId) ?? 0;
+  const serverStreams = streamsByServer.get(serverId) ?? 0;
+  if (userStreams >= MAX_STREAMS_PER_USER || serverStreams >= MAX_STREAMS_PER_SERVER) {
+    return null;
+  }
+  streamsByUser.set(userId, userStreams + 1);
+  streamsByServer.set(serverId, serverStreams + 1);
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    streamsByUser.set(userId, Math.max(0, (streamsByUser.get(userId) ?? 1) - 1));
+    streamsByServer.set(serverId, Math.max(0, (streamsByServer.get(serverId) ?? 1) - 1));
+  };
+};
 
 type PanelPayload = {
   event?: string;
@@ -42,11 +67,17 @@ export const GET: RequestHandler = async ({ params, locals, request }) => {
     });
   }
 
+  const releaseStreamSlot = acquireStreamSlot(locals.user.id, params.id);
+  if (!releaseStreamSlot) {
+    error(429, { message: "Too many open console streams. Close another console tab first." });
+  }
+
   let credentials: WebsocketCredentials;
 
   try {
     credentials = await adapter.getWebsocket(params.id);
   } catch (cause) {
+    releaseStreamSlot();
     if (cause instanceof AdapterError) {
       error(cause.statusCode ?? 502, { message: cause.message });
     }
@@ -66,6 +97,8 @@ export const GET: RequestHandler = async ({ params, locals, request }) => {
       let done = false;
       let refreshCredentials = false;
       let connecting = false;
+      let refreshFailures = 0;
+      let recheckTimer: ReturnType<typeof setInterval> | null = null;
 
       const send = (payload: unknown) => {
         if (done) return;
@@ -113,8 +146,10 @@ export const GET: RequestHandler = async ({ params, locals, request }) => {
         done = true;
 
         if (heartbeat) clearInterval(heartbeat);
+        if (recheckTimer) clearInterval(recheckTimer);
         if (reconnectTimer) clearTimeout(reconnectTimer);
         clearAuthTimer();
+        releaseStreamSlot();
 
         heartbeat = null;
         reconnectTimer = null;
@@ -233,7 +268,20 @@ export const GET: RequestHandler = async ({ params, locals, request }) => {
             try {
               credentials = await adapter.getWebsocket(params.id);
               refreshCredentials = false;
-            } catch {
+              refreshFailures = 0;
+            } catch (cause) {
+              if (
+                cause instanceof AdapterError &&
+                (cause.code === 'UNAUTHORIZED' || cause.code === 'NOT_FOUND')
+              ) {
+                finish();
+                return;
+              }
+              refreshFailures += 1;
+              if (refreshFailures >= MAX_REFRESH_FAILURES) {
+                finish();
+                return;
+              }
               scheduleReconnect(RETRY_CREDENTIALS_MS);
               return;
             }
@@ -290,6 +338,19 @@ export const GET: RequestHandler = async ({ params, locals, request }) => {
           connecting = false;
         }
       };
+
+      recheckTimer = setInterval(() => {
+        if (done) return;
+        void adapter.getServer(params.id).catch((cause) => {
+          if (
+            cause instanceof AdapterError &&
+            (cause.code === 'UNAUTHORIZED' || cause.code === 'NOT_FOUND')
+          ) {
+            finish();
+          }
+        });
+      }, RECHECK_INTERVAL_MS);
+      recheckTimer.unref?.();
 
       heartbeat = setInterval(() => {
         if (done) return;

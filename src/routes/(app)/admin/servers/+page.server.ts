@@ -1,12 +1,13 @@
 ﻿import { fail } from '@sveltejs/kit';
-import { adminFailure } from '#lib/server/auth/admin.ts';
+import { adminFailure, requireAdmin } from '#lib/server/auth/admin.ts';
 import { getAdapter } from '#lib/server/panel/adapter.ts';
 import { getPanelConfig } from '#lib/server/config/settings.ts';
 import { formString, toInt } from '#lib/server/forms.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ locals }) => {
+	requireAdmin(locals);
 	const panel = getPanelConfig();
 
 	try {

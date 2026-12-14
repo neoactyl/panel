@@ -46,7 +46,7 @@ export const actions: Actions = {
 		const ip = getClientIp(event);
 
 		try {
-			assertLoginAllowed(ip);
+			await assertLoginAllowed(ip);
 		} catch (cause) {
 			if (cause instanceof SecurityError) {
 				return message(form, cause.message, { status: 429 });

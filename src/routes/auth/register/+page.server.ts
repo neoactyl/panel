@@ -21,11 +21,16 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { superValidate, message } from 'sveltekit-superforms/server';
 import { eq } from 'drizzle-orm';
 import { getBool } from '#lib/server/config/settings.ts';
+import { hasAdmin } from '#lib/server/auth/admin.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (locals.session) {
 		redirect(302, '/');
+	}
+
+	if (!(await hasAdmin())) {
+		redirect(302, '/setup');
 	}
 
 	if (!getBool('auth.registration')) {
@@ -46,6 +51,10 @@ export const actions: Actions = {
 	default: async (event) => {
 		const { url } = event;
 		const form = await superValidate(event.request, zod4(registerSchema), { id: 'register' });
+
+		if (!(await hasAdmin())) {
+			return message(form, 'Setup has not been completed yet.', { status: 403 });
+		}
 
 		if (!getBool('auth.registration')) {
 			return message(form, 'Registration is disabled.', { status: 403 });
@@ -77,7 +86,9 @@ export const actions: Actions = {
 			.limit(1);
 
 		if (existing.length > 0) {
-			return message(form, 'An account with this email already exists.', { status: 400 });
+			return message(form, 'Unable to create your account. Please check your details and try again.', {
+				status: 400
+			});
 		}
 
 		let panelIdentity: Awaited<ReturnType<typeof registerPanelUser>> | undefined;
@@ -87,9 +98,11 @@ export const actions: Actions = {
 				panelIdentity = await registerPanelUser(form.data.name, email, password);
 
 				if (await getPanelAccountOwner(panelIdentity.id)) {
-					return message(form, 'This panel account is already linked to another user.', {
-						status: 400
-					});
+					return message(
+						form,
+						'Unable to create your account. Please check your details and try again.',
+						{ status: 400 }
+					);
 				}
 			} catch (cause) {
 				return message(
@@ -109,7 +122,7 @@ export const actions: Actions = {
 				body: { name: form.data.name, email, password }
 			});
 		} catch {
-			return message(form, 'Unable to create account. That email may already be in use.', {
+			return message(form, 'Unable to create your account. Please check your details and try again.', {
 				status: 400
 			});
 		}

@@ -44,9 +44,22 @@ export const billingAccessFor = (
 	return UNRESTRICTED;
 };
 
+const accessCache = new Map<string, { access: BillingAccess; expires: number }>();
+const ACCESS_CACHE_TTL_MS = 5_000;
+
+export const invalidateBillingAccessCache = (serverId?: string) => {
+	if (serverId) accessCache.delete(serverId);
+	else accessCache.clear();
+};
+
 export const getServerBillingAccess = async (serverId: string): Promise<BillingAccess> => {
 	// Renewals are an optional feature. Without them every server is operable.
 	if (!getBool('credits.enabled')) return UNRESTRICTED;
+
+	const cached = accessCache.get(serverId);
+	if (cached && cached.expires > Date.now()) {
+		return cached.access;
+	}
 
 	const billing = await db
 		.select({
@@ -57,5 +70,12 @@ export const getServerBillingAccess = async (serverId: string): Promise<BillingA
 		.where(eq(serverBilling.serverId, serverId))
 		.get();
 
-	return billingAccessFor(billing);
+	const access = billingAccessFor(billing);
+
+	if (!access.restricted) {
+		if (accessCache.size > 1000) accessCache.clear();
+		accessCache.set(serverId, { access, expires: Date.now() + ACCESS_CACHE_TTL_MS });
+	}
+
+	return access;
 };

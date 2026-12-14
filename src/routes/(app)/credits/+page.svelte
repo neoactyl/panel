@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeExternalUrl } from '#lib/client/url-policy.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { formatDateOrDash, formatPrice } from '#lib/format.ts';
@@ -23,8 +24,8 @@
 			submitting = name;
 			return async ({ result, update }) => {
 				if (external && result.type === 'redirect') {
-		
-					window.location.href = result.location;
+					const target = safeExternalUrl(result.location);
+					if (target !== '#') window.location.href = target;
 					return;
 				}
 				submitting = null;

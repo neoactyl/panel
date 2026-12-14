@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeExternalUrl } from '#lib/client/url-policy.ts';
 	import { enhance } from '$app/forms';
 	import IconBrandDiscord from '@tabler/icons-svelte/icons/brand-discord';
 	import IconCheck from '@tabler/icons-svelte/icons/check';
@@ -162,7 +163,7 @@
 							<div class="mt-4 flex flex-col gap-2 sm:flex-row">
 								{#if !guild.member && data.inviteUrl}
 									<a
-										href={data.inviteUrl}
+										href={safeExternalUrl(data.inviteUrl)}
 										target="_blank"
 										rel="noopener noreferrer"
 										class="flex flex-1 items-center justify-center gap-2 border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20"

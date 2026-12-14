@@ -34,7 +34,7 @@ export function createServerPanel(
   };
 
   const syncLines = (next: ConsoleLine[]) => {
-    lines = [...next];
+    lines = next.length > 250 ? [...next.slice(-250)] : [...next];
   };
 
   const showNotice = (message: string) => {

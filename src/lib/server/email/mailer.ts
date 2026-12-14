@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createTransport, type Transporter } from "nodemailer";
 import {
   getBool,
@@ -83,21 +84,51 @@ export const isEmailReady = () => getSmtpConfig().configured;
 
 let cachedTransport: { key: string; transporter: Transporter } | undefined;
 
+const closeTransport = (cached?: { transporter: Transporter }) => {
+  try {
+    cached?.transporter.close();
+  } catch {
+  }
+};
+
+const MAX_CONCURRENT_SENDS = 5;
+let activeSends = 0;
+const sendWaiters: Array<() => void> = [];
+
+const acquireSendSlot = async () => {
+  if (activeSends < MAX_CONCURRENT_SENDS) {
+    activeSends++;
+    return;
+  }
+  await new Promise<void>((resolve) => sendWaiters.push(resolve));
+  activeSends++;
+};
+
+const releaseSendSlot = () => {
+  activeSends = Math.max(0, activeSends - 1);
+  sendWaiters.shift()?.();
+};
+
 const getTransport = () => {
   const config = getSmtpConfig();
   if (!config.configured) return null;
 
-  const key = JSON.stringify([
-    config.host,
-    config.port,
-    config.secure,
-    config.requireTls,
-    config.ignoreTls,
-    config.user,
-    config.password,
-  ]);
+  const key = createHash("sha256")
+    .update(
+      JSON.stringify([
+        config.host,
+        config.port,
+        config.secure,
+        config.requireTls,
+        config.ignoreTls,
+        config.user,
+        config.password,
+      ]),
+    )
+    .digest("hex");
 
   if (cachedTransport?.key !== key) {
+    closeTransport(cachedTransport);
     cachedTransport = {
       key,
       transporter: createTransport({
@@ -120,6 +151,7 @@ const getTransport = () => {
 };
 
 export const resetEmailTransport = () => {
+  closeTransport(cachedTransport);
   cachedTransport = undefined;
 };
 
@@ -184,6 +216,15 @@ export const sendRawEmail = async ({
   if (!recipient)
     return { sent: false, reason: "No recipient address was provided." };
 
+  if (!/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(recipient))
+    return { sent: false, reason: "The recipient address is invalid." };
+
+  const replyTo = config.replyTo ? sanitizeHeaderValue(config.replyTo) : "";
+  const validReplyTo = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(replyTo)
+    ? replyTo
+    : undefined;
+
+  await acquireSendSlot();
   try {
     const info = await transport.sendMail({
       from: fromHeader(config),
@@ -191,7 +232,7 @@ export const sendRawEmail = async ({
       subject: sanitizeHeaderValue(subject),
       html,
       text: text ?? htmlToText(html),
-      replyTo: config.replyTo ? sanitizeHeaderValue(config.replyTo) : undefined,
+      replyTo: validReplyTo,
     });
 
     return { sent: true, messageId: info.messageId };
@@ -199,11 +240,10 @@ export const sendRawEmail = async ({
     console.error(`Unable to send email to ${to}.`, cause);
     return {
       sent: false,
-      reason:
-        cause instanceof Error
-          ? cause.message
-          : "The SMTP server rejected the message.",
+      reason: "The SMTP server could not be reached or rejected the message.",
     };
+  } finally {
+    releaseSendSlot();
   }
 };
 
@@ -254,8 +294,12 @@ export const saveEmailTemplate = async (
 
   const cleanBody = body.trim();
   if (!cleanBody) throw new Error("The template body cannot be empty.");
+  if (cleanBody.length > 200_000)
+    throw new Error("The template body is too large (200 KB max).");
 
   const cleanSubject = key === DEFAULT_EMAIL_LAYOUT_KEY ? "" : subject.trim();
+  if (cleanSubject.length > 500)
+    throw new Error("The template subject is too long (500 characters max).");
 
   await updateEmailTemplateFile((templates) => {
     templates[key] = { subject: cleanSubject, body: cleanBody };
@@ -381,12 +425,10 @@ export const verifySmtpConnection = async (): Promise<EmailSendResult> => {
     await transport.verify();
     return { sent: true };
   } catch (cause) {
+    console.error("SMTP verification failed.", cause);
     return {
       sent: false,
-      reason:
-        cause instanceof Error
-          ? cause.message
-          : "The SMTP server could not be reached.",
+      reason: "The SMTP server could not be reached. Check the host, port, and TLS settings.",
     };
   }
 };

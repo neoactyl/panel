@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { FetchTimeoutError, fetchWithTimeout } from "#lib/http.ts";
 import {
   Adapter,
@@ -309,6 +310,50 @@ const parentOf = (path: string): string => {
 const basenameOf = (path: string): string =>
   path.replace(/\/+$/, "").split("/").pop() ?? path;
 
+
+const MAX_READ_FILE_BYTES = 10 * 1024 * 1024;
+
+const readResponseTextCapped = async (response: Response): Promise<string> => {
+  const declared = Number(response.headers.get("content-length") ?? 0);
+  if (declared > MAX_READ_FILE_BYTES) {
+    throw new AdapterError(
+      "That file is too large to edit here (10 MB max). Download it instead.",
+      "VALIDATION",
+    );
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) {
+    const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > MAX_READ_FILE_BYTES) {
+      throw new AdapterError(
+        "That file is too large to edit here (10 MB max). Download it instead.",
+        "VALIDATION",
+      );
+    }
+    return text;
+  }
+
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_READ_FILE_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      throw new AdapterError(
+        "That file is too large to edit here (10 MB max). Download it instead.",
+        "VALIDATION",
+      );
+    }
+    chunks.push(decoder.decode(value, { stream: true }));
+  }
+  chunks.push(decoder.decode());
+  return chunks.join("");
+};
+
 export class Pterodactyl extends Adapter {
   private static readonly PER_PAGE = 100;
   private static readonly METADATA_TTL = 60_000;
@@ -357,6 +402,14 @@ export class Pterodactyl extends Adapter {
   ): Promise<T> {
     const hit = this.#cache.get(key);
     if (hit && hit.expires > Date.now()) return hit.promise as Promise<T>;
+
+    if (this.#cache.size > 500) {
+      const now = Date.now();
+      for (const [key, entry] of this.#cache) {
+        if (entry.expires <= now) this.#cache.delete(key);
+      }
+      if (this.#cache.size > 500) this.#cache.clear();
+    }
 
     const promise = load();
     this.#cache.set(key, { expires: Date.now() + ttl, promise });
@@ -491,6 +544,7 @@ export class Pterodactyl extends Adapter {
   }
 
   #remember(raw: PteroAppServer) {
+    if (this.#servers.size > 3000) this.#servers.clear();
     const entry = { appId: String(raw.id), identifier: raw.identifier };
 
     for (const key of [String(raw.id), raw.uuid, raw.identifier]) {
@@ -683,11 +737,15 @@ export class Pterodactyl extends Adapter {
   }
 
   async getServers(ownerId?: string): Promise<Server[]> {
-    const listed = await this.#list<PteroAppServer>(
-      "application",
-      "/api/application/servers",
-      { include: "user,node,allocations" },
-    );
+    const listed = await this.#cached("servers:all", 10_000, async () => {
+      const raw = await this.#list<PteroAppServer>(
+        "application",
+        "/api/application/servers",
+        { include: "user,node,allocations" },
+      );
+      for (const server of raw) this.#remember(server);
+      return raw;
+    });
 
     const raw = ownerId
       ? listed.filter((server) => {
@@ -700,16 +758,18 @@ export class Pterodactyl extends Adapter {
         })
       : listed;
 
-    for (const server of raw) this.#remember(server);
-
     if (!this.#clientToken) {
       return raw.map((server) => this.#toServer(server));
     }
 
-    const clientServers = await this.#list<PteroClientServer>(
-      "client",
-      "/api/client/servers",
-    ).catch(() => [] as PteroClientServer[]);
+    const clientServers = await this.#cached(
+      "servers:client",
+      10_000,
+      () =>
+        this.#list<PteroClientServer>("client", "/api/client/servers").catch(
+          () => [] as PteroClientServer[],
+        ),
+    );
 
     const accessible = new Map(
       clientServers.map((server) => [server.identifier, server]),
@@ -1000,6 +1060,11 @@ export class Pterodactyl extends Adapter {
       );
 
       if (match) return String(match.id);
+
+      throw new AdapterError(
+        "The requested panel user for this server could not be found.",
+        "NOT_FOUND",
+      );
     }
 
     const fallback = users.find((user) => user.root_admin) ?? users[0];
@@ -1371,7 +1436,7 @@ export class Pterodactyl extends Adapter {
       `/api/client/servers/${encode(identifier)}/files/contents?file=${encode(this.#panelPath(path))}`,
     );
 
-    return response.text();
+    return readResponseTextCapped(response);
   }
 
   override async writeFile(
@@ -1624,12 +1689,42 @@ export class Pterodactyl extends Adapter {
       );
     }
 
-    const body = await download.arrayBuffer();
-    if (body.byteLength > 100 * 1024 * 1024) {
+    const MAX_ADDON_BYTES = 100 * 1024 * 1024;
+    const declaredLength = Number(download.headers.get("content-length") ?? 0);
+    if (declaredLength > MAX_ADDON_BYTES) {
       throw new AdapterError(
         "Addon files larger than 100 MB are not supported",
         "VALIDATION",
       );
+    }
+
+    const reader = download.body?.getReader();
+    let body: ArrayBuffer;
+    if (!reader) {
+      body = await download.arrayBuffer();
+      if (body.byteLength > MAX_ADDON_BYTES) {
+        throw new AdapterError(
+          "Addon files larger than 100 MB are not supported",
+          "VALIDATION",
+        );
+      }
+    } else {
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_ADDON_BYTES) {
+          await reader.cancel().catch(() => undefined);
+          throw new AdapterError(
+            "Addon files larger than 100 MB are not supported",
+            "VALIDATION",
+          );
+        }
+        chunks.push(value);
+      }
+      body = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).buffer;
     }
 
     const [entry] = await this.uploadFiles(id, directory, [

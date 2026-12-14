@@ -359,6 +359,8 @@ export const renderSubjectString = (
 		)
 	);
 
+const URL_VARIABLES = new Set(['actionUrl', 'verificationUrl', 'resetUrl', 'panelUrl']);
+
 /** Replace `{{variable}}` placeholders. Only `{{content}}` is inserted raw. */
 export const renderTemplateString = (
 	template: string,
@@ -368,6 +370,11 @@ export const renderTemplateString = (
 	template.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, key: string) => {
 		if (options.allowRawContent && key === 'content') {
 			return asText(variables.content);
+		}
+
+		if (URL_VARIABLES.has(key)) {
+			const value = asText(variables[key]).trim();
+			return /^https?:\/\//i.test(value) ? escapeHtml(value) : '#';
 		}
 
 		return escapeHtml(asText(variables[key]));

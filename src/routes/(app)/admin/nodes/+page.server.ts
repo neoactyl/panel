@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { adminFailure } from '#lib/server/auth/admin.ts';
+import { adminFailure, requireAdmin } from '#lib/server/auth/admin.ts';
 import { getAdapter } from '#lib/server/panel/adapter.ts';
 import {
   getPanelConfig,
@@ -13,7 +13,8 @@ import type { UpdateNode } from '#lib/adapter/sdk.ts';
 
 type NodeCountryFlags = { allow: string[]; block: string[] };
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ locals }) => {
+	requireAdmin(locals);
 	const panel = getPanelConfig();
 
 	try {

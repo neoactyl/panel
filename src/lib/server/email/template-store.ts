@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 
 /**
@@ -61,11 +62,29 @@ const parseTemplateFile = (raw: string): EmailTemplateFile => {
 	return templates;
 };
 
+let cachedTemplateFile: {
+	file: string;
+	mtimeMs: number;
+	size: number;
+	templates: EmailTemplateFile;
+} | undefined;
+
 export const readEmailTemplateFile = async (): Promise<EmailTemplateFile> => {
 	const file = getEmailTemplateFilePath();
 
 	try {
-		return parseTemplateFile(await readFile(file, 'utf8'));
+		const info = await stat(file);
+		if (
+			cachedTemplateFile?.file === file &&
+			cachedTemplateFile.mtimeMs === info.mtimeMs &&
+			cachedTemplateFile.size === info.size
+		) {
+			return cachedTemplateFile.templates;
+		}
+
+		const templates = parseTemplateFile(await readFile(file, 'utf8'));
+		cachedTemplateFile = { file, mtimeMs: info.mtimeMs, size: info.size, templates };
+		return templates;
 	} catch (cause) {
 		if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return {};
 
@@ -82,10 +101,11 @@ const writeEmailTemplateFile = async (templates: EmailTemplateFile) => {
 
 	// Write to a temporary file in the same directory, then rename so readers
 	// never observe a half-written template file.
-	const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
+	const temporary = `${file}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`;
 	await writeFile(temporary, `${JSON.stringify(templates, null, 2)}\n`, {
 		encoding: 'utf8',
-		mode: 0o600
+		mode: 0o600,
+		flag: 'wx'
 	});
 	await rename(temporary, file);
 };

@@ -12,7 +12,12 @@ import {
   panelAuthEnabled,
 } from "#lib/server/auth/panel-auth.ts";
 import {
-  getBool,
+  SecurityError,
+  assertLoginAllowed,
+  getClientIp,
+  recordLoginFailure,
+} from "#lib/server/auth/security.ts";
+import {
   getNumber,
   loadSettings,
 } from "#lib/server/config/settings.ts";
@@ -48,7 +53,20 @@ const creditsLimiter = new RetryAfterRateLimiter({
   IPUA: [20, "10m"],
 });
 
+const downloadLimiter = new RetryAfterRateLimiter({
+  IP: [180, "m"],
+  IPUA: [120, "m"],
+});
+
 const limiterFor = (method: string, pathname: string) => {
+  if (
+    method === "GET" &&
+    pathname.startsWith("/api/servers/") &&
+    pathname.endsWith("/download")
+  ) {
+    return downloadLimiter;
+  }
+
   if (method !== "POST") return undefined;
 
   if (pathname === "/setup") return setupLimiter;
@@ -89,10 +107,24 @@ const withSecurityHeaders = (response: Response, pathname = "") => {
     "camera=(), microphone=(), geolocation=()",
   );
   response.headers.set("Cross-Origin-Opener-Policy", "same-origin");
-  response.headers.set(
-    "Content-Security-Policy",
-    `frame-ancestors ${frameable ? "'self'" : "'none'"}; base-uri 'self'; object-src 'none'`,
-  );
+  if (frameable) {
+    response.headers.set(
+      "Content-Security-Policy",
+      "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https: data: blob:; " +
+        "style-src 'unsafe-inline' https: data:; img-src https: data: blob:; media-src https: data: blob:; " +
+        "font-src https: data:; connect-src https: wss: data: blob:; frame-src https: data:; child-src https: data:; " +
+        "form-action https:; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; " +
+        "sandbox allow-scripts allow-forms allow-popups",
+    );
+  } else if (!response.headers.has("Content-Security-Policy")) {
+    response.headers.set(
+      "Content-Security-Policy",
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss: https:; " +
+        "media-src 'self' data: blob: https:; frame-src 'self' https: data:; child-src 'self' https: data:; " +
+        "worker-src 'self' blob:; manifest-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'",
+    );
+  }
 
   if (serverEnv.ORIGIN.startsWith("https://")) {
     response.headers.set(
@@ -132,23 +164,74 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
     }
   }
 
+  const isUploadPath =
+    (event.url.pathname.startsWith("/api/servers/") &&
+      event.url.pathname.endsWith("/files/upload")) ||
+    event.url.pathname.includes("/filemanager");
+  if (
+    !isUploadPath &&
+    ["POST", "PUT", "PATCH"].includes(event.request.method)
+  ) {
+    const declared = Number(event.request.headers.get("content-length") ?? "");
+    if (Number.isFinite(declared) && declared > 10 * 1024 * 1024) {
+      return withSecurityHeaders(
+        new Response("Request body is too large.", {
+          status: 413,
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+        }),
+      );
+    }
+  }
+
   await ensureOperationalSchema();
   await loadSettings();
 
-  // better-auth serves its own /api/auth/sign-up/email endpoint, which would
-  // bypass the register page's `auth.registration` check. Block it when
-  // registration is disabled so the setting cannot be circumvented.
   if (
     event.request.method === "POST" &&
-    event.url.pathname === "/api/auth/sign-up/email" &&
-    !getBool("auth.registration")
+    event.url.pathname === "/api/auth/sign-up/email"
   ) {
     return withSecurityHeaders(
-      new Response("Registration is disabled.", {
+      new Response("Registration must go through the registration page.", {
         status: 403,
         headers: { "Content-Type": "text/plain; charset=utf-8" },
       }),
     );
+  }
+
+  if (event.url.pathname.startsWith("/api/auth/admin/")) {
+    return withSecurityHeaders(
+      new Response("Not available.", {
+        status: 403,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      }),
+    );
+  }
+
+  const isSignInRequest =
+    event.request.method === "POST" &&
+    event.url.pathname === "/api/auth/sign-in/email";
+  const signInIp = isSignInRequest ? getClientIp(event) : "";
+  let signInEmail = "";
+
+  if (isSignInRequest) {
+    try {
+      await assertLoginAllowed(signInIp);
+      signInEmail = await event.request
+        .clone()
+        .json()
+        .then((body) => String((body as { email?: unknown })?.email ?? ""))
+        .catch(() => "");
+    } catch (cause) {
+      if (cause instanceof SecurityError) {
+        return withSecurityHeaders(
+          new Response(cause.message, {
+            status: 429,
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
+          }),
+        );
+      }
+      throw cause;
+    }
   }
 
   const auth = getAuth();
@@ -185,6 +268,10 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
       );
     }
   })();
+
+  if (isSignInRequest && response.status >= 400) {
+    recordLoginFailure(signInIp, signInEmail);
+  }
 
   return response;
 };

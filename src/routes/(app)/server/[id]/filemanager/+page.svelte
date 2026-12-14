@@ -64,6 +64,15 @@
 
 	const files = $derived(tree[path] ?? []);
 
+	const isSafeEntryName = (name: string) =>
+		Boolean(name) && !name.includes('/') && !name.includes('\\') && name !== '.' && name !== '..';
+
+	const entryPath = (file: FileEntry, dir: string = path): string | null =>
+		isSafeEntryName(file.name) ? `${dir}/${file.name}` : null;
+
+	const invalidEntryNotice = () =>
+		panel.showNotice('That entry has an invalid name and cannot be used.');
+
 	const refresh = async () => {
 		const entries = await adapter.listFiles(server.id, path);
 		tree = { ...tree, [path]: structuredClone(entries) };
@@ -236,6 +245,12 @@
 	};
 
 	const openEditor = async (file: FileEntry) => {
+		const entry = entryPath(file);
+		if (!entry) {
+			invalidEntryNotice();
+			return;
+		}
+
 		if (!isText(file)) {
 			panel.showNotice(`${file.name} cannot be opened in the editor.`);
 			return;
@@ -252,7 +267,7 @@
 		try {
 			const content =
 				file.content ??
-				(await adapter.readFile(server.id, `${directory}/${file.name}`));
+				(await adapter.readFile(server.id, entry));
 
 			if (request === editorRequest) draft = content;
 		} catch (cause) {
@@ -265,8 +280,14 @@
 	};
 
 	const open = (file: FileEntry) => {
+		const entry = entryPath(file);
+		if (!entry) {
+			invalidEntryNotice();
+			return;
+		}
+
 		if (file.type === 'dir') {
-			void navigate(`${path}/${file.name}`);
+			void navigate(entry);
 			return;
 		}
 		void openEditor(file);
@@ -372,6 +393,10 @@
 
 	const paste = async () => {
 		if (!clipboard) return;
+		if (!isSafeEntryName(clipboard.file.name)) {
+			invalidEntryNotice();
+			return;
+		}
 		const list = tree[path] ?? [];
 		const name = uniqueName(list, clipboard.file.name);
 
@@ -389,6 +414,11 @@
 	};
 
 	const compress = async (file: FileEntry) => {
+		const entry = entryPath(file);
+		if (!entry) {
+			invalidEntryNotice();
+			return;
+		}
 		const list = tree[path] ?? [];
 		const target =
 			file.type === 'dir'
@@ -396,7 +426,7 @@
 				: uniqueName(list, `${splitName(file.name).base}.zip`);
 
 		try {
-			await adapter.compressFiles(server.id, [`${path}/${file.name}`], target);
+			await adapter.compressFiles(server.id, [entry], target);
 			await refresh();
 			menu = null;
 			panel.showNotice(`Compressed ${file.name} to ${target}.`);
@@ -406,8 +436,14 @@
 	};
 
 	const decompress = async (file: FileEntry) => {
+		const entry = entryPath(file);
+		if (!entry) {
+			invalidEntryNotice();
+			return;
+		}
+
 		try {
-			await adapter.decompressFile(server.id, `${path}/${file.name}`);
+			await adapter.decompressFile(server.id, entry);
 			await refresh();
 			menu = null;
 			panel.showNotice(`Extracted ${file.name}.`);
@@ -417,8 +453,14 @@
 	};
 
 	const remove = async (file: FileEntry) => {
+		const entry = entryPath(file);
+		if (!entry) {
+			invalidEntryNotice();
+			return;
+		}
+
 		try {
-			await adapter.deleteFiles(server.id, [`${path}/${file.name}`]);
+			await adapter.deleteFiles(server.id, [entry]);
 			await refresh();
 			selected = null;
 			menu = null;
@@ -510,7 +552,12 @@
 				label: 'Download',
 				icon: IconDownload,
 				action: () => {
-					const filePath = encodeURIComponent(`${path}/${file.name}`);
+					const entry = entryPath(file);
+					if (!entry) {
+						invalidEntryNotice();
+						return;
+					}
+					const filePath = encodeURIComponent(entry);
 					window.open(`/api/servers/${encodeURIComponent(server.id)}/files/download?path=${filePath}`, '_blank', 'noopener');
 				}
 			});

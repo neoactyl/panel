@@ -70,6 +70,7 @@ export const errorLog = sqliteTable(
   (table) => [
     index("error_log_created_at_idx").on(table.createdAt),
     index("error_log_last_seen_idx").on(table.lastSeen),
+    index("error_log_user_idx").on(table.userId),
   ],
 );
 
@@ -169,6 +170,8 @@ export const serverBilling = sqliteTable(
     index("server_billing_renewal_idx").on(table.nextRenewalAt),
     index("server_billing_user_idx").on(table.userId),
     index("server_billing_status_idx").on(table.status),
+    index("server_billing_item_idx").on(table.storefrontItemId),
+    index("server_billing_status_renewal_idx").on(table.status, table.nextRenewalAt),
   ],
 );
 
@@ -199,6 +202,7 @@ export const serverEntitlement = sqliteTable(
   (table) => [
     index("server_entitlement_server_idx").on(table.serverId),
     index("server_entitlement_user_idx").on(table.userId),
+    index("server_entitlement_item_idx").on(table.storefrontItemId),
   ],
 );
 
@@ -306,6 +310,7 @@ export const earnTaskCompletion = sqliteTable(
       table.taskId,
       table.createdAt,
     ),
+    index("earn_task_completion_task_idx").on(table.taskId, table.userId),
     uniqueIndex("earn_task_completion_token_idx").on(table.token),
   ],
 );

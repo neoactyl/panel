@@ -417,6 +417,24 @@ export const applyPaidCheckoutSession = async (
     );
   }
 
+  const expectedAmountCents = Number(metadata.amountCents || 0);
+  const expectedCurrency = getTopupSettings().currency.toLowerCase();
+  if (
+    Number.isInteger(expectedAmountCents) &&
+    expectedAmountCents > 0 &&
+    (session.amount_total !== expectedAmountCents ||
+      (session.currency ?? "").toLowerCase() !== expectedCurrency)
+  ) {
+    console.error("Ignoring a Stripe top-up session whose paid amount does not match its quote.", {
+      sessionId: session.id,
+      amountTotal: session.amount_total,
+      expectedAmountCents,
+      currency: session.currency,
+      expectedCurrency,
+    });
+    return { applied: false, credits: 0, balance: null, pending: false };
+  }
+
   const currency = session.currency ?? getTopupSettings().currency;
   const amountCents =
     session.amount_total ?? (Number(metadata.amountCents) || 0);

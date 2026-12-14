@@ -157,7 +157,7 @@ export const registerPanelUser = async (
 		const verified = await verifyPanelLogin(email, password);
 		if (!verified) {
 			throw new PanelAuthError(
-				'An account with this email already exists in the panel. Use your existing panel password.',
+				'Unable to create your account. Please check your details and try again.',
 				'EXISTS'
 			);
 		}
@@ -201,9 +201,17 @@ export const registerPanelUser = async (
 	if (verified) return verified;
 
 	throw new PanelAuthError(
-		'Could not create the panel account. The email may already be in use with a different password.',
+		'Unable to create your account. Please check your details and try again.',
 		'EXISTS'
 	);
+};
+
+const panelUserIdCache = new Map<string, { panelUserId: string | undefined; expires: number }>();
+const PANEL_USER_ID_CACHE_TTL_MS = 30_000;
+
+export const invalidatePanelUserIdCache = (userId?: string) => {
+	if (userId) panelUserIdCache.delete(userId);
+	else panelUserIdCache.clear();
 };
 
 export const linkPanelAccount = async (userId: string, identity: PanelIdentity) => {
@@ -222,6 +230,8 @@ export const linkPanelAccount = async (userId: string, identity: PanelIdentity) 
 			}
 		})
 		.run();
+
+	invalidatePanelUserIdCache(userId);
 };
 
 export const getPanelAccount = async (userId: string) => {
@@ -236,11 +246,20 @@ export const getPanelAccount = async (userId: string) => {
 };
 
 export const getPanelUserId = async (userId: string): Promise<string | undefined> => {
+	const cached = panelUserIdCache.get(userId);
+	if (cached && cached.expires > Date.now()) return cached.panelUserId;
+
 	const row = await db
 		.select({ panelUserId: panelAccount.panelUserId })
 		.from(panelAccount)
 		.where(eq(panelAccount.userId, userId))
 		.get();
+
+	if (panelUserIdCache.size > 1000) panelUserIdCache.clear();
+	panelUserIdCache.set(userId, {
+		panelUserId: row?.panelUserId,
+		expires: Date.now() + PANEL_USER_ID_CACHE_TTL_MS
+	});
 
 	return row?.panelUserId;
 };

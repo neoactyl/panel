@@ -17,6 +17,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:migrate:prod": "bun scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
+    "docs:sync": "bash scripts/sync-website-docs.sh",
+    "docs:sync:check": "bash scripts/sync-website-docs.sh --check",
     "test": "vitest run",
     "test:watch": "vitest",
     "auth:schema": "auth generate --config src/lib/server/auth/auth.ts --output src/lib/server/db/auth.schema.ts --yes",
@@ -57,7 +59,7 @@
     "@types/ws": "^8.18.2",
     "bits-ui": "^2.20.0",
     "cn": "^0.3.0",
-    "drizzle-kit": "^0.31.10",
+    "drizzle-kit": "^0.31.11",
     "layerchart": "^2.0.0",
     "shadcn-svelte": "^1.7.0",
     "shiki": "^3.20.0",
@@ -69,5 +71,8 @@
     "typescript": "^6.0.3",
     "vite": "^8.3.0",
     "vitest": "^5.0.5"
+  },
+  "overrides": {
+    "esbuild": "^0.25.0"
   }
 }

@@ -75,6 +75,7 @@
 		if (!data.capabilities.console.history || data.capabilities.console.websocket) return;
 
 		const id = setInterval(async () => {
+			if (document.visibilityState !== 'visible') return;
 			try {
 				panel.syncLines(await adapter.getConsole(server.id));
 			} catch {

@@ -10,7 +10,7 @@ import {
 } from '#lib/adapter/sdk.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { getServerBillingAccess } from '#lib/server/billing/access.ts';
-import { getPanelConfig } from '#lib/server/config/settings.ts';
+import { getPanelConfig, getSettingsVersion } from '#lib/server/config/settings.ts';
 import { DEFAULT_PANEL_ADAPTER, findPanelAdapter } from '#lib/adapter/registry.ts';
 import { createPanelAdapter } from './adapters.ts';
 import {
@@ -22,29 +22,44 @@ import {
 
 let adapter: Adapter | undefined;
 let guarded: Adapter | undefined;
+let adapterSettingsVersion = -1;
 
 export const resetAdapter = () => {
 	adapter = undefined;
 	guarded = undefined;
+	adapterSettingsVersion = -1;
 };
 
 const rawAdapter = (): Adapter => {
-	if (!adapter) {
+	const version = getSettingsVersion();
+
+	if (!adapter || adapterSettingsVersion !== version) {
 		const { adapter: kind, url, token, clientToken } = getPanelConfig();
 		const definition = findPanelAdapter(kind);
 
-		// Unknown or incomplete configurations fall back to the default adapter
-		// so the panel stays usable while an administrator fixes the settings.
+		const selectedId =
+			definition &&
+			(!definition.requiresUrl || Boolean(url)) &&
+			(!definition.requiresToken || Boolean(token))
+				? definition.id
+				: DEFAULT_PANEL_ADAPTER;
+
+		if (
+			selectedId === 'mock' &&
+			process.env.NODE_ENV === 'production' &&
+			process.env.NEOACTYL_ALLOW_MOCK !== '1'
+		) {
+			throw new AdapterError(
+				'The panel adapter is not configured. Finish setup or set the panel URL and API token in Admin → Settings. The mock adapter is disabled in production (set NEOACTYL_ALLOW_MOCK=1 only for an explicit demo).',
+				'VALIDATION',
+				503
+			);
+		}
+
 		adapter = assertAdapterContract(
-			createPanelAdapter(
-				definition &&
-					(!definition.requiresUrl || Boolean(url)) &&
-					(!definition.requiresToken || Boolean(token))
-					? definition.id
-					: DEFAULT_PANEL_ADAPTER,
-				{ url, token, clientToken }
-			)
+			createPanelAdapter(selectedId, { url, token, clientToken })
 		);
+		adapterSettingsVersion = version;
 	}
 
 	return adapter;
@@ -113,8 +128,15 @@ const guardAdapter = (base: Adapter): Adapter => {
 	return wrapped;
 };
 
+let guardedFor: Adapter | undefined;
+
 export const getAdapter = (): Adapter => {
-	if (!guarded) guarded = guardAdapter(rawAdapter());
+	const base = rawAdapter();
+
+	if (!guarded || guardedFor !== base) {
+		guarded = guardAdapter(base);
+		guardedFor = base;
+	}
 
 	return guarded;
 };
@@ -182,6 +204,127 @@ type ScopedHooks = {
 	remove: (serverId: string) => Promise<void>;
 };
 
+const METHOD_CAPABILITY: Record<string, string> = {
+	startServer: 'servers.power',
+	stopServer: 'servers.power',
+	restartServer: 'servers.power',
+	killServer: 'servers.power',
+	reinstallServer: 'servers.power',
+	updateServer: 'servers.update',
+	deleteServer: 'servers.delete',
+	suspendServer: 'servers.suspend',
+	unsuspendServer: 'servers.suspend',
+	sendCommand: 'console.commands',
+	getConsole: 'console.history',
+	getWebsocket: 'console.websocket',
+	getFileSystem: 'files.read',
+	listFiles: 'files.read',
+	readFile: 'files.read',
+	getFileDownloadUrl: 'files.read',
+	writeFile: 'files.write',
+	createFile: 'files.write',
+	uploadFiles: 'files.upload',
+	downloadToServer: 'files.upload',
+	createDirectory: 'files.manage',
+	deleteFiles: 'files.manage',
+	renameFile: 'files.manage',
+	copyFile: 'files.manage',
+	compressFiles: 'files.manage',
+	decompressFile: 'files.manage',
+	listAllocations: 'allocations',
+	createAllocation: 'allocations',
+	deleteAllocation: 'allocations',
+	setPrimaryAllocation: 'allocations',
+	listBackups: 'backups',
+	createBackup: 'backups',
+	deleteBackup: 'backups',
+	restoreBackup: 'backups',
+	getBackupDownloadUrl: 'backups',
+	listDatabases: 'databases',
+	createDatabase: 'databases',
+	deleteDatabase: 'databases',
+	listSchedules: 'schedules',
+	createSchedule: 'schedules',
+	updateSchedule: 'schedules',
+	deleteSchedule: 'schedules',
+	getStartup: 'startup',
+	updateStartup: 'startup',
+	listSubusers: 'subusers',
+	createSubuser: 'subusers',
+	updateSubuser: 'subusers',
+	deleteSubuser: 'subusers',
+	listActivities: 'activities',
+	getResources: 'resources'
+};
+
+const capabilityAllows = (target: Adapter, path: string | undefined): boolean => {
+	if (!path) return true;
+
+	let current: unknown = target.capabilities;
+	for (const part of path.split('.')) {
+		if (!current || typeof current !== 'object') return false;
+		current = (current as Record<string, unknown>)[part];
+	}
+
+	return current === true;
+};
+
+const FILE_PATH_ARGS: Record<string, number[]> = {
+	getFileDownloadUrl: [0],
+	listFiles: [0],
+	readFile: [0],
+	writeFile: [0],
+	createFile: [0],
+	createDirectory: [0],
+	deleteFiles: [0],
+	renameFile: [0, 1],
+	copyFile: [0, 1],
+	compressFiles: [0],
+	decompressFile: [0],
+	uploadFiles: [0],
+	downloadToServer: [0]
+};
+
+const FILE_NAME_ARGS: Record<string, number[]> = {
+	createFile: [1],
+	createDirectory: [1],
+	compressFiles: [1],
+	downloadToServer: [1]
+};
+
+const confinePath = (value: unknown): unknown => {
+	if (Array.isArray(value)) return value.map(confinePath);
+	if (typeof value !== 'string') return value;
+
+	const normalized = value.replace(/\\/g, '/');
+	const withoutRoot = normalized.startsWith('/home/container')
+		? normalized.slice('/home/container'.length)
+		: normalized;
+	const segments = withoutRoot.split('/');
+
+	if (segments.includes('..')) {
+		throw new AdapterError('Invalid file path.', 'VALIDATION', 400);
+	}
+
+	return segments.filter((segment) => segment && segment !== '.').join('/');
+};
+
+const confineName = (value: unknown): unknown => {
+	if (typeof value !== 'string') return value;
+
+	if (
+		!value ||
+		value === '.' ||
+		value === '..' ||
+		value.includes('/') ||
+		value.includes('\\')
+	) {
+		throw new AdapterError('Invalid file name.', 'VALIDATION', 400);
+	}
+
+	return value;
+};
+
 /**
  * Restrict every server-scoped adapter method to servers the current user can
  * access. The ownership lookup itself is provided by the caller so panel-account
@@ -202,6 +345,9 @@ const scopedAdapter = (target: Adapter, hooks: ScopedHooks): Adapter => {
 
 			if (property === 'deleteServer') {
 				return async (serverId: string) => {
+					if (!capabilityAllows(base, METHOD_CAPABILITY.deleteServer)) {
+						throw new AdapterError('Deleting servers is not supported by this panel.', 'UNSUPPORTED', 400);
+					}
 					await hooks.ensureOwned(serverId);
 					await base.deleteServer(serverId);
 					await hooks.remove(serverId);
@@ -210,22 +356,30 @@ const scopedAdapter = (target: Adapter, hooks: ScopedHooks): Adapter => {
 
 			if (property === 'getPanelBlueprint') {
 				return async (scope: PanelScope, serverId?: string) => {
-					if (scope === 'server' && serverId) await hooks.ensureOwned(serverId);
+					if (serverId) await hooks.ensureOwned(serverId);
+					else if (scope === 'server') {
+						throw new AdapterError('A server is required for this panel action.', 'VALIDATION', 400);
+					}
 					return base.getPanelBlueprint(scope, serverId);
 				};
 			}
 
 			if (property === 'getPanelPrompts') {
 				return async (scope: PanelScope, serverId?: string, context?: { output?: string }) => {
-					if (scope === 'server' && serverId) await hooks.ensureOwned(serverId);
+					if (serverId) await hooks.ensureOwned(serverId);
+					else if (scope === 'server') {
+						throw new AdapterError('A server is required for this panel action.', 'VALIDATION', 400);
+					}
 					return base.getPanelPrompts(scope, serverId, context);
 				};
 			}
 
 			if (property === 'runPanelAction') {
 				return async (request: PanelActionRequest) => {
-					if (request.scope === 'server' && request.serverId) {
+					if (request.serverId) {
 						await hooks.ensureOwned(request.serverId);
+					} else if (request.scope === 'server') {
+						throw new AdapterError('A server is required for this panel action.', 'VALIDATION', 400);
 					}
 
 					return base.runPanelAction(request);
@@ -235,6 +389,54 @@ const scopedAdapter = (target: Adapter, hooks: ScopedHooks): Adapter => {
 			if (typeof property === 'string' && SERVER_METHODS.has(property) && typeof value === 'function') {
 				return async (serverId: string, ...args: unknown[]) => {
 					await hooks.ensureOwned(serverId);
+
+					if (!capabilityAllows(base, METHOD_CAPABILITY[property])) {
+						throw new AdapterError('This operation is not supported by the connected panel.', 'UNSUPPORTED', 400);
+					}
+
+					const pathIndexes = FILE_PATH_ARGS[property] ?? [];
+					for (const index of pathIndexes) {
+						if (index < args.length) args[index] = confinePath(args[index]);
+					}
+					for (const index of FILE_NAME_ARGS[property] ?? []) {
+						if (index < args.length) args[index] = confineName(args[index]);
+					}
+
+					if (property === 'updateStartup') {
+						const input = args[0] as { variables?: Array<{ key: string }> } | undefined;
+						if (input?.variables) {
+							const startup = await base.getStartup(serverId);
+							const editable = new Set(
+								startup.variables.filter((v) => v.editable).map((v) => v.key)
+							);
+							for (const variable of input.variables) {
+								if (!editable.has(variable.key)) {
+									throw new AdapterError(
+										`Startup variable "${variable.key}" is not editable.`,
+										'VALIDATION',
+										400
+									);
+								}
+							}
+						}
+					}
+
+					if (property === 'createAllocation' || property === 'createDatabase') {
+						const server = await base.getServer(serverId);
+						if (property === 'createAllocation' && server.allocationLimit) {
+							const existing = await base.listAllocations(serverId);
+							if (existing.length >= server.allocationLimit) {
+								throw new AdapterError('This server has reached its allocation limit.', 'VALIDATION', 400);
+							}
+						}
+						if (property === 'createDatabase' && server.databaseLimit) {
+							const existing = await base.listDatabases(serverId);
+							if (existing.length >= server.databaseLimit) {
+								throw new AdapterError('This server has reached its database limit.', 'VALIDATION', 400);
+							}
+						}
+					}
+
 					return value.apply(base, [serverId, ...args]);
 				};
 			}
@@ -253,7 +455,10 @@ const ownedAdapter = (target: Adapter, panelUserId: string): Adapter => {
 			owner = cached.owner;
 		} else {
 			owner = await target.getServerOwner(serverId);
-			ownership.set(serverId, { owner, expires: Date.now() + 15_000 });
+			if (owner !== null) {
+				if (ownership.size > 1000) ownership.clear();
+				ownership.set(serverId, { owner, expires: Date.now() + 15_000 });
+			}
 		}
 
 		if (owner !== panelUserId) {
@@ -299,7 +504,15 @@ const dbOwnedAdapter = (target: Adapter, userId: string): Adapter => {
 		},
 		create: async (input) => {
 			const server = await target.createServer(input);
-			await recordServerOwner(server.id, userId);
+			try {
+				await recordServerOwner(server.id, userId);
+			} catch (cause) {
+				try {
+					await target.deleteServer(server.id);
+				} catch {
+				}
+				throw cause;
+			}
 			return server;
 		},
 		ensureOwned,

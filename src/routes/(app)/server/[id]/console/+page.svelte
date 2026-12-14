@@ -130,9 +130,10 @@
 
 	$effect(() => {
 		panel.lines.length;
-		if (consoleEl) {
-			consoleEl.scrollTop = consoleEl.scrollHeight;
-		}
+		const el = consoleEl;
+		if (!el) return;
+		const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+		if (nearBottom) el.scrollTop = el.scrollHeight;
 	});
 
 	$effect(() => {
@@ -333,6 +334,7 @@
 		let cancelled = false;
 
 		const tick = async () => {
+			if (document.visibilityState !== 'visible') return;
 			try {
 				const usage = await adapter.getResources(server.id);
 				if (!cancelled) {

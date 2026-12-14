@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { IconLayoutSidebar } from '@tabler/icons-svelte';
+	import IconLayoutSidebar from '@tabler/icons-svelte/icons/layout-sidebar';
 	import { Button } from "#lib/components/ui/button/index.js";
 	import { cn } from "#lib/utils.js";
 	import { useSidebar } from "./context.svelte.js";

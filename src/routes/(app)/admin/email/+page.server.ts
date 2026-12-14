@@ -123,6 +123,20 @@ export const actions: Actions = {
       if (password) values["smtp.password"] = password;
     }
 
+    const secure = formBoolean(data, "smtp.secure");
+    const effectivePassword = data.get("clearSmtpPassword")
+      ? ""
+      : String(values["smtp.password"] ?? getSetting("smtp.password"));
+    const isLoopbackHost = ["localhost", "127.0.0.1", "::1"].includes(
+      host.toLowerCase(),
+    );
+    if (ignoreTls && !secure && effectivePassword && !isLoopbackHost) {
+      return fail(400, {
+        error:
+          "Refusing to save plaintext SMTP: a password is configured but TLS is ignored. Enable STARTTLS or implicit TLS, or clear the password for unauthenticated relays.",
+      });
+    }
+
     await updateSettings(values);
     await loadSettings(true);
     resetEmailTransport();

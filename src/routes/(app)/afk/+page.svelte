@@ -538,7 +538,7 @@
 
 		const clock = setInterval(() => {
 			nowTick = Date.now();
-		}, 100);
+		}, 500);
 
 		const onVisibility = () => {
 			setPresence();

@@ -20,6 +20,7 @@ import {
   getBranding,
   getPanelConfig,
   getSetting,
+  isSecurePanelUrl,
   loadSettings,
   updateSettings,
 } from "#lib/server/config/settings.ts";
@@ -348,7 +349,9 @@ for (const key of PANEL_SETTING_KEYS) {
 
 const settingsSchema = z.object(settingsShape);
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ locals }) => {
+  requireAdmin(locals);
+
   const current: Record<string, string> = {};
   const secretSet: Record<string, boolean> = {};
 
@@ -466,7 +469,7 @@ export const actions: Actions = {
 
     if (
       adapterDefinition?.requiresUrl &&
-      !/^https?:\/\/.+/i.test(values["panel.url"] ?? "")
+      !isSecurePanelUrl(values["panel.url"] ?? "")
     ) {
       return message(
         form,
@@ -511,7 +514,23 @@ export const actions: Actions = {
       values["brand.logo"] = "";
     } else {
       const logoUrl = String(data["brand.logo"] ?? "").trim();
-      if (logoUrl) values["brand.logo"] = logoUrl;
+      if (logoUrl) {
+        if (!/^https?:\/\/.+/i.test(logoUrl)) {
+          return message(form, { status: "error", text: "The logo URL must be an http(s) URL." }, {
+            status: 400,
+          });
+        }
+        values["brand.logo"] = logoUrl;
+      }
+    }
+
+    const inviteUrl = String(values["discord.inviteUrl"] ?? "").trim();
+    if (inviteUrl && !/^https?:\/\/.+/i.test(inviteUrl)) {
+      return message(
+        form,
+        { status: "error", text: "The Discord invite URL must be an http(s) URL." },
+        { status: 400 },
+      );
     }
 
     await updateSettings(values);

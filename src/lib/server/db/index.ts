@@ -14,7 +14,20 @@ import { databaseConfig } from './connection.ts';
  * database.
  */
 const createDatabase = () => {
-	const client = createClient(databaseConfig(process.env));
+	const config = databaseConfig(process.env);
+	const client = createClient(config);
+
+	const isLocal = !/^(?:libsql|https?|wss?):\/\//i.test(config.url);
+	const pragmas = [
+		'PRAGMA foreign_keys = ON',
+		...(isLocal ? ['PRAGMA journal_mode = WAL', 'PRAGMA busy_timeout = 5000'] : [])
+	];
+	for (const pragma of pragmas) {
+		void client.execute(pragma).catch((cause) => {
+			console.warn(`[db] Could not apply ${pragma}:`, cause);
+		});
+	}
+
 	return drizzle(client, { schema });
 };
 
@@ -31,3 +44,23 @@ export const db = new Proxy({} as Database, {
 		return typeof value === 'function' ? value.bind(instance) : value;
 	}
 });
+
+export const withBusyRetry = async <T>(work: () => Promise<T>, attempts = 6): Promise<T> => {
+	let lastError: unknown;
+
+	for (let attempt = 0; attempt < attempts; attempt++) {
+		try {
+			return await work();
+		} catch (cause) {
+			lastError = cause;
+			const message = cause instanceof Error ? cause.message : String(cause);
+			if (!/SQLITE_BUSY|database is locked|database table is locked/i.test(message)) {
+				throw cause;
+			}
+			if (attempt === attempts - 1) throw cause;
+			await new Promise((resolve) => setTimeout(resolve, 15 * 2 ** attempt));
+		}
+	}
+
+	throw lastError;
+};

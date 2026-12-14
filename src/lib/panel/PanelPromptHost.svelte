@@ -4,10 +4,13 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { panelPrompts } from './prompts.svelte.ts';
 	import { handlePanelResult } from './runtime.ts';
+	import { safeExternalUrl, safeInternalPath } from '#lib/client/url-policy.ts';
 
 	let busy = $state(false);
 	let error = $state('');
 	let activeId = '';
+	let dialogEl = $state<HTMLDivElement | null>(null);
+	let previouslyFocused: HTMLElement | null = null;
 
 	const prompt = $derived(panelPrompts.all[0]);
 
@@ -18,6 +21,14 @@
 			activeId = id;
 			busy = false;
 			error = '';
+			if (id) {
+				previouslyFocused =
+					document.activeElement instanceof HTMLElement ? document.activeElement : null;
+				queueMicrotask(() => dialogEl?.focus());
+			} else if (previouslyFocused) {
+				previouslyFocused.focus?.();
+				previouslyFocused = null;
+			}
 		}
 	});
 
@@ -32,9 +43,11 @@
 
 		if (prompt.href) {
 			if (prompt.external) {
-				window.open(prompt.href, '_blank', 'noopener,noreferrer');
+				const url = safeExternalUrl(prompt.href);
+				if (url !== '#') window.open(url, '_blank', 'noopener,noreferrer');
 			} else {
-				await goto(prompt.href);
+				const path = safeInternalPath(prompt.href);
+				if (path) await goto(path);
 			}
 
 			panelPrompts.dismiss(prompt.id);
@@ -74,7 +87,9 @@
 
 {#if prompt}
 	<div
-		class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"
+		bind:this={dialogEl}
+		tabindex="-1"
+		class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 outline-none"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="panel-prompt-title"
@@ -87,7 +102,7 @@
 				{prompt.message}
 				{#if prompt.link}
 					<a
-						href={prompt.link.href}
+						href={safeExternalUrl(prompt.link.href)}
 						target="_blank"
 						rel="noreferrer"
 						class="text-indigo-300 underline underline-offset-2 hover:text-indigo-200"
