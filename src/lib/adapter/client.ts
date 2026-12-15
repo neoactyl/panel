@@ -1,6 +1,6 @@
 import { AdapterError, PANEL_ERROR_CODES, type PanelErrorCode } from './sdk.ts';
+import type { Adapter } from '#lib/server/panel/base.ts';
 import type {
-	Adapter,
 	ClientAdapterMethod,
 	Activity,
 	Allocation,

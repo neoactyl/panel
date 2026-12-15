@@ -1,13 +1,12 @@
 import { error } from '@sveltejs/kit';
 import {
 	AdapterError,
-	assertAdapterContract,
-	type Adapter,
 	type CreateServer,
 	type PanelActionRequest,
 	type PanelScope,
 	type Server
 } from '#lib/adapter/sdk.ts';
+import { assertAdapterContract, type Adapter } from './base.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { getServerBillingAccess } from '#lib/server/billing/access.ts';
 import { getPanelConfig, getSettingsVersion } from '#lib/server/config/settings.ts';

@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
-import { Adapter, AdapterError, FILES_ROOT } from '#lib/adapter/sdk.ts';
+import { AdapterError, FILES_ROOT } from '#lib/adapter/sdk.ts';
+import { Adapter } from './base.ts';
 import type {
 	Activity,
 	AdapterCapabilities,

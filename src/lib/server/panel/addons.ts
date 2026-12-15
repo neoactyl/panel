@@ -1,5 +1,6 @@
 import { fetchWithTimeout } from '#lib/http.ts';
-import type { Adapter, FileEntry } from '#lib/adapter/sdk.ts';
+import type { FileEntry } from '#lib/adapter/sdk.ts';
+import type { Adapter } from './base.ts';
 import { getSetting } from '#lib/server/config/settings.ts';
 
 export type AddonSource = 'modrinth' | 'curseforge';

@@ -1,4 +1,4 @@
-import type { Adapter } from '#lib/adapter/sdk.ts';
+import type { Adapter } from './base.ts';
 import type { PanelAdapterId } from '#lib/adapter/registry.ts';
 import { Calagopus } from './calagopus.ts';
 import { MockAdapter } from './mock.ts';
