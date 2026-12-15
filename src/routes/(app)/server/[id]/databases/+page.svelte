@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import IconPlus from '@tabler/icons-svelte/icons/plus';
+	import IconKey from '@tabler/icons-svelte/icons/key';
 	import IconTrash from '@tabler/icons-svelte/icons/trash';
 	import { adapter } from '#lib/adapter/client.ts';
 	import { getServerPanel } from '#lib/panel/state.svelte.ts';
@@ -45,6 +46,19 @@
 			createError = cause instanceof Error ? cause.message : 'Could not create database.';
 		} finally {
 			creating = false;
+		}
+	};
+
+	const rotatePassword = async (database: Database) => {
+		try {
+			const password = await adapter.rotateDatabasePassword(panel.server.id, database.id);
+			panel.showNotice(
+				password
+					? `New password for "${database.name}": ${password}`
+					: `Password rotated for "${database.name}".`
+			);
+		} catch (cause) {
+			panel.showNotice(cause instanceof Error ? cause.message : 'Could not rotate password.');
 		}
 	};
 
@@ -143,7 +157,17 @@
 					<Table.Cell class="px-4 py-2.5 font-mono text-xs text-white/40">{database.username}</Table.Cell>
 					<Table.Cell class="px-4 py-2.5 text-right">
 						{#each database.actions ?? [] as action (action)}
-							{#if action === 'delete'}
+							{#if action === 'rotate-password'}
+								<button
+									type="button"
+									onclick={() => rotatePassword(database)}
+									aria-label="Rotate password"
+									title="Rotate password"
+									class="ml-auto flex h-7 w-7 items-center justify-center text-white/40 transition hover:bg-white/10 hover:text-white"
+								>
+									<IconKey class="h-3.5 w-3.5" />
+								</button>
+							{:else if action === 'delete'}
 								<button
 									type="button"
 									onclick={() => deleteDatabase(database)}

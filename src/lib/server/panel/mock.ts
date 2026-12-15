@@ -165,7 +165,7 @@ export class MockAdapter extends Adapter {
     if (!databases) {
       databases = mockDatabases(server).map((database) => ({
         ...database,
-        actions: ["delete"],
+        actions: ["rotate-password", "delete"],
       }));
       this.#databases.set(id, databases);
     }
@@ -584,6 +584,12 @@ export class MockAdapter extends Adapter {
     if (input.databases !== undefined) server.databaseLimit = input.databases;
     if (input.allocations !== undefined)
       server.allocationLimit = input.allocations;
+    if (input.autoStart !== undefined) server.autoStart = input.autoStart;
+    if (input.autoKillEnabled !== undefined)
+      server.autoKillEnabled = input.autoKillEnabled;
+    if (input.autoKillSeconds !== undefined)
+      server.autoKillSeconds = input.autoKillSeconds;
+    if (input.timezone !== undefined) server.timezone = input.timezone ?? undefined;
 
     return clone(server);
   }
@@ -808,7 +814,35 @@ export class MockAdapter extends Adapter {
   }
 
   override async listBackups(id: string): Promise<Backup[]> {
-    return clone(this.#backupsFor(id));
+    return clone(this.#backupsFor(id)).map((backup) => ({
+      ...backup,
+      actions:
+        backup.status === "running"
+          ? ((["abort", "delete"] as const).slice() as Backup["actions"])
+          : backup.actions,
+    }));
+  }
+
+  override async abortBackup(id: string, backupId: string): Promise<void> {
+    const backup = this.#backupsFor(id).find((entry) => entry.id === backupId);
+    if (!backup) throw new AdapterError("Backup was not found", "NOT_FOUND");
+    backup.status = "failed";
+    backup.actions = ["delete"];
+  }
+
+  override async rotateDatabasePassword(
+    _id: string,
+    _databaseId: string,
+  ): Promise<string | null> {
+    return "mock-rotated-password";
+  }
+
+  override async chmodFiles(id: string, paths: string[]): Promise<void> {
+    for (const path of paths) {
+      if (!this.#locate(id, path)) {
+        throw new AdapterError(`File ${path} was not found`, "NOT_FOUND");
+      }
+    }
   }
 
   override async createBackup(
@@ -883,7 +917,7 @@ export class MockAdapter extends Adapter {
       host: "db.node-01.neoactyl.local",
       port: 3306,
       username: `${name}_user`,
-      actions: ["delete"],
+      actions: ["rotate-password", "delete"],
     };
     databases.push(database);
     this.#log(id, "samir", "database.create", `Created database ${name}`);
@@ -966,6 +1000,9 @@ export class MockAdapter extends Adapter {
       }
       target.value = variable.value;
     }
+
+    if (input.command !== undefined) startup.command = input.command;
+    if (input.image !== undefined) startup.image = input.image;
 
     return clone(startup);
   }

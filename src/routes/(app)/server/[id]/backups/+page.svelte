@@ -5,6 +5,7 @@
 	import IconTrash from '@tabler/icons-svelte/icons/trash';
 	import IconArchive from '@tabler/icons-svelte/icons/archive';
 	import IconRefresh from '@tabler/icons-svelte/icons/refresh';
+	import IconBan from '@tabler/icons-svelte/icons/ban';
 	import { adapter } from '#lib/adapter/client.ts';
 	import { getServerPanel } from '#lib/panel/state.svelte.ts';
 	import * as Table from '#lib/components/ui/table/index.js';
@@ -45,6 +46,18 @@
 			panel.showNotice(`Restoring "${backup.name}".`);
 		} catch (cause) {
 			panel.showNotice(cause instanceof Error ? cause.message : 'Could not restore backup.');
+		}
+	};
+
+	const abortBackup = async (backup: Backup) => {
+		try {
+			await adapter.abortBackup(panel.server.id, backup.id);
+			backups = backups.map((entry) =>
+				entry.id === backup.id ? { ...entry, status: 'failed' as const, actions: ['delete'] } : entry
+			);
+			panel.showNotice(`Aborting "${backup.name}".`);
+		} catch (cause) {
+			panel.showNotice(cause instanceof Error ? cause.message : 'Could not abort backup.');
 		}
 	};
 
@@ -137,6 +150,16 @@
 										class="flex h-7 w-7 items-center justify-center text-white/40 transition hover:bg-white/5 hover:text-white disabled:opacity-30"
 									>
 										<IconRefresh class="h-3.5 w-3.5" />
+									</button>
+								{:else if action === 'abort'}
+									<button
+										type="button"
+										disabled={backup.status !== 'running'}
+										onclick={() => abortBackup(backup)}
+										aria-label="Abort backup"
+										class="flex h-7 w-7 items-center justify-center text-white/40 transition hover:bg-red-500/10 hover:text-red-300 disabled:opacity-30"
+									>
+										<IconBan class="h-3.5 w-3.5" />
 									</button>
 								{:else if action === 'delete'}
 									<button

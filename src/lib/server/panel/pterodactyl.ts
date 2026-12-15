@@ -1708,6 +1708,33 @@ export class Pterodactyl extends Adapter {
     return response.attributes.url ?? null;
   }
 
+  override async chmodFiles(
+    id: string,
+    paths: string[],
+    mode: string,
+    recursive = false,
+  ): Promise<void> {
+    const { identifier } = await this.#resolveServer(id);
+    const groups = new Map<string, Array<{ file: string; mode: string; recursive: boolean }>>();
+
+    for (const path of paths) {
+      const root = parentOf(path);
+      const files = groups.get(root) ?? [];
+      files.push({ file: basenameOf(path), mode, recursive });
+      groups.set(root, files);
+    }
+
+    await Promise.all(
+      [...groups].map(([root, files]) =>
+        this.#json(
+          "client",
+          `/api/client/servers/${encode(identifier)}/files/chmod`,
+          this.#jsonInit("POST", { root: this.#panelPath(root), files }),
+        ),
+      ),
+    );
+  }
+
   override async uploadFiles(
     id: string,
     directory: string,
@@ -1880,7 +1907,7 @@ export class Pterodactyl extends Adapter {
       `/api/client/servers/${encode(identifier)}/backups`,
       this.#jsonInit("POST", {
         name: input?.name ?? null,
-        ignored_files: [],
+        ignored_files: input?.ignoredFiles ?? [],
       }),
     );
 
@@ -1927,7 +1954,7 @@ export class Pterodactyl extends Adapter {
       username: database.username,
       host: database.host?.address ?? "",
       port: database.host?.port ?? 3306,
-      actions: ["delete"],
+      actions: ["rotate-password", "delete"],
     };
   }
 
@@ -1956,6 +1983,20 @@ export class Pterodactyl extends Adapter {
     );
 
     return this.#toDatabase(response.attributes);
+  }
+
+  override async rotateDatabasePassword(
+    id: string,
+    databaseId: string,
+  ): Promise<string | null> {
+    const { identifier } = await this.#resolveServer(id);
+    const response = await this.#json<{ attributes?: { password?: string | null }; password?: string | null }>(
+      "client",
+      `/api/client/servers/${encode(identifier)}/databases/${encode(databaseId)}/rotate-password`,
+      this.#jsonInit("POST", {}),
+    );
+
+    return response.attributes?.password ?? response.password ?? null;
   }
 
   override async deleteDatabase(id: string, databaseId: string): Promise<void> {
@@ -2229,6 +2270,33 @@ export class Pterodactyl extends Adapter {
         ),
       ),
     );
+
+    if (input.command !== undefined || input.image !== undefined) {
+      const resolved = await this.#resolveServer(id);
+      const current = await this.#appServer(resolved.appId);
+      const limits = current.limits;
+
+      await this.#json(
+        "application",
+        `/api/application/servers/${encode(resolved.appId)}/build`,
+        this.#jsonInit("PATCH", {
+          allocation: current.allocation,
+          memory: limits.memory,
+          swap: limits.swap ?? 0,
+          disk: limits.disk,
+          io: limits.io ?? 500,
+          cpu: limits.cpu,
+          threads: limits.threads ?? null,
+          feature_limits: {
+            databases: current.feature_limits?.databases ?? 0,
+            allocations: current.feature_limits?.allocations ?? 1,
+            backups: current.feature_limits?.backups ?? 2,
+          },
+          startup: input.command ?? current.container?.startup_command ?? "",
+          docker_image: input.image ?? current.container?.image ?? "",
+        }),
+      );
+    }
 
     return this.getStartup(id);
   }

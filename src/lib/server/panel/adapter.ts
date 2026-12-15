@@ -155,6 +155,7 @@ const SERVER_METHODS = new Set([
 	'sendCommand',
 	'getConsole',
 	'getResources',
+	'getResourcesHistory',
 	'getWebsocket',
 	'listAllocations',
 	'createAllocation',
@@ -162,12 +163,14 @@ const SERVER_METHODS = new Set([
 	'setPrimaryAllocation',
 	'listBackups',
 	'createBackup',
+	'abortBackup',
 	'deleteBackup',
 	'restoreBackup',
 	'getBackupDownloadUrl',
 	'getFileDownloadUrl',
 	'listDatabases',
 	'createDatabase',
+	'rotateDatabasePassword',
 	'deleteDatabase',
 	'listSchedules',
 	'createSchedule',
@@ -186,6 +189,7 @@ const SERVER_METHODS = new Set([
 	'writeFile',
 	'createFile',
 	'createDirectory',
+	'chmodFiles',
 	'deleteFiles',
 	'renameFile',
 	'copyFile',
@@ -254,7 +258,11 @@ const METHOD_CAPABILITY: Record<string, string> = {
 	updateSubuser: 'subusers',
 	deleteSubuser: 'subusers',
 	listActivities: 'activities',
-	getResources: 'resources'
+	getResources: 'resources',
+	getResourcesHistory: 'resources',
+	abortBackup: 'backups',
+	rotateDatabasePassword: 'databases',
+	chmodFiles: 'files.manage'
 };
 
 const capabilityAllows = (target: Adapter, path: string | undefined): boolean => {
@@ -276,6 +284,7 @@ const FILE_PATH_ARGS: Record<string, number[]> = {
 	writeFile: [0],
 	createFile: [0],
 	createDirectory: [0],
+	chmodFiles: [0],
 	deleteFiles: [0],
 	renameFile: [0, 1],
 	copyFile: [0, 1],

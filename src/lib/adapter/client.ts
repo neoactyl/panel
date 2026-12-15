@@ -16,6 +16,7 @@ import type {
 	PanelActionResult,
 	PanelPrompt,
 	PanelScope,
+	ResourceHistoryPoint,
 	ResourceUsage,
 	Schedule,
 	Server,
@@ -79,6 +80,7 @@ export const adapter = {
 	sendCommand: (id: string, command: string) => call<void>('sendCommand', id, command),
 	getConsole: (id: string) => call<ConsoleLine[]>('getConsole', id),
 	getResources: (id: string) => call<ResourceUsage>('getResources', id),
+	getResourcesHistory: (id: string) => call<ResourceHistoryPoint[]>('getResourcesHistory', id),
 	getPanelPrompts: (
 		scope: PanelScope,
 		serverId?: string,
@@ -97,6 +99,7 @@ export const adapter = {
 		call<Backup>('createBackup', id, input),
 	deleteBackup: (id: string, backupId: string) => call<void>('deleteBackup', id, backupId),
 	restoreBackup: (id: string, backupId: string) => call<void>('restoreBackup', id, backupId),
+	abortBackup: (id: string, backupId: string) => call<void>('abortBackup', id, backupId),
 
 
 	listDatabases: (id: string) => call<Database[]>('listDatabases', id),
@@ -104,6 +107,8 @@ export const adapter = {
 		call<Database>('createDatabase', id, input),
 	deleteDatabase: (id: string, databaseId: string) =>
 		call<void>('deleteDatabase', id, databaseId),
+	rotateDatabasePassword: (id: string, databaseId: string) =>
+		call<string | null>('rotateDatabasePassword', id, databaseId),
 
 	listSchedules: (id: string) => call<Schedule[]>('listSchedules', id),
 	createSchedule: (id: string, input: CreateSchedule) =>
@@ -137,6 +142,8 @@ export const adapter = {
 	createDirectory: (id: string, directory: string, name: string) =>
 		call<FileEntry>('createDirectory', id, directory, name),
 	deleteFiles: (id: string, paths: string[]) => call<void>('deleteFiles', id, paths),
+	chmodFiles: (id: string, paths: string[], mode: string, recursive = false) =>
+		call<void>('chmodFiles', id, paths, mode, recursive),
 	renameFile: (id: string, from: string, to: string) =>
 		call<void>('renameFile', id, from, to),
 	copyFile: (id: string, from: string, to: string) => call<void>('copyFile', id, from, to),

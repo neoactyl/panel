@@ -24,6 +24,7 @@ import {
   type PanelPrompt,
   type PanelScope,
   type PermissionGroup,
+  type ResourceHistoryPoint,
   type ResourceUsage,
   type Schedule,
   type ScheduleAction,
@@ -66,46 +67,51 @@ type CalagopusServerFeatureLimits = {
   schedules?: number;
 };
 
-type CalagopusTask = {
-  action: string;
-  payload?: string;
-  time_offset?: number;
-  sequence_id?: number;
-  continue_on_failure?: boolean;
-};
-
-type CalagopusCron = {
-  minute: string;
-  hour: string;
-  day_of_month: string;
-  month: string;
-  day_of_week: string;
+type CalagopusTrigger = {
+  type: string;
+  schedule?: string;
+  [key: string]: unknown;
 };
 
 type CalagopusSchedule = {
-  id: number;
+  uuid: string;
   name: string;
-  cron: CalagopusCron | string;
-  is_active?: boolean;
-  enabled?: boolean;
-  last_run_at?: string | null;
-  next_run_at?: string | null;
-  tasks?: CalagopusTask[];
-  relationships?: {
-    tasks?: { data?: Array<{ attributes: CalagopusTask }> };
-  };
+  enabled: boolean;
+  triggers: CalagopusTrigger[];
+  condition?: unknown;
+  last_run?: string | null;
+  last_failure?: string | null;
+  created?: string;
+};
+
+type CalagopusStepAction = {
+  type: string;
+  action?: string;
+  command?: string | { variable: string };
+  [key: string]: unknown;
+};
+
+type CalagopusScheduleStep = {
+  uuid: string;
+  action: CalagopusStepAction;
+  order: number;
+  error?: string | null;
+  created?: string;
+};
+
+type CalagopusActivityUser = {
+  uuid: string;
+  username: string;
 };
 
 type CalagopusActivity = {
-  id: number | string;
+  user?: CalagopusActivityUser | null;
+  impersonator?: CalagopusActivityUser | null;
   event: string;
-  description?: string;
-  ip_address?: string | null;
-  timestamp?: string;
-  actor?: string | { username?: string; email?: string };
-  relationships?: {
-    actor?: { attributes?: { username?: string; email?: string } };
-  };
+  ip?: string | null;
+  data?: unknown;
+  is_schedule?: boolean;
+  created: string;
 };
 
 const POWER_ACTIONS = new Set(["start", "stop", "restart", "kill"]);
@@ -130,6 +136,9 @@ type CalagopusServer = {
   ignored_files?: string[] | null;
   subuser_ignored_files?: string[] | null;
   permissions?: string[];
+  auto_kill?: { enabled: boolean; seconds: number } | null;
+  auto_start_behavior?: string | null;
+  timezone?: string | null;
 };
 
 type CalagopusSubuser = {
@@ -516,6 +525,17 @@ export class Calagopus extends Adapter {
       allocationLimit: raw.feature_limits?.allocations,
       actions,
       ownerId: raw.owner?.uuid,
+      autoStart:
+        raw.auto_start_behavior === "ALWAYS"
+          ? "always"
+          : raw.auto_start_behavior === "NEVER"
+            ? "never"
+            : raw.auto_start_behavior === "UNLESS_STOPPED"
+              ? "unless-stopped"
+              : undefined,
+      autoKillEnabled: raw.auto_kill?.enabled,
+      autoKillSeconds: raw.auto_kill?.seconds,
+      timezone: raw.timezone ?? undefined,
     };
   }
 
@@ -1001,6 +1021,7 @@ export class Calagopus extends Adapter {
 
     const body: Record<string, unknown> = {};
     if (input.name !== undefined) body.name = input.name;
+    if (input.description !== undefined) body.description = input.description;
     if (
       input.ram !== undefined ||
       input.disk !== undefined ||
@@ -1027,6 +1048,43 @@ export class Calagopus extends Adapter {
 
     await this.#jsonRequest(`/api/admin/servers/${encodeURIComponent(id)}`, "PATCH", body);
 
+    if (input.autoStart !== undefined) {
+      await this.#jsonRequest(
+        `/api/client/servers/${encodeURIComponent(id)}/settings/auto-start`,
+        "PUT",
+        {
+          behavior:
+            input.autoStart === "always"
+              ? "ALWAYS"
+              : input.autoStart === "never"
+                ? "NEVER"
+                : "UNLESS_STOPPED",
+        },
+      );
+    }
+
+    if (input.autoKillEnabled !== undefined || input.autoKillSeconds !== undefined) {
+      await this.#jsonRequest(
+        `/api/client/servers/${encodeURIComponent(id)}/settings/auto-kill`,
+        "PUT",
+        {
+          enabled: input.autoKillEnabled ?? current.server.auto_kill?.enabled ?? false,
+          seconds:
+            input.autoKillSeconds !== undefined
+              ? Math.min(3600, Math.max(1, Math.floor(input.autoKillSeconds)))
+              : (current.server.auto_kill?.seconds ?? null),
+        },
+      );
+    }
+
+    if (input.timezone !== undefined) {
+      await this.#jsonRequest(
+        `/api/client/servers/${encodeURIComponent(id)}/settings/timezone`,
+        "PUT",
+        { timezone: input.timezone },
+      );
+    }
+
     return this.#toServer(
       {
         ...current.server,
@@ -1036,6 +1094,23 @@ export class Calagopus extends Adapter {
         feature_limits:
           (body.feature_limits as CalagopusServerFeatureLimits) ??
           featureLimits,
+        auto_start_behavior:
+          input.autoStart === "always"
+            ? "ALWAYS"
+            : input.autoStart === "never"
+              ? "NEVER"
+              : input.autoStart !== undefined
+                ? "UNLESS_STOPPED"
+                : current.server.auto_start_behavior,
+        auto_kill:
+          input.autoKillEnabled !== undefined || input.autoKillSeconds !== undefined
+            ? {
+                enabled: input.autoKillEnabled ?? current.server.auto_kill?.enabled ?? false,
+                seconds:
+                  input.autoKillSeconds ?? current.server.auto_kill?.seconds ?? 30,
+              }
+            : current.server.auto_kill,
+        timezone: input.timezone !== undefined ? input.timezone : current.server.timezone,
       },
       null,
     );
@@ -1084,9 +1159,9 @@ export class Calagopus extends Adapter {
 
   override async reinstallServer(id: string): Promise<void> {
     await this.#jsonRequest(
-      `/api/client/servers/${encodeURIComponent(id)}/settings/reinstall`,
+      `/api/client/servers/${encodeURIComponent(id)}/settings/install`,
       "POST",
-      {},
+      { truncate_directory: false, start_on_completion: false },
     );
   }
 
@@ -1111,100 +1186,125 @@ export class Calagopus extends Adapter {
     };
   }
 
-  #scheduleCron(schedule: CalagopusSchedule): string {
-    if (typeof schedule.cron === "string") return schedule.cron;
-    const { minute, hour, day_of_month, month, day_of_week } = schedule.cron;
-    return [minute, hour, day_of_month, month, day_of_week].join(" ");
+  override async rotateDatabasePassword(
+    id: string,
+    databaseId: string,
+  ): Promise<string | null> {
+    const response = (await (
+      await this.#jsonRequest(
+        `/api/client/servers/${encodeURIComponent(id)}/databases/${encodeURIComponent(databaseId)}/rotate_password`,
+        "POST",
+        {},
+      )
+    ).json()) as { password?: string | null };
+
+    return response.password ?? null;
   }
 
-  #parseCron(cron: string): CalagopusCron {
-    const [minute = "*", hour = "*", day_of_month = "*", month = "*", day_of_week = "*"] =
-      cron.trim().split(/\s+/);
-    return { minute, hour, day_of_month, month, day_of_week };
+  #toCalagopusCron(cron: string): string {
+    const fields = cron.trim().split(/\s+/).filter(Boolean);
+    return fields.length === 5 ? `0 ${fields.join(" ")}` : cron.trim();
   }
 
-  #actionTask(action: ScheduleAction): CalagopusTask {
+  #fromCalagopusCron(raw: string): string {
+    const fields = raw.trim().split(/\s+/).filter(Boolean);
+    if (fields.length === 6) return fields.slice(1).join(" ");
+    if (fields.length === 7) return fields.slice(1, 6).join(" ");
+    return raw.trim();
+  }
+
+  #cronOf(schedule: CalagopusSchedule): string {
+    const trigger = (schedule.triggers ?? []).find((entry) => entry.type === "cron");
+    return trigger?.schedule ? this.#fromCalagopusCron(trigger.schedule) : "* * * * *";
+  }
+
+  #stepActionFor(action: ScheduleAction): CalagopusStepAction {
     if (POWER_ACTIONS.has(action)) {
-      return { action: "power", payload: action, sequence_id: 1 };
+      return { type: "send_power", ignore_failure: false, action };
     }
     if (action === "backup run") {
-      return { action: "backup", payload: "", sequence_id: 1 };
+      return {
+        type: "create_backup",
+        ignore_failure: false,
+        foreground: true,
+        name: null,
+        ignored_files: [],
+      };
     }
-    return { action: "command", payload: action, sequence_id: 1 };
+    return { type: "send_command", ignore_failure: false, command: action };
   }
 
-  #taskAction(task?: CalagopusTask): ScheduleAction {
-    if (!task) return "start";
-    if (task.action === "power") return task.payload || "start";
-    if (task.action === "backup") return "backup run";
-    if (task.action === "command") return task.payload || "";
-    return task.action;
+  #actionOfStep(step?: CalagopusScheduleStep): ScheduleAction {
+    if (!step) return "start";
+    if (step.action.type === "send_power") return step.action.action || "start";
+    if (step.action.type === "create_backup") return "backup run";
+    if (step.action.type === "send_command") {
+      return typeof step.action.command === "string" ? step.action.command : "";
+    }
+    return step.action.type;
   }
 
-  #scheduleTasks(schedule: CalagopusSchedule): CalagopusTask[] {
-    if (Array.isArray(schedule.tasks)) return schedule.tasks;
-    return (schedule.relationships?.tasks?.data ?? []).map((entry) => entry.attributes);
-  }
-
-  #toSchedule(schedule: CalagopusSchedule): Schedule {
-    const task = this.#scheduleTasks(schedule)[0];
+  #toSchedule(schedule: CalagopusSchedule, steps: CalagopusScheduleStep[] = []): Schedule {
     return {
-      id: String(schedule.id),
+      id: schedule.uuid,
       name: schedule.name,
-      cron: this.#scheduleCron(schedule),
-      action: this.#taskAction(task),
-      enabled: schedule.is_active ?? schedule.enabled ?? true,
-      lastRun: schedule.last_run_at ?? null,
-      nextRun: schedule.next_run_at ?? "",
+      cron: this.#cronOf(schedule),
+      action: this.#actionOfStep(steps[0]),
+      enabled: schedule.enabled,
+      lastRun: schedule.last_run ?? null,
+      nextRun: "",
       actions: ["toggle", "delete"],
     };
   }
 
-  async #findSchedule(id: string, scheduleId: string): Promise<Schedule | null> {
-    const schedules = await this.listSchedules(id);
-    return schedules.find((schedule) => schedule.id === scheduleId) ?? null;
+  async #listSteps(serverId: string, scheduleId: string): Promise<CalagopusScheduleStep[]> {
+    const response = await this.request<{ schedule_steps?: CalagopusScheduleStep[] }>(
+      `/api/client/servers/${encodeURIComponent(serverId)}/schedules/${encodeURIComponent(scheduleId)}/steps`,
+    );
+    return [...(response.schedule_steps ?? [])].sort((a, b) => a.order - b.order);
   }
 
-  async #rawSchedule(id: string, scheduleId: string): Promise<CalagopusSchedule | null> {
-    try {
-      const response = await this.request<Record<string, unknown>>(
-        `/api/client/servers/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}?include=tasks`,
-      );
-      return ((response.schedule as CalagopusSchedule | undefined) ??
-        (response.data as CalagopusSchedule | undefined) ??
-        (response as unknown as CalagopusSchedule)) as CalagopusSchedule;
-    } catch {
-      return null;
-    }
+  async #rawSchedule(serverId: string, scheduleId: string): Promise<CalagopusSchedule> {
+    const response = await this.request<{ schedule: CalagopusSchedule }>(
+      `/api/client/servers/${encodeURIComponent(serverId)}/schedules/${encodeURIComponent(scheduleId)}`,
+    );
+    return response.schedule;
   }
 
   override async listSchedules(id: string): Promise<Schedule[]> {
     const schedules = await this.#list<CalagopusSchedule>(
-      `/api/client/servers/${encodeURIComponent(id)}/schedules?include=tasks`,
+      `/api/client/servers/${encodeURIComponent(id)}/schedules`,
       "schedules",
     );
-    return schedules.map((schedule) => this.#toSchedule(schedule));
+
+    const result: Schedule[] = [];
+    for (const schedule of schedules) {
+      const steps = await this.#listSteps(id, schedule.uuid).catch(() => []);
+      result.push(this.#toSchedule(schedule, steps));
+    }
+    return result;
   }
 
   override async createSchedule(id: string, input: CreateSchedule): Promise<Schedule> {
     const response = (await (
       await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/schedules`, "POST", {
         name: input.name,
-        is_active: input.enabled ?? true,
-        only_when_online: false,
-        cron: this.#parseCron(input.cron),
-        tasks: [this.#actionTask(input.action)],
+        enabled: input.enabled ?? true,
+        triggers: [{ type: "cron", schedule: this.#toCalagopusCron(input.cron) }],
+        condition: { type: "none" },
       })
-    ).json()) as { schedule?: CalagopusSchedule } & Partial<CalagopusSchedule>;
+    ).json()) as { schedule: CalagopusSchedule };
 
-    const created = response.schedule ?? (response as CalagopusSchedule);
-    if (created?.id !== undefined) {
-      const found = await this.#findSchedule(id, String(created.id));
-      if (found) return found;
-      return this.#toSchedule(created);
-    }
+    const schedule = response.schedule;
+    const stepResponse = (await (
+      await this.#jsonRequest(
+        `/api/client/servers/${encodeURIComponent(id)}/schedules/${encodeURIComponent(schedule.uuid)}/steps`,
+        "POST",
+        { action: this.#stepActionFor(input.action), order: 1 },
+      )
+    ).json()) as { schedule_step?: CalagopusScheduleStep };
 
-    throw new AdapterError("The schedule could not be created.", "UNKNOWN");
+    return this.#toSchedule(schedule, stepResponse.schedule_step ? [stepResponse.schedule_step] : []);
   }
 
   override async updateSchedule(
@@ -1212,32 +1312,55 @@ export class Calagopus extends Adapter {
     scheduleId: string,
     input: UpdateSchedule,
   ): Promise<Schedule> {
-    const current = await this.#findSchedule(id, scheduleId);
-    const raw = current ? await this.#rawSchedule(id, scheduleId) : null;
-    const existingTasks = raw
-      ? this.#scheduleTasks(raw).map((task, index) => ({
-          ...task,
-          sequence_id: task.sequence_id ?? index + 1,
-        }))
-      : [];
+    const current = await this.#rawSchedule(id, scheduleId);
 
-    await this.#jsonRequest(
-      `/api/client/servers/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}`,
-      "POST",
-      {
-        name: input.name ?? current?.name ?? "Schedule",
-        is_active: input.enabled ?? current?.enabled ?? true,
-        only_when_online: false,
-        cron: this.#parseCron(input.cron ?? current?.cron ?? "* * * * *"),
-        tasks: input.action ? [this.#actionTask(input.action)] : existingTasks,
-      },
-    );
-
-    const updated = await this.#findSchedule(id, scheduleId);
-    if (!updated) {
-      throw new AdapterError("Schedule was not found", "NOT_FOUND");
+    const body: Record<string, unknown> = {};
+    if (input.name !== undefined) body.name = input.name;
+    if (input.enabled !== undefined) body.enabled = input.enabled;
+    if (input.cron !== undefined) {
+      const others = (current.triggers ?? []).filter((trigger) => trigger.type !== "cron");
+      body.triggers = [
+        { type: "cron", schedule: this.#toCalagopusCron(input.cron) },
+        ...others,
+      ];
     }
-    return updated;
+
+    if (Object.keys(body).length > 0) {
+      await this.#jsonRequest(
+        `/api/client/servers/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}`,
+        "PATCH",
+        body,
+      );
+    }
+
+    if (input.action !== undefined) {
+      const steps = await this.#listSteps(id, scheduleId).catch(() => []);
+      const action = this.#stepActionFor(input.action);
+      if (steps[0]) {
+        await this.#jsonRequest(
+          `/api/client/servers/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}/steps/${encodeURIComponent(steps[0].uuid)}`,
+          "PATCH",
+          { action },
+        );
+        for (const extra of steps.slice(1)) {
+          await this.#jsonRequest(
+            `/api/client/servers/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}/steps/${encodeURIComponent(extra.uuid)}`,
+            "DELETE",
+            undefined,
+          ).catch(() => undefined);
+        }
+      } else {
+        await this.#jsonRequest(
+          `/api/client/servers/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}/steps`,
+          "POST",
+          { action, order: 1 },
+        );
+      }
+    }
+
+    const fresh = await this.#rawSchedule(id, scheduleId);
+    const freshSteps = await this.#listSteps(id, scheduleId).catch(() => []);
+    return this.#toSchedule(fresh, freshSteps);
   }
 
   override async deleteSchedule(id: string, scheduleId: string): Promise<void> {
@@ -1255,22 +1378,26 @@ export class Calagopus extends Adapter {
     );
 
     return activities.map((activity) => {
-      const actorAttributes = activity.relationships?.actor?.attributes;
-      const actorValue =
-        actorAttributes?.username ??
-        actorAttributes?.email ??
-        (typeof activity.actor === "string"
-          ? activity.actor
-          : (activity.actor?.username ?? activity.actor?.email)) ??
+      const actor =
+        activity.user?.username ??
+        activity.impersonator?.username ??
         "System";
+      const dataText =
+        activity.data === undefined ||
+        activity.data === null ||
+        (typeof activity.data === "object" && Object.keys(activity.data).length === 0)
+          ? ""
+          : typeof activity.data === "string"
+            ? activity.data
+            : JSON.stringify(activity.data).slice(0, 500);
 
       return {
-        id: String(activity.id),
-        actor: actorValue,
+        id: `${activity.created}:${activity.event}:${activity.user?.uuid ?? "system"}`,
+        actor,
         event: activity.event,
-        detail: activity.description ?? "",
-        ip: activity.ip_address ?? "",
-        timestamp: activity.timestamp ?? new Date(0).toISOString(),
+        detail: dataText,
+        ip: activity.ip ?? "",
+        timestamp: activity.created,
       };
     });
   }
@@ -1310,6 +1437,22 @@ export class Calagopus extends Adapter {
         })),
       },
     );
+
+    if (input.command !== undefined) {
+      await this.#jsonRequest(
+        `/api/client/servers/${encodeURIComponent(id)}/startup/command`,
+        "PUT",
+        { command: input.command },
+      );
+    }
+
+    if (input.image !== undefined) {
+      await this.#jsonRequest(
+        `/api/client/servers/${encodeURIComponent(id)}/startup/docker-image`,
+        "PUT",
+        { image: input.image },
+      );
+    }
 
     return this.getStartup(id);
   }
@@ -1397,6 +1540,26 @@ export class Calagopus extends Adapter {
     }
 
     this.unsupported("runPanelAction");
+  }
+
+  override async getResourcesHistory(id: string): Promise<ResourceHistoryPoint[]> {
+    const response = await this.request<{
+      history?: {
+        points?: Array<{
+          start?: string;
+          cpu_average?: number | null;
+          memory_average_bytes?: number | null;
+          disk_bytes?: number | null;
+        }>;
+      };
+    }>(`/api/client/servers/${encodeURIComponent(id)}/resources/history`);
+
+    return (response.history?.points ?? []).map((point) => ({
+      time: point.start ?? "",
+      cpu: Math.round(point.cpu_average ?? 0),
+      memory: Math.round((point.memory_average_bytes ?? 0) / MEGABYTE),
+      disk: Math.round((point.disk_bytes ?? 0) / MEGABYTE),
+    }));
   }
 
   override async getWebsocket(id: string): Promise<WebsocketCredentials> {
@@ -1582,6 +1745,31 @@ export class Calagopus extends Adapter {
       `/api/client/servers/${encodeURIComponent(id)}/files/decompress`,
       "POST",
       { root: this.#panelPath(this.#parent(path)), file: this.#basename(path) },
+    );
+  }
+
+  override async chmodFiles(
+    id: string,
+    paths: string[],
+    mode: string,
+    recursive = false,
+  ): Promise<void> {
+    const groups = new Map<string, Array<{ file: string; mode: string; recursive: boolean }>>();
+
+    for (const path of paths) {
+      const root = this.#parent(path);
+      const files = groups.get(root) ?? [];
+      files.push({ file: this.#basename(path), mode, recursive });
+      groups.set(root, files);
+    }
+
+    await Promise.all(
+      [...groups].map(([root, files]) =>
+        this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/chmod`, "POST", {
+          root: this.#panelPath(root),
+          files,
+        }),
+      ),
     );
   }
 
@@ -1776,7 +1964,11 @@ export class Calagopus extends Adapter {
         : backup.completed
           ? "failed"
           : "running",
-      actions: ["download", "restore", "delete"],
+      actions: backup.is_successful
+        ? ["download", "restore", "delete"]
+        : backup.completed
+          ? ["delete"]
+          : ["abort", "delete"],
     }));
   }
 
@@ -1787,7 +1979,7 @@ export class Calagopus extends Adapter {
     const response = (await (
       await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/backups`, "POST", {
         name: input?.name ?? null,
-        ignored_files: [],
+        ignored_files: input?.ignoredFiles ?? [],
       })
     ).json()) as { backup: CalagopusBackup };
 
@@ -1802,7 +1994,11 @@ export class Calagopus extends Adapter {
         : backup.completed
           ? "failed"
           : "running",
-      actions: ["download", "restore", "delete"],
+      actions: backup.is_successful
+        ? ["download", "restore", "delete"]
+        : backup.completed
+          ? ["delete"]
+          : ["abort", "delete"],
     };
   }
 
@@ -1818,7 +2014,15 @@ export class Calagopus extends Adapter {
     await this.#jsonRequest(
       `/api/client/servers/${encodeURIComponent(id)}/backups/${encodeURIComponent(backupId)}/restore`,
       "POST",
-      { truncate: false },
+      { truncate_directory: false },
+    );
+  }
+
+  override async abortBackup(id: string, backupId: string): Promise<void> {
+    await this.#jsonRequest(
+      `/api/client/servers/${encodeURIComponent(id)}/backups/${encodeURIComponent(backupId)}/abort`,
+      "POST",
+      undefined,
     );
   }
 
@@ -1846,7 +2050,7 @@ export class Calagopus extends Adapter {
       username: database.username,
       host: database.host,
       port: database.port,
-      actions: ["delete"],
+      actions: ["rotate-password", "delete"],
     }));
   }
 
@@ -1877,7 +2081,7 @@ export class Calagopus extends Adapter {
       username: database.username,
       host: database.host,
       port: database.port,
-      actions: ["delete"],
+      actions: ["rotate-password", "delete"],
     };
   }
 

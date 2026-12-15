@@ -28,6 +28,7 @@
 	import IconTrash from '@tabler/icons-svelte/icons/trash';
 	import IconArchive from '@tabler/icons-svelte/icons/archive';
 	import IconPencil from '@tabler/icons-svelte/icons/pencil';
+	import IconKey from '@tabler/icons-svelte/icons/key';
 	import IconEye from '@tabler/icons-svelte/icons/eye';
 	import IconDeviceFloppy from '@tabler/icons-svelte/icons/device-floppy';
 	import Modal from '#lib/components/app/Modal.svelte';
@@ -470,6 +471,24 @@
 		}
 	};
 
+	const chmodEntry = async (file: FileEntry) => {
+		const entry = entryPath(file);
+		if (!entry) {
+			invalidEntryNotice();
+			return;
+		}
+		const mode = window.prompt(`Permissions for ${file.name} (octal, e.g. 644):`, '644');
+		if (!mode) return;
+		const recursive = file.type === 'dir' ? window.confirm('Apply recursively?') : false;
+		try {
+			await adapter.chmodFiles(server.id, [entry], mode.trim(), recursive);
+			await refresh();
+			panel.showNotice(`Permissions updated (${mode.trim()}).`);
+		} catch (cause) {
+			panel.showNotice(cause instanceof Error ? cause.message : 'Could not change permissions.');
+		}
+	};
+
 	const newFile = async () => {
 		const list = tree[path] ?? [];
 		const name = uniqueName(list, 'untitled.txt');
@@ -561,6 +580,10 @@
 					window.open(`/api/servers/${encodeURIComponent(server.id)}/files/download?path=${filePath}`, '_blank', 'noopener');
 				}
 			});
+		}
+
+		if (data.capabilities.files.manage) {
+			items.push({ label: 'Permissions', icon: IconKey, action: () => void chmodEntry(file) });
 		}
 
 		if (allowed('copy')) {

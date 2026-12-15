@@ -13,6 +13,8 @@
 	const panel = getServerPanel();
 
 	let variables = $state<StartupVariable[]>(untrack(() => [...data.startup.variables]));
+	let command = $state(untrack(() => data.startup.command));
+	let image = $state(untrack(() => data.startup.image));
 	let saving = $state(false);
 	let copied = $state(false);
 
@@ -24,9 +26,13 @@
 			const startup = await adapter.updateStartup(panel.server.id, {
 				variables: variables
 					.filter((variable) => variable.editable)
-					.map(({ key, value }) => ({ key, value }))
+					.map(({ key, value }) => ({ key, value })),
+				command: command.trim(),
+				image: image.trim()
 			});
 			variables = [...startup.variables];
+			command = startup.command;
+			image = startup.image;
 			panel.showNotice('Startup variables saved.');
 		} catch (cause) {
 			panel.showNotice(cause instanceof Error ? cause.message : 'Could not save startup.');
@@ -37,7 +43,7 @@
 
 	const copyCommand = async () => {
 		try {
-			await navigator.clipboard.writeText(data.startup.command);
+			await navigator.clipboard.writeText(command);
 			copied = true;
 			setTimeout(() => (copied = false), 1500);
 		} catch {
@@ -54,9 +60,12 @@
 <section class="border border-white/10 bg-[#1a1a1a] p-6">
 	<div>
 		<p class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Docker image</p>
-		<p class="mt-1 truncate font-mono text-xs text-white/60">
-			{data.startup.image || 'No image configured'}
-		</p>
+		<input
+			bind:value={image}
+			disabled={!data.capabilities.startup}
+			placeholder="No image configured"
+			class="mt-1 w-full border border-white/10 bg-[#121212] px-3 py-2 font-mono text-xs text-white transition focus:border-indigo-500/60 focus:outline-none disabled:cursor-not-allowed disabled:text-white/40"
+		/>
 	</div>
 
 	<div class="mt-5">
@@ -64,9 +73,13 @@
 		<div
 			class="mt-1 flex items-start justify-between gap-3 border border-white/10 bg-[#0d0d0d] px-3 py-2"
 		>
-			<code class="break-all font-mono text-xs text-white/60">
-				{data.startup.command || 'No startup command configured'}
-			</code>
+			<textarea
+				bind:value={command}
+				rows="2"
+				disabled={!data.capabilities.startup}
+				placeholder="No startup command configured"
+				class="w-full resize-y bg-transparent font-mono text-xs text-white/80 focus:outline-none disabled:cursor-not-allowed disabled:text-white/40"
+			></textarea>
 			<button
 				type="button"
 				onclick={copyCommand}

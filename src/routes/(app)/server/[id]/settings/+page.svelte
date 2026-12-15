@@ -30,6 +30,15 @@
 
 	let serverName = $state(untrack(() => server.name));
 	let serverDescription = $state(untrack(() => server.description));
+	const supportsServerSettings = $derived(
+		server.autoStart !== undefined ||
+			server.autoKillEnabled !== undefined ||
+			server.timezone !== undefined
+	);
+	let autoStart = $state(untrack(() => server.autoStart ?? 'unless-stopped'));
+	let autoKillEnabled = $state(untrack(() => server.autoKillEnabled ?? false));
+	let autoKillSeconds = $state(untrack(() => String(server.autoKillSeconds ?? 30)));
+	let serverTimezone = $state(untrack(() => server.timezone ?? ''));
 	let savingSettings = $state(false);
 
 	const saveSettings = async (event: SubmitEvent) => {
@@ -39,7 +48,15 @@
 		try {
 			await adapter.updateServer(server.id, {
 				name: serverName.trim(),
-				description: serverDescription.trim()
+				description: serverDescription.trim(),
+				...(supportsServerSettings
+					? {
+							autoStart,
+							autoKillEnabled,
+							autoKillSeconds: Math.min(3600, Math.max(1, Number(autoKillSeconds) || 30)),
+							timezone: serverTimezone.trim() || null
+						}
+					: {})
 			});
 			await invalidateAll();
 			panel.showNotice('Settings saved.');
@@ -109,6 +126,47 @@
 				class="border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white transition focus:border-indigo-500/60 focus:outline-none"
 			/>
 		</label>
+
+		{#if supportsServerSettings}
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">Auto-start behavior</span>
+				<select
+					bind:value={autoStart}
+					class="border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white transition focus:border-indigo-500/60 focus:outline-none"
+				>
+					<option value="always">Always</option>
+					<option value="unless-stopped">Unless stopped</option>
+					<option value="never">Never</option>
+				</select>
+			</label>
+
+			<label class="flex items-center gap-2 text-sm text-white/70">
+				<Checkbox bind:checked={autoKillEnabled} />
+				<span>Kill server if it does not stop within</span>
+			</label>
+
+			{#if autoKillEnabled}
+				<label class="flex flex-col gap-1.5">
+					<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">Auto-kill seconds</span>
+					<input
+						bind:value={autoKillSeconds}
+						type="number"
+						min="1"
+						max="3600"
+						class="border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white transition focus:border-indigo-500/60 focus:outline-none"
+					/>
+				</label>
+			{/if}
+
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">Timezone</span>
+				<input
+					bind:value={serverTimezone}
+					placeholder="System default"
+					class="border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white transition focus:border-indigo-500/60 focus:outline-none"
+				/>
+			</label>
+		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-2">
 			<div>

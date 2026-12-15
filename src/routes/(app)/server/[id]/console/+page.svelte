@@ -353,6 +353,18 @@
 			}
 		};
 
+		adapter
+			.getResourcesHistory(server.id)
+			.then((points) => {
+				const last = points[points.length - 1];
+				if (!cancelled && last) {
+					usageValues = { cpu: last.cpu, memory: last.memory, disk: last.disk };
+				}
+			})
+			.catch(() => {
+				/* history is best-effort */
+			});
+
 		tick();
 		const id = setInterval(tick, 2500);
 

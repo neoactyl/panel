@@ -77,6 +77,8 @@ export type Node = {
   maintenanceEnabled?: boolean;
 };
 
+export type AutoStartBehavior = "always" | "unless-stopped" | "never";
+
 export type UpdateServer = {
   name?: string;
   description?: string;
@@ -85,6 +87,10 @@ export type UpdateServer = {
   cpu?: number;
   databases?: number;
   allocations?: number;
+  autoStart?: AutoStartBehavior;
+  autoKillEnabled?: boolean;
+  autoKillSeconds?: number;
+  timezone?: string | null;
 };
 
 export type UpdateNode = {
@@ -143,6 +149,10 @@ export type Server = {
   allocationLimit?: number;
   actions: ServerAction[];
   ownerId?: string;
+  autoStart?: AutoStartBehavior;
+  autoKillEnabled?: boolean;
+  autoKillSeconds?: number;
+  timezone?: string | null;
 };
 
 export type User = {
@@ -320,6 +330,7 @@ export type Allocation = {
 
 export type CreateBackup = {
   name?: string;
+  ignoredFiles?: string[];
 };
 
 export type Backup = {
@@ -328,7 +339,7 @@ export type Backup = {
   size: number;
   createdAt: string;
   status: "completed" | "running" | "failed";
-  actions?: ("download" | "restore" | "delete")[];
+  actions?: ("download" | "restore" | "delete" | "abort")[];
 };
 
 export type CreateDatabase = {
@@ -342,7 +353,7 @@ export type Database = {
   host: string;
   port: number;
   username: string;
-  actions?: "delete"[];
+  actions?: ("delete" | "rotate-password")[];
 };
 
 export type ScheduleAction =
@@ -389,6 +400,15 @@ export type Startup = {
 
 export type UpdateStartup = {
   variables: Array<{ key: string; value: string }>;
+  command?: string;
+  image?: string;
+};
+
+export type ResourceHistoryPoint = {
+  time: string;
+  cpu: number;
+  memory: number;
+  disk: number;
 };
 
 export type Subuser = {
@@ -619,6 +639,27 @@ export abstract class Adapter {
 
   async getResources(_id: string): Promise<ResourceUsage> {
     this.unsupported("getResources");
+  }
+
+  async getResourcesHistory(_id: string): Promise<ResourceHistoryPoint[]> {
+    return [];
+  }
+
+  async abortBackup(_id: string, _backupId: string): Promise<void> {
+    this.unsupported("abortBackup");
+  }
+
+  async rotateDatabasePassword(_id: string, _databaseId: string): Promise<string | null> {
+    this.unsupported("rotateDatabasePassword");
+  }
+
+  async chmodFiles(
+    _id: string,
+    _paths: string[],
+    _mode: string,
+    _recursive = false,
+  ): Promise<void> {
+    this.unsupported("chmodFiles");
   }
 
   async getWebsocket(_id: string): Promise<WebsocketCredentials> {
