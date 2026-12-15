@@ -8,7 +8,7 @@ import { db } from './index.ts';
  * for the auth/settings tables) is the source of truth. Never add a
  * table to the CREATE list below without also adding it to `ops.ts`
  * (and vice versa, except `user_settings`, defined in
- * `user-settings.ts`, and the `_bootstrap_meta` bookkeeping table).
+ * `user-settings.ts`).
  * `bootstrap-parity.test.ts` enforces that the two lists stay identical.
  * Additive ALTER/index fix-ups for databases that predate a migration
  * belong in the `migrate*` helpers further down.
@@ -353,10 +353,6 @@ const statements = [
 	)`,
 	sql`CREATE UNIQUE INDEX IF NOT EXISTS discord_boost_reward_unique_idx ON discord_boost_reward (guild_id, discord_id, premium_since)`,
 	sql`CREATE INDEX IF NOT EXISTS discord_boost_reward_user_idx ON discord_boost_reward (user_id, created_at)`,
-	sql`CREATE TABLE IF NOT EXISTS _bootstrap_meta (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-  )`,
 ];
 
 const lookupIndexes: Array<{ table: string; statement: SQL }> = [
@@ -385,8 +381,6 @@ const lookupIndexes: Array<{ table: string; statement: SQL }> = [
 		statement: sql`CREATE INDEX IF NOT EXISTS earn_task_completion_task_idx ON earn_task_completion (task_id, user_id)`,
 	},
 ];
-
-const BOOTSTRAP_VERSION = '1';
 
 const addMissingColumns = async (table: string, columns: Record<string, string>) => {
 	const existing = new Set(
@@ -571,34 +565,22 @@ export const ensureOperationalSchema = () => {
 				}
 			}
 
-			const markerRows = await db
-				.all<{ value: string }>(sql`SELECT value FROM _bootstrap_meta WHERE key = 'version'`)
-				.catch(() => [] as Array<{ value: string }>);
-			const marker = markerRows[0];
-
-			const alreadyMigrated = Number(marker?.value ?? 0) >= Number(BOOTSTRAP_VERSION);
-
-			if (!alreadyMigrated) {
-				await migrateUsers();
-				await migrateServerBilling();
-				await migrateServerOwnership();
-				await migrateUserQuota();
-				await migrateStorefrontItems();
-				await migrateStorefrontRedemptions();
-				await migrateErrorLog();
-				await migrateSoftwareSettings();
-				await migrateInvitedUsers();
-				await migrateEarnTaskCompletion();
-				await migrateAfkSession();
-				await migrateDiscordJ4rClaims();
-
-				await db
-					.run(
-						sql`INSERT INTO _bootstrap_meta (key, value) VALUES ('version', ${BOOTSTRAP_VERSION})
-                ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-					)
-					.catch(() => undefined);
-			}
+			// The additive helpers below are idempotent by design, so they
+			// run on every boot (memoized once per process by `ready`)
+			// instead of sitting behind a version stamp that developers
+			// must remember to bump.
+			await migrateUsers();
+			await migrateServerBilling();
+			await migrateServerOwnership();
+			await migrateUserQuota();
+			await migrateStorefrontItems();
+			await migrateStorefrontRedemptions();
+			await migrateErrorLog();
+			await migrateSoftwareSettings();
+			await migrateInvitedUsers();
+			await migrateEarnTaskCompletion();
+			await migrateAfkSession();
+			await migrateDiscordJ4rClaims();
 		})().catch((cause) => {
 			ready = undefined;
 			throw cause;

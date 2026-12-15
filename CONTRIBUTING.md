@@ -132,14 +132,16 @@ When changing the schema:
    bun run db:generate
    ```
 
+   Note: `db:generate` only covers the tables in `migrations-schema.ts` (auth, settings, panel account). The operational tables in `ops.ts` are owned by `bootstrap.ts` and are not part of Drizzle migrations.
+
 3. Test the migration against an existing database, not only a fresh one.
-4. If you change a table that is created by `bootstrap.ts`, update both the `CREATE TABLE IF NOT EXISTS` statement and the additive migration helper for existing installs.
+4. If you change an operational table created by `bootstrap.ts`, update both the `CREATE TABLE IF NOT EXISTS` statement and the additive migration helper for existing installs. The bootstrap helpers are idempotent and run on every boot (no version bump needed); `bootstrap-parity.test.ts` fails if the `ops.ts` and bootstrap table lists drift apart.
 
 Production deployments run `bun run db:migrate:prod` before the app starts, which applies the files in `drizzle/` through the Drizzle migrator.
 
 ### Working with adapters
 
-Server management backends are implemented as adapters that extend the `Adapter` base class in `src/lib/adapter/sdk.ts`.
+Server management backends are implemented as adapters that extend the `Adapter` base class in `src/lib/server/panel/base.ts` (the contract types live in `src/lib/adapter/sdk.ts`).
 
 - Put backend-specific code under `src/lib/server/panel`.
 - Declare capabilities honestly in `capabilities`. The UI uses them to hide unsupported features.

@@ -11,7 +11,7 @@ const opsTables: string[] = Object.values(ops)
 	.filter(isTable)
 	.map((table) => getTableName(table));
 
-const BOOTSTRAP_ONLY_TABLES = ['user_settings', '_bootstrap_meta'];
+const BOOTSTRAP_ONLY_TABLES = ['user_settings'];
 
 describe('bootstrap/op schema parity', () => {
 	it('bootstrap creates every table defined in ops.ts', () => {
