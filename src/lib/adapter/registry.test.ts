@@ -5,7 +5,7 @@ import {
 	PANEL_ADAPTER_IDS,
 	findPanelAdapter
 } from "./registry.ts";
-import { createPanelAdapter } from "#lib/server/panel/adapters.ts";
+import { createPanelAdapter } from "#lib/server/panel/create-panel-adapter.ts";
 import { MockAdapter } from "#lib/server/panel/mock.ts";
 import { Calagopus } from "#lib/server/panel/calagopus.ts";
 import { Pterodactyl } from "#lib/server/panel/pterodactyl.ts";

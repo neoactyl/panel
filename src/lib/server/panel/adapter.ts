@@ -12,7 +12,7 @@ import { logActivity } from '#lib/server/system/logs.ts';
 import { getServerBillingAccess } from '#lib/server/billing/access.ts';
 import { getPanelConfig, getSettingsVersion } from '#lib/server/config/settings.ts';
 import { DEFAULT_PANEL_ADAPTER, findPanelAdapter } from '#lib/adapter/registry.ts';
-import { createPanelAdapter } from './adapters.ts';
+import { createPanelAdapter } from './create-panel-adapter.ts';
 import {
 	deleteServerOwner,
 	getServerOwner,
