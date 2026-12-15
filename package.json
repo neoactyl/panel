@@ -31,10 +31,10 @@
     "#lib/*": "./src/lib/*"
   },
   "dependencies": {
-    "@better-auth/stripe": "^1.7.12",
+    "@better-auth/stripe": "^1.7.30",
     "@libsql/client": "^0.17.3",
     "@t3-oss/env-core": "^0.13.11",
-    "better-auth": "^1.6.24",
+    "better-auth": "^1.7.30",
     "discord.js": "^14.27.0",
     "drizzle-orm": "^0.45.2",
     "nodemailer": "^10.5.0",
@@ -55,7 +55,7 @@
     "@types/node": "^26",
     "@types/nodemailer": "^8.0.2",
     "@types/ws": "^8.18.2",
-    "auth": "1.6.24",
+    "auth": "1.7.30",
     "bits-ui": "^2.20.0",
     "cn": "^0.3.0",
     "drizzle-kit": "^0.31.11",
