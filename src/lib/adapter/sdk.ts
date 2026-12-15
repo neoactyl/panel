@@ -537,36 +537,4 @@ export const CLIENT_ADAPTER_METHODS = [
 
 export type ClientAdapterMethod = (typeof CLIENT_ADAPTER_METHODS)[number];
 
-const MAX_READ_FILE_BYTES = 10 * 1024 * 1024;
 
-export async function readResponseTextCapped(response: Response): Promise<string> {
-	const declared = Number(response.headers.get('content-length') ?? 0);
-	if (declared > MAX_READ_FILE_BYTES) {
-		throw new AdapterError('That file is too large to edit here (10 MB max). Download it instead.', 'VALIDATION');
-	}
-
-	const reader = response.body?.getReader();
-	if (!reader) {
-		const text = await response.text();
-		if (new TextEncoder().encode(text).byteLength > MAX_READ_FILE_BYTES) {
-			throw new AdapterError('That file is too large to edit here (10 MB max). Download it instead.', 'VALIDATION');
-		}
-		return text;
-	}
-
-	const decoder = new TextDecoder();
-	const chunks: string[] = [];
-	let total = 0;
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		total += value.byteLength;
-		if (total > MAX_READ_FILE_BYTES) {
-			await reader.cancel().catch(() => undefined);
-			throw new AdapterError('That file is too large to edit here (10 MB max). Download it instead.', 'VALIDATION');
-		}
-		chunks.push(decoder.decode(value, { stream: true }));
-	}
-	chunks.push(decoder.decode());
-	return chunks.join('');
-}

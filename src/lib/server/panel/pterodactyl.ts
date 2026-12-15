@@ -10,7 +10,6 @@ import {
 	errorForStatus,
 	MEGABYTE,
 	POWER_ACTIONS,
-	readResponseTextCapped,
 	type AdapterCapabilities,
 	type Activity,
 	type Allocation,
@@ -1271,7 +1270,7 @@ export class Pterodactyl extends Adapter {
 			`/api/client/servers/${encode(identifier)}/files/contents?file=${encode(this.#panelPath(path))}`,
 		);
 
-		return readResponseTextCapped(response);
+		return this.readResponseTextCapped(response);
 	}
 
 	override async writeFile(id: string, path: string, content: string): Promise<void> {

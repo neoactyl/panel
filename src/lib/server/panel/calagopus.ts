@@ -9,7 +9,6 @@ import {
 	errorForStatus,
 	MEGABYTE,
 	POWER_ACTIONS,
-	readResponseTextCapped,
 	type AdapterCapabilities,
 	type Activity,
 	type Allocation,
@@ -360,7 +359,7 @@ export class Calagopus extends Adapter {
 
 	async #requestText(path: string, init: RequestInit = {}): Promise<string> {
 		const response = await this.#http(path, init);
-		return readResponseTextCapped(response);
+		return this.readResponseTextCapped(response);
 	}
 
 	async #jsonRequest(path: string, method: string, body: unknown): Promise<Response> {
