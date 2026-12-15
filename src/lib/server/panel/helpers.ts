@@ -1,14 +1,6 @@
 import { Buffer } from "node:buffer";
-import { AdapterError, type PanelErrorCode } from "#lib/adapter/sdk.ts";
+import { AdapterError, errorForStatus } from "#lib/adapter/sdk.ts";
 import { fetchWithTimeout } from "#lib/http.ts";
-
-export function errorForStatus(status: number): PanelErrorCode {
-	if (status === 401 || status === 403) return "UNAUTHORIZED";
-	if (status === 404) return "NOT_FOUND";
-	if (status === 400 || status === 422) return "VALIDATION";
-	if (status === 429) return "RATE_LIMITED";
-	return "UNKNOWN";
-}
 
 export const parentPath = (path: string): string => {
 	const trimmed = path.replace(/\/+$/, "");

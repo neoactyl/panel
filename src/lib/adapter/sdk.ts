@@ -463,6 +463,14 @@ export class AdapterError extends Error {
 	}
 }
 
+export function errorForStatus(status: number): PanelErrorCode {
+	if (status === 401 || status === 403) return 'UNAUTHORIZED';
+	if (status === 404) return 'NOT_FOUND';
+	if (status === 400 || status === 422) return 'VALIDATION';
+	if (status === 429) return 'RATE_LIMITED';
+	return 'UNKNOWN';
+}
+
 export const MEGABYTE = 1024 * 1024;
 
 export const POWER_ACTIONS: ReadonlySet<string> = new Set(['start', 'stop', 'restart', 'kill']);
@@ -653,16 +661,7 @@ export abstract class Adapter {
 		}
 
 		if (!response.ok) {
-			const code: PanelErrorCode =
-				response.status === 401 || response.status === 403
-					? 'UNAUTHORIZED'
-					: response.status === 404
-						? 'NOT_FOUND'
-						: response.status === 400 || response.status === 422
-							? 'VALIDATION'
-							: response.status === 429
-								? 'RATE_LIMITED'
-								: 'UNKNOWN';
+			const code: PanelErrorCode = errorForStatus(response.status);
 
 			throw new AdapterError(
 				`Adapter request failed: ${response.status} ${response.statusText}`,

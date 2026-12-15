@@ -1,12 +1,13 @@
 import { Buffer } from 'node:buffer';
 import { WebSocket } from 'ws';
 import { FetchTimeoutError, fetchWithTimeout } from '#lib/http.ts';
-import { basenamePath, errorForStatus, fetchBytesCapped, parentPath } from './helpers.ts';
+import { basenamePath, fetchBytesCapped, parentPath } from './helpers.ts';
 import {
 	Adapter,
 	AdapterError,
 	DEFAULT_SERVER_LIMITS,
 	FILES_ROOT,
+	errorForStatus,
 	MEGABYTE,
 	POWER_ACTIONS,
 	readResponseTextCapped,
