@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { AdapterError } from '#lib/adapter/sdk.ts';
+import { throwAdapterError } from '#lib/server/adapter-error.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
 import { serverFeatureEnabled } from '#lib/server/config/settings.ts';
 import { fetchSafeDownload, sanitizeDownloadFilename } from '#lib/server/downloads.ts';
@@ -17,16 +17,12 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	}
 
 	const adapter = getUserAdapter(locals.user?.id, locals.panelUserId);
-	let target: string | null;
+	let target: string | null = null;
 
 	try {
 		target = await adapter.getBackupDownloadUrl(params.id, params.backupId);
 	} catch (cause) {
-		if (cause instanceof AdapterError) {
-			error(cause.statusCode ?? 502, { message: cause.message });
-		}
-
-		throw cause;
+		throwAdapterError(cause);
 	}
 
 	if (!target) {

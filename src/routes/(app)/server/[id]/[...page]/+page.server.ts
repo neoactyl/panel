@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { AdapterError, type PanelBlueprint } from '#lib/adapter/sdk.ts';
+import { type PanelBlueprint } from '#lib/adapter/sdk.ts';
+import { isUnsupportedAdapterError } from '#lib/server/adapter-error.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
 import type { PageServerLoad } from './$types';
 
@@ -11,7 +12,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	try {
 		blueprint = await adapter.getPanelBlueprint('server', params.id);
 	} catch (cause) {
-		if (!(cause instanceof AdapterError) || cause.code !== 'UNSUPPORTED') throw cause;
+		if (!isUnsupportedAdapterError(cause)) throw cause;
 	}
 	const requested = normalize(params.page);
 	const page = blueprint.pages.find((entry) => normalize(entry.path) === requested);

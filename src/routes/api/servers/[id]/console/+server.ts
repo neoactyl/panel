@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { WebSocket, type RawData } from 'ws';
 import { AdapterError, type WebsocketCredentials } from '#lib/adapter/sdk.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { throwAdapterError } from '#lib/server/adapter-error.ts';
 import { serverFeatureEnabled } from '#lib/server/config/settings.ts';
 import type { RequestHandler } from './$types';
 
@@ -78,11 +79,7 @@ export const GET: RequestHandler = async ({ params, locals, request }) => {
 		credentials = await adapter.getWebsocket(params.id);
 	} catch (cause) {
 		releaseStreamSlot();
-		if (cause instanceof AdapterError) {
-			error(cause.statusCode ?? 502, { message: cause.message });
-		}
-
-		throw cause;
+		throwAdapterError(cause);
 	}
 
 	const encoder = new TextEncoder();

@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import { error, json } from '@sveltejs/kit';
 import { AdapterError, CLIENT_ADAPTER_METHODS, type ClientAdapterMethod } from '#lib/adapter/sdk.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { adapterErrorStatus } from '#lib/server/adapter-error.ts';
 import { serverEnv } from '#lib/server/config/env.ts';
 import { serverFeatureEnabled } from '#lib/server/config/settings.ts';
 import { isAdmin } from '#lib/server/auth/admin.ts';
@@ -207,14 +208,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return json(result ?? null);
 	} catch (cause) {
 		if (cause instanceof AdapterError) {
-			const status =
-				cause.code === 'NOT_FOUND'
-					? 404
-					: cause.code === 'UNAUTHORIZED'
-						? 403
-						: cause.code === 'RATE_LIMITED'
-							? 429
-							: 400;
+			const status = adapterErrorStatus(cause);
 
 			console.error(`Adapter ${method} failed (${cause.code})`, cause.message);
 			const messages: Record<string, string> = {
