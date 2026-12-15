@@ -36,8 +36,8 @@ export type EarnCode =
 export class EarnError extends Error {
 	code: EarnCode;
 
-	constructor(message: string, code: EarnCode = 'INVALID') {
-		super(message);
+	constructor(message: string, code: EarnCode = 'INVALID', cause?: unknown) {
+		super(message, { cause });
 		this.name = 'EarnError';
 		this.code = code;
 	}
@@ -86,8 +86,8 @@ const destinationUrl = (value: string) => {
 	let url: URL;
 	try {
 		url = new URL(raw);
-	} catch {
-		throw new EarnError('The destination URL is invalid.', 'INVALID');
+	} catch (cause) {
+		throw new EarnError('The destination URL is invalid.', 'INVALID', cause);
 	}
 
 	if (url.protocol !== 'http:' && url.protocol !== 'https:') {
@@ -110,7 +110,7 @@ const completionUrl = (
 			publisherId!,
 		);
 	} catch (cause) {
-		if (cause instanceof LinkvertiseError) throw new EarnError(cause.message, 'INVALID');
+		if (cause instanceof LinkvertiseError) throw new EarnError(cause.message, 'INVALID', cause);
 		throw cause;
 	}
 };

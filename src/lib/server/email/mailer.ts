@@ -32,8 +32,8 @@ export type SmtpConfig = {
 export class EmailTemplateError extends Error {
 	code: 'NOT_FOUND' | 'VALIDATION';
 
-	constructor(message: string, code: EmailTemplateError['code']) {
-		super(message);
+	constructor(message: string, code: EmailTemplateError['code'], cause?: unknown) {
+		super(message, { cause });
 		this.name = 'EmailTemplateError';
 		this.code = code;
 	}

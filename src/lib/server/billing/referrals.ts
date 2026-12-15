@@ -21,8 +21,8 @@ const makeCode = () => {
 export class ReferralError extends Error {
 	code: 'GENERATION_FAILED';
 
-	constructor(message: string, code: ReferralError['code']) {
-		super(message);
+	constructor(message: string, code: ReferralError['code'], cause?: unknown) {
+		super(message, { cause });
 		this.name = 'ReferralError';
 		this.code = code;
 	}

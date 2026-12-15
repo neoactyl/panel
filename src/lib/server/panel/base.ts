@@ -120,10 +120,10 @@ export abstract class Adapter {
 			});
 		} catch (cause) {
 			if (cause instanceof FetchTimeoutError) {
-				throw new AdapterError(cause.message, 'NETWORK');
+				throw new AdapterError(cause.message, 'NETWORK', undefined, cause);
 			}
 
-			throw new AdapterError('The panel could not be reached.', 'NETWORK');
+			throw new AdapterError('The panel could not be reached.', 'NETWORK', undefined, cause);
 		}
 
 		if (!response.ok) {

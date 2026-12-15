@@ -20,8 +20,8 @@ export async function fetchBytesCapped(
 
 	try {
 		download = await fetchWithTimeout(url, {}, 60_000);
-	} catch {
-		throw new AdapterError(`Unable to download the ${label}`, "NETWORK");
+	} catch (cause) {
+		throw new AdapterError(`Unable to download the ${label}`, "NETWORK", undefined, cause);
 	}
 
 	if (!download.ok) {

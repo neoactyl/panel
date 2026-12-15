@@ -457,8 +457,9 @@ export class AdapterError extends Error {
 		message: string,
 		public readonly code: PanelErrorCode = 'UNKNOWN',
 		public readonly statusCode?: number,
+		cause?: unknown,
 	) {
-		super(message);
+		super(message, { cause });
 		this.name = 'AdapterError';
 	}
 }

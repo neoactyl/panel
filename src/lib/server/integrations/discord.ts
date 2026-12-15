@@ -25,8 +25,8 @@ export type DiscordCode =
 export class DiscordError extends Error {
 	code: DiscordCode;
 
-	constructor(message: string, code: DiscordCode) {
-		super(message);
+	constructor(message: string, code: DiscordCode, cause?: unknown) {
+		super(message, { cause });
 		this.name = 'DiscordError';
 		this.code = code;
 	}

@@ -14,8 +14,8 @@ export class AfkError extends Error {
 	code: AfkErrorCode;
 	retryAfterSeconds?: number;
 
-	constructor(message: string, code: AfkErrorCode = 'INVALID', retryAfterSeconds?: number) {
-		super(message);
+	constructor(message: string, code: AfkErrorCode = 'INVALID', retryAfterSeconds?: number, cause?: unknown) {
+		super(message, { cause });
 		this.name = 'AfkError';
 		this.code = code;
 		this.retryAfterSeconds = retryAfterSeconds;

@@ -14,9 +14,10 @@ export type PanelIdentity = {
 export class PanelAuthError extends Error {
 	constructor(
 		message: string,
-		readonly code: 'INVALID' | 'EXISTS' | 'UNAVAILABLE'
+		readonly code: 'INVALID' | 'EXISTS' | 'UNAVAILABLE',
+		cause?: unknown
 	) {
-		super(message);
+		super(message, { cause });
 		this.name = 'PanelAuthError';
 	}
 }
@@ -50,7 +51,7 @@ const panelFetch = async (path: string, init: RequestInit = {}) => {
 		return await fetchWithTimeout(endpoint(path), init);
 	} catch (cause) {
 		if (cause instanceof PanelAuthError) throw cause;
-		throw new PanelAuthError('The panel is currently unavailable.', 'UNAVAILABLE');
+		throw new PanelAuthError('The panel is currently unavailable.', 'UNAVAILABLE', cause);
 	}
 };
 

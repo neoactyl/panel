@@ -10,8 +10,8 @@ type SuccessMode = (typeof SUCCESS_MODES)[number];
 export class StorefrontError extends Error {
 	code: 'NOT_FOUND';
 
-	constructor(message: string, code: StorefrontError['code']) {
-		super(message);
+	constructor(message: string, code: StorefrontError['code'], cause?: unknown) {
+		super(message, { cause });
 		this.name = 'StorefrontError';
 		this.code = code;
 	}

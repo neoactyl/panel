@@ -15,8 +15,8 @@ export class TopupError extends Error {
 	code:
 		'DISABLED' | 'NOT_CONFIGURED' | 'INVALID_AMOUNT' | 'INVALID_OPTION' | 'FORBIDDEN' | 'CHECKOUT_FAILED' | 'NOT_FOUND';
 
-	constructor(message: string, code: TopupError['code']) {
-		super(message);
+	constructor(message: string, code: TopupError['code'], cause?: unknown) {
+		super(message, { cause });
 		this.name = 'TopupError';
 		this.code = code;
 	}
@@ -304,6 +304,7 @@ export const createCreditCheckoutSession = async ({
 				? `Stripe could not start the checkout: ${cause.message}`
 				: 'Stripe could not start the checkout. Please try again.',
 			'CHECKOUT_FAILED',
+			cause,
 		);
 	}
 };

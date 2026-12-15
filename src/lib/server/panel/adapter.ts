@@ -76,7 +76,8 @@ const normalizeFailure = (method: string, cause: unknown): AdapterError => {
 			: new AdapterError(
 					'The panel request failed. Please try again.',
 					'UNKNOWN',
-					502
+					502,
+					cause
 				);
 
 	logActivity({
@@ -86,7 +87,8 @@ const normalizeFailure = (method: string, cause: unknown): AdapterError => {
 		metadata: {
 			method,
 			code: normalized.code,
-			statusCode: normalized.statusCode
+			statusCode: normalized.statusCode,
+			causeStack: cause instanceof Error ? cause.stack : undefined
 		}
 	});
 

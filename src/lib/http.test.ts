@@ -34,6 +34,24 @@ describe("fetchWithTimeout", () => {
 		);
 	});
 
+	it("preserves the abort cause on the FetchTimeoutError", async () => {
+		const abortError = new DOMException("Aborted", "AbortError");
+		vi.stubGlobal(
+			"fetch",
+			vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
+				new Promise<Response>((_resolve, reject) => {
+					init?.signal?.addEventListener("abort", () => reject(abortError));
+				})
+			)
+		);
+
+		const error = await fetchWithTimeout("https://example.com", {}, 20).catch(
+			(cause: unknown) => cause
+		);
+		expect(error).toBeInstanceOf(FetchTimeoutError);
+		expect((error as FetchTimeoutError).cause).toBe(abortError);
+	});
+
 	it("propagates non-timeout fetch failures unchanged", async () => {
 		const failure = new Error("connection refused");
 		vi.stubGlobal(

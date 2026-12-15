@@ -1,8 +1,8 @@
 export const PANEL_TIMEOUT_MS = 30_000;
 
 export class FetchTimeoutError extends Error {
-	constructor(timeoutMs: number) {
-		super(`The panel did not respond within ${Math.round(timeoutMs / 1000)} seconds.`);
+	constructor(timeoutMs: number, cause?: unknown) {
+		super(`The panel did not respond within ${Math.round(timeoutMs / 1000)} seconds.`, { cause });
 		this.name = 'FetchTimeoutError';
 	}
 }
@@ -30,7 +30,7 @@ export const fetchWithTimeout = async (
 	try {
 		return await fetch(input, { ...init, signal: controller.signal });
 	} catch (cause) {
-		if (timedOut) throw new FetchTimeoutError(timeoutMs);
+		if (timedOut) throw new FetchTimeoutError(timeoutMs, cause);
 		throw cause;
 	} finally {
 		clearTimeout(timer);

@@ -42,8 +42,8 @@ export const getRenewalSettings = (): RenewalSettings => ({
 export class BillingError extends Error {
 	code: 'NOT_FOUND' | 'INVALID_STATE';
 
-	constructor(message: string, code: BillingError['code']) {
-		super(message);
+	constructor(message: string, code: BillingError['code'], cause?: unknown) {
+		super(message, { cause });
 		this.name = 'BillingError';
 		this.code = code;
 	}

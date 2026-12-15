@@ -5,8 +5,12 @@ import { creditAccount, creditTransaction } from '#lib/server/db/ops.ts';
 export class CreditError extends Error {
 	code: 'INSUFFICIENT_CREDITS' | 'INVALID_AMOUNT' | 'DUPLICATE_REFERENCE';
 
-	constructor(message: string, code: 'INSUFFICIENT_CREDITS' | 'INVALID_AMOUNT' | 'DUPLICATE_REFERENCE') {
-		super(message);
+	constructor(
+		message: string,
+		code: 'INSUFFICIENT_CREDITS' | 'INVALID_AMOUNT' | 'DUPLICATE_REFERENCE',
+		cause?: unknown
+	) {
+		super(message, { cause });
 		this.name = 'CreditError';
 		this.code = code;
 	}

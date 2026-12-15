@@ -317,8 +317,8 @@ export class Calagopus extends Adapter {
 
 		try {
 			return (await response.json()) as T;
-		} catch {
-			throw new AdapterError('Malformed JSON response', 'UNKNOWN', response.status);
+		} catch (cause) {
+			throw new AdapterError('Malformed JSON response', 'UNKNOWN', response.status, cause);
 		}
 	}
 
@@ -336,10 +336,10 @@ export class Calagopus extends Adapter {
 			});
 		} catch (cause) {
 			if (cause instanceof FetchTimeoutError) {
-				throw new AdapterError(cause.message, 'NETWORK');
+				throw new AdapterError(cause.message, 'NETWORK', undefined, cause);
 			}
 
-			throw new AdapterError('Network request failed', 'NETWORK');
+			throw new AdapterError('Network request failed', 'NETWORK', undefined, cause);
 		}
 
 		if (!response.ok) {
@@ -1512,8 +1512,8 @@ export class Calagopus extends Adapter {
 		let response: Response;
 		try {
 			response = await fetchWithTimeout(endpoint, { method: 'POST', body: form }, 300_000);
-		} catch {
-			throw new AdapterError('Unable to upload the file', 'NETWORK');
+		} catch (cause) {
+			throw new AdapterError('Unable to upload the file', 'NETWORK', undefined, cause);
 		}
 
 		if (!response.ok) {

@@ -10,8 +10,8 @@ export type SecurityCode = 'REGISTRATION_BLOCKED' | 'VPN_BLOCKED' | 'LOGIN_LOCKE
 export class SecurityError extends Error {
 	code: SecurityCode;
 
-	constructor(message: string, code: SecurityCode) {
-		super(message);
+	constructor(message: string, code: SecurityCode, cause?: unknown) {
+		super(message, { cause });
 		this.name = 'SecurityError';
 		this.code = code;
 	}

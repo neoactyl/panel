@@ -404,8 +404,8 @@ export const installAddon = async (
 	let parsed: URL;
 	try {
 		parsed = new URL(selectedUrl);
-	} catch {
-		throw new AdapterError('The addon download URL is invalid.', 'VALIDATION');
+	} catch (cause) {
+		throw new AdapterError('The addon download URL is invalid.', 'VALIDATION', undefined, cause);
 	}
 
 	if (parsed.protocol !== 'https:') {

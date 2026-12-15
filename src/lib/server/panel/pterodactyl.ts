@@ -356,10 +356,10 @@ export class Pterodactyl extends Adapter {
 			response = await fetchWithTimeout(endpoint, { ...init, headers });
 		} catch (cause) {
 			if (cause instanceof FetchTimeoutError) {
-				throw new AdapterError(cause.message, 'NETWORK');
+				throw new AdapterError(cause.message, 'NETWORK', undefined, cause);
 			}
 
-			throw new AdapterError('The panel could not be reached.', 'NETWORK');
+			throw new AdapterError('The panel could not be reached.', 'NETWORK', undefined, cause);
 		}
 
 		if (!response.ok) {
@@ -386,8 +386,8 @@ export class Pterodactyl extends Adapter {
 
 		try {
 			return (await response.json()) as T;
-		} catch {
-			throw new AdapterError('Malformed JSON response from the panel.', 'UNKNOWN', response.status);
+		} catch (cause) {
+			throw new AdapterError('Malformed JSON response from the panel.', 'UNKNOWN', response.status, cause);
 		}
 	}
 
@@ -1466,8 +1466,8 @@ export class Pterodactyl extends Adapter {
 		let upload: Response;
 		try {
 			upload = await fetchWithTimeout(endpoint, { method: 'POST', body: form }, 300_000);
-		} catch {
-			throw new AdapterError('Unable to upload the file', 'NETWORK');
+		} catch (cause) {
+			throw new AdapterError('Unable to upload the file', 'NETWORK', undefined, cause);
 		}
 
 		if (!upload.ok) {

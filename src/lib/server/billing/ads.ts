@@ -6,8 +6,8 @@ import { adSlot } from '#lib/server/db/ops.ts';
 export class AdError extends Error {
 	code: 'INVALID' | 'NOT_FOUND';
 
-	constructor(message: string, code: AdError['code'] = 'INVALID') {
-		super(message);
+	constructor(message: string, code: AdError['code'] = 'INVALID', cause?: unknown) {
+		super(message, { cause });
 		this.name = 'AdError';
 		this.code = code;
 	}
