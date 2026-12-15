@@ -531,6 +531,49 @@ export const CLIENT_ADAPTER_METHODS = [
 
 export type ClientAdapterMethod = (typeof CLIENT_ADAPTER_METHODS)[number];
 
+const MAX_READ_FILE_BYTES = 10 * 1024 * 1024;
+
+export async function readResponseTextCapped(response: Response): Promise<string> {
+  const declared = Number(response.headers.get("content-length") ?? 0);
+  if (declared > MAX_READ_FILE_BYTES) {
+    throw new AdapterError(
+      "That file is too large to edit here (10 MB max). Download it instead.",
+      "VALIDATION",
+    );
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) {
+    const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > MAX_READ_FILE_BYTES) {
+      throw new AdapterError(
+        "That file is too large to edit here (10 MB max). Download it instead.",
+        "VALIDATION",
+      );
+    }
+    return text;
+  }
+
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_READ_FILE_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      throw new AdapterError(
+        "That file is too large to edit here (10 MB max). Download it instead.",
+        "VALIDATION",
+      );
+    }
+    chunks.push(decoder.decode(value, { stream: true }));
+  }
+  chunks.push(decoder.decode());
+  return chunks.join("");
+}
+
 export abstract class Adapter {
   readonly url: URL;
   readonly contractVersion = ADAPTER_CONTRACT_VERSION;
@@ -542,9 +585,73 @@ export abstract class Adapter {
     return this.#token;
   }
 
+  #cache = new Map<string, { expires: number; promise: Promise<unknown> }>();
+
   constructor(url: string, token: string) {
     this.url = new URL(url);
     this.#token = token;
+  }
+
+  protected async cached<T>(
+    key: string,
+    ttl: number,
+    load: () => Promise<T>,
+  ): Promise<T> {
+    const hit = this.#cache.get(key);
+    if (hit && hit.expires > Date.now()) return hit.promise as Promise<T>;
+
+    if (this.#cache.size > 500) {
+      const now = Date.now();
+      for (const [entryKey, entry] of this.#cache) {
+        if (entry.expires <= now) this.#cache.delete(entryKey);
+      }
+      if (this.#cache.size > 500) this.#cache.clear();
+    }
+
+    const promise = load();
+    this.#cache.set(key, { expires: Date.now() + ttl, promise });
+
+    try {
+      return await promise;
+    } catch (cause) {
+      if (this.#cache.get(key)?.promise === promise) this.#cache.delete(key);
+      throw cause;
+    }
+  }
+
+  protected invalidateCache(key: string): void {
+    this.#cache.delete(key);
+  }
+
+  protected invalidateCachePrefix(prefix: string): void {
+    for (const key of this.#cache.keys()) {
+      if (key.startsWith(prefix)) this.#cache.delete(key);
+    }
+  }
+
+  protected async mapLimit<T, R>(
+    items: T[],
+    limit: number,
+    fn: (item: T) => Promise<R>,
+  ): Promise<R[]> {
+    const results = new Array<R>(items.length);
+    let next = 0;
+
+    const workers = Array.from(
+      { length: Math.min(limit, items.length) },
+      async () => {
+        for (;;) {
+          const index = next++;
+          if (index >= items.length) return;
+          const item = items[index];
+          if (item === undefined) return;
+          results[index] = await fn(item);
+        }
+      },
+    );
+
+    await Promise.all(workers);
+    return results;
   }
 
   protected async request<T>(path: string, init: RequestInit = {}): Promise<T> {

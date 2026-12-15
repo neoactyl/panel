@@ -6,6 +6,7 @@ import {
   AdapterError,
   DEFAULT_SERVER_LIMITS,
   FILES_ROOT,
+  readResponseTextCapped,
   type AdapterCapabilities,
   type Activity,
   type Allocation,
@@ -312,49 +313,6 @@ const basenameOf = (path: string): string =>
   path.replace(/\/+$/, "").split("/").pop() ?? path;
 
 
-const MAX_READ_FILE_BYTES = 10 * 1024 * 1024;
-
-const readResponseTextCapped = async (response: Response): Promise<string> => {
-  const declared = Number(response.headers.get("content-length") ?? 0);
-  if (declared > MAX_READ_FILE_BYTES) {
-    throw new AdapterError(
-      "That file is too large to edit here (10 MB max). Download it instead.",
-      "VALIDATION",
-    );
-  }
-
-  const reader = response.body?.getReader();
-  if (!reader) {
-    const text = await response.text();
-    if (new TextEncoder().encode(text).byteLength > MAX_READ_FILE_BYTES) {
-      throw new AdapterError(
-        "That file is too large to edit here (10 MB max). Download it instead.",
-        "VALIDATION",
-      );
-    }
-    return text;
-  }
-
-  const decoder = new TextDecoder();
-  const chunks: string[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > MAX_READ_FILE_BYTES) {
-      await reader.cancel().catch(() => undefined);
-      throw new AdapterError(
-        "That file is too large to edit here (10 MB max). Download it instead.",
-        "VALIDATION",
-      );
-    }
-    chunks.push(decoder.decode(value, { stream: true }));
-  }
-  chunks.push(decoder.decode());
-  return chunks.join("");
-};
-
 export class Pterodactyl extends Adapter {
   private static readonly PER_PAGE = 100;
   private static readonly METADATA_TTL = 60_000;
@@ -362,7 +320,6 @@ export class Pterodactyl extends Adapter {
   readonly capabilities: AdapterCapabilities;
 
   #clientToken: string;
-  #cache = new Map<string, { expires: number; promise: Promise<unknown> }>();
   #servers = new Map<string, { appId: string; identifier: string }>();
 
   constructor(url: string, token: string, clientToken = "") {
@@ -396,32 +353,7 @@ export class Pterodactyl extends Adapter {
     };
   }
 
-  async #cached<T>(
-    key: string,
-    ttl: number,
-    load: () => Promise<T>,
-  ): Promise<T> {
-    const hit = this.#cache.get(key);
-    if (hit && hit.expires > Date.now()) return hit.promise as Promise<T>;
 
-    if (this.#cache.size > 500) {
-      const now = Date.now();
-      for (const [key, entry] of this.#cache) {
-        if (entry.expires <= now) this.#cache.delete(key);
-      }
-      if (this.#cache.size > 500) this.#cache.clear();
-    }
-
-    const promise = load();
-    this.#cache.set(key, { expires: Date.now() + ttl, promise });
-
-    try {
-      return await promise;
-    } catch (cause) {
-      if (this.#cache.get(key)?.promise === promise) this.#cache.delete(key);
-      throw cause;
-    }
-  }
 
   async #send(
     base: "application" | "client",
@@ -676,30 +608,7 @@ export class Pterodactyl extends Adapter {
     };
   }
 
-  async #mapLimit<T, R>(
-    items: T[],
-    limit: number,
-    fn: (item: T) => Promise<R>,
-  ): Promise<R[]> {
-    const results = new Array<R>(items.length);
-    let next = 0;
 
-    const workers = Array.from(
-      { length: Math.min(limit, items.length) },
-      async () => {
-        for (;;) {
-          const index = next++;
-          if (index >= items.length) return;
-          const item = items[index];
-          if (item === undefined) return;
-          results[index] = await fn(item);
-        }
-      },
-    );
-
-    await Promise.all(workers);
-    return results;
-  }
 
   async connect(): Promise<boolean> {
     try {
@@ -714,7 +623,7 @@ export class Pterodactyl extends Adapter {
   }
 
   override async getCurrentUser(): Promise<User> {
-    return this.#cached("current-user", Pterodactyl.METADATA_TTL, async () => {
+    return this.cached("current-user", Pterodactyl.METADATA_TTL, async () => {
       const users = await this.#list<PteroUser>(
         "application",
         "/api/application/users",
@@ -738,7 +647,7 @@ export class Pterodactyl extends Adapter {
   }
 
   async getServers(ownerId?: string): Promise<Server[]> {
-    const listed = await this.#cached("servers:all", 10_000, async () => {
+    const listed = await this.cached("servers:all", 10_000, async () => {
       const raw = await this.#list<PteroAppServer>(
         "application",
         "/api/application/servers",
@@ -763,7 +672,7 @@ export class Pterodactyl extends Adapter {
       return raw.map((server) => this.#toServer(server));
     }
 
-    const clientServers = await this.#cached(
+    const clientServers = await this.cached(
       "servers:client",
       10_000,
       () =>
@@ -776,7 +685,7 @@ export class Pterodactyl extends Adapter {
       clientServers.map((server) => [server.identifier, server]),
     );
 
-    const usages = await this.#mapLimit(raw, 6, async (server) => {
+    const usages = await this.mapLimit(raw, 6, async (server) => {
       if (!accessible.has(server.identifier)) return null;
       return this.#resourcesForIdentifier(server.identifier).catch(() => null);
     });
@@ -797,14 +706,14 @@ export class Pterodactyl extends Adapter {
   }
 
   override async getServerOwner(id: string): Promise<string | null> {
-    return this.#cached(`owner:${id}`, 15_000, async () => {
+    return this.cached(`owner:${id}`, 15_000, async () => {
       const raw = await this.#appServer((await this.#resolveServer(id)).appId);
       return raw.relationships?.user?.attributes?.uuid ?? null;
     });
   }
 
   async #nodes(): Promise<PteroNode[]> {
-    return this.#cached("nodes", Pterodactyl.METADATA_TTL, () =>
+    return this.cached("nodes", Pterodactyl.METADATA_TTL, () =>
       this.#list<PteroNode>("application", "/api/application/nodes"),
     );
   }
@@ -817,7 +726,7 @@ export class Pterodactyl extends Adapter {
   }
 
   override async getNodes(): Promise<Node[]> {
-    return this.#cached("nodes:detailed", Pterodactyl.METADATA_TTL, async () => {
+    return this.cached("nodes:detailed", Pterodactyl.METADATA_TTL, async () => {
       const [nodes, servers] = await Promise.all([
         this.#nodes(),
         this.#list<PteroAppServer>(
@@ -915,8 +824,8 @@ export class Pterodactyl extends Adapter {
       this.#jsonInit("PATCH", body),
     );
 
-    this.#cache.delete("nodes");
-    this.#cache.delete("nodes:detailed");
+    this.invalidateCache("nodes");
+    this.invalidateCache("nodes:detailed");
 
     const nodes = await this.getNodes();
     const node = nodes.find((entry) => entry.id === id);
@@ -929,13 +838,13 @@ export class Pterodactyl extends Adapter {
   }
 
   #nests(): Promise<PteroNest[]> {
-    return this.#cached("nests", Pterodactyl.METADATA_TTL, () =>
+    return this.cached("nests", Pterodactyl.METADATA_TTL, () =>
       this.#list<PteroNest>("application", "/api/application/nests"),
     );
   }
 
   #eggs(): Promise<Array<{ nest: PteroNest; nestIndex: number; egg: PteroEgg }>> {
-    return this.#cached("eggs", Pterodactyl.METADATA_TTL, async () => {
+    return this.cached("eggs", Pterodactyl.METADATA_TTL, async () => {
       const nests = await this.#nests();
       const lists = await Promise.all(
         nests.map((nest) =>
@@ -1012,7 +921,7 @@ export class Pterodactyl extends Adapter {
   ): Promise<SoftwareVariable[]> {
     const { nest, egg } = await this.#deployEgg(software, softwareGroup);
 
-    return this.#cached(
+    return this.cached(
       `variables:${egg.uuid}`,
       Pterodactyl.METADATA_TTL,
       async () => {
@@ -1037,12 +946,10 @@ export class Pterodactyl extends Adapter {
   }
 
   override refreshCatalog(): void {
-    this.#cache.delete("nests");
-    this.#cache.delete("eggs");
+    this.invalidateCache("nests");
+    this.invalidateCache("eggs");
 
-    for (const key of this.#cache.keys()) {
-      if (key.startsWith("variables:")) this.#cache.delete(key);
-    }
+    this.invalidateCachePrefix("variables:");
   }
 
   async #resolveUserId(ownerId?: string): Promise<string> {
@@ -2025,7 +1932,7 @@ export class Pterodactyl extends Adapter {
   override async listAllocations(id: string): Promise<Allocation[]> {
     const { identifier } = await this.#resolveServer(id);
 
-    return this.#cached(`allocations:${identifier}`, 10_000, async () => {
+    return this.cached(`allocations:${identifier}`, 10_000, async () => {
       const allocations = await this.#list<PteroAllocation>(
         "client",
         `/api/client/servers/${encode(identifier)}/allocations`,
@@ -2043,7 +1950,7 @@ export class Pterodactyl extends Adapter {
       this.#jsonInit("POST", {}),
     );
 
-    this.#cache.delete(`allocations:${identifier}`);
+    this.invalidateCache(`allocations:${identifier}`);
     return this.#toAllocation(response.attributes);
   }
 
@@ -2059,7 +1966,7 @@ export class Pterodactyl extends Adapter {
       this.#jsonInit("DELETE"),
     );
 
-    this.#cache.delete(`allocations:${identifier}`);
+    this.invalidateCache(`allocations:${identifier}`);
   }
 
   override async setPrimaryAllocation(
@@ -2074,7 +1981,7 @@ export class Pterodactyl extends Adapter {
       this.#jsonInit("POST", {}),
     );
 
-    this.#cache.delete(`allocations:${identifier}`);
+    this.invalidateCache(`allocations:${identifier}`);
     return this.listAllocations(id);
   }
 
@@ -2368,7 +2275,7 @@ export class Pterodactyl extends Adapter {
   }
 
   override async listPermissionGroups(): Promise<PermissionGroup[]> {
-    return this.#cached(
+    return this.cached(
       "permission-groups",
       Pterodactyl.METADATA_TTL,
       async () => {

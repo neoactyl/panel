@@ -5,6 +5,7 @@ import {
   AdapterError,
   DEFAULT_SERVER_LIMITS,
   FILES_ROOT,
+  readResponseTextCapped,
   type AdapterCapabilities,
   type Activity,
   type Allocation,
@@ -279,81 +280,11 @@ function errorForStatus(status: number): PanelErrorCode {
 }
 
 
-const MAX_READ_FILE_BYTES = 10 * 1024 * 1024;
-
-const readResponseTextCapped = async (response: Response): Promise<string> => {
-  const declared = Number(response.headers.get("content-length") ?? 0);
-  if (declared > MAX_READ_FILE_BYTES) {
-    throw new AdapterError(
-      "That file is too large to edit here (10 MB max). Download it instead.",
-      "VALIDATION",
-    );
-  }
-
-  const reader = response.body?.getReader();
-  if (!reader) {
-    const text = await response.text();
-    if (new TextEncoder().encode(text).byteLength > MAX_READ_FILE_BYTES) {
-      throw new AdapterError(
-        "That file is too large to edit here (10 MB max). Download it instead.",
-        "VALIDATION",
-      );
-    }
-    return text;
-  }
-
-  const decoder = new TextDecoder();
-  const chunks: string[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > MAX_READ_FILE_BYTES) {
-      await reader.cancel().catch(() => undefined);
-      throw new AdapterError(
-        "That file is too large to edit here (10 MB max). Download it instead.",
-        "VALIDATION",
-      );
-    }
-    chunks.push(decoder.decode(value, { stream: true }));
-  }
-  chunks.push(decoder.decode());
-  return chunks.join("");
-};
-
 export class Calagopus extends Adapter {
   private static readonly PER_PAGE = 100;
   private static readonly METADATA_TTL = 60_000;
 
-  #cache = new Map<string, { expires: number; promise: Promise<unknown> }>();
 
-  async #cached<T>(
-    key: string,
-    ttl: number,
-    load: () => Promise<T>,
-  ): Promise<T> {
-    const hit = this.#cache.get(key);
-    if (hit && hit.expires > Date.now()) return hit.promise as Promise<T>;
-
-    if (this.#cache.size > 500) {
-      const now = Date.now();
-      for (const [key, entry] of this.#cache) {
-        if (entry.expires <= now) this.#cache.delete(key);
-      }
-      if (this.#cache.size > 500) this.#cache.clear();
-    }
-
-    const promise = load();
-    this.#cache.set(key, { expires: Date.now() + ttl, promise });
-
-    try {
-      return await promise;
-    } catch (cause) {
-      if (this.#cache.get(key)?.promise === promise) this.#cache.delete(key);
-      throw cause;
-    }
-  }
 
   readonly capabilities: AdapterCapabilities = {
     servers: {
@@ -540,7 +471,7 @@ export class Calagopus extends Adapter {
   }
 
   override async getCurrentUser(): Promise<User> {
-    return this.#cached("user", Calagopus.METADATA_TTL, async () => {
+    return this.cached("user", Calagopus.METADATA_TTL, async () => {
       const response = await this.request<{ user: CalagopusUser }>(
         "/api/client/account",
       );
@@ -554,40 +485,17 @@ export class Calagopus extends Adapter {
     });
   }
 
-  async #mapLimit<T, R>(
-    items: T[],
-    limit: number,
-    fn: (item: T) => Promise<R>,
-  ): Promise<R[]> {
-    const results = new Array<R>(items.length);
-    let next = 0;
 
-    const workers = Array.from(
-      { length: Math.min(limit, items.length) },
-      async () => {
-        for (;;) {
-          const index = next++;
-          if (index >= items.length) return;
-          const item = items[index];
-          if (item === undefined) return;
-          results[index] = await fn(item);
-        }
-      },
-    );
-
-    await Promise.all(workers);
-    return results;
-  }
 
   async getServers(ownerId?: string): Promise<Server[]> {
-    const listed = await this.#cached("servers:all", 10_000, () =>
+    const listed = await this.cached("servers:all", 10_000, () =>
       this.#list<CalagopusServer>("/api/admin/servers", "servers"),
     );
     const raw = ownerId
       ? listed.filter((server) => server.owner?.uuid === ownerId)
       : listed;
 
-    const usages = await this.#mapLimit(raw, 6, async (server) => {
+    const usages = await this.mapLimit(raw, 6, async (server) => {
       if (server.status) return null;
       return this.getResources(server.uuid).catch(() => null);
     });
@@ -607,7 +515,7 @@ export class Calagopus extends Adapter {
   }
 
   override async getServerOwner(id: string): Promise<string | null> {
-    return this.#cached(`owner:${id}`, 15_000, async () => {
+    return this.cached(`owner:${id}`, 15_000, async () => {
       const response = await this.request<{ server: CalagopusServer }>(
         `/api/admin/servers/${encodeURIComponent(id)}`,
       );
@@ -636,7 +544,7 @@ export class Calagopus extends Adapter {
 
     if (input.allocations !== undefined) {
       body.feature_limits = {
-        ...(await this.#cached(
+        ...(await this.cached(
           `node:${id}:limits`,
           Calagopus.METADATA_TTL,
           async () => {
@@ -665,7 +573,7 @@ export class Calagopus extends Adapter {
   }
 
   override async getNodes(): Promise<Node[]> {
-    return this.#cached("nodes:detailed", Calagopus.METADATA_TTL, async () => {
+    return this.cached("nodes:detailed", Calagopus.METADATA_TTL, async () => {
       const [nodes, capacities] = await Promise.all([
         this.#list<CalagopusNode>("/api/admin/nodes", "nodes"),
         this.request<{ allocated: Record<string, CalagopusCapacity> }>(
@@ -729,7 +637,7 @@ export class Calagopus extends Adapter {
   }
 
   #nests(): Promise<CalagopusNest[]> {
-    return this.#cached("nests", Calagopus.METADATA_TTL, () =>
+    return this.cached("nests", Calagopus.METADATA_TTL, () =>
       this.#list<CalagopusNest>("/api/admin/nests", "nests"),
     );
   }
@@ -737,7 +645,7 @@ export class Calagopus extends Adapter {
   #eggs(): Promise<
     Array<{ nest: CalagopusNest; nestIndex: number; egg: CalagopusEgg }>
   > {
-    return this.#cached("eggs", Calagopus.METADATA_TTL, async () => {
+    return this.cached("eggs", Calagopus.METADATA_TTL, async () => {
       const nests = await this.#nests();
       const lists = await Promise.all(
         nests.map((nest) =>
@@ -793,7 +701,7 @@ export class Calagopus extends Adapter {
   ): Promise<SoftwareVariable[]> {
     const { nest, egg } = await this.#deployEgg(software, softwareGroup);
 
-    return this.#cached(
+    return this.cached(
       `variables:${egg.uuid}`,
       Calagopus.METADATA_TTL,
       async () => {
@@ -817,12 +725,10 @@ export class Calagopus extends Adapter {
   }
 
   override refreshCatalog(): void {
-    this.#cache.delete("nests");
-    this.#cache.delete("eggs");
+    this.invalidateCache("nests");
+    this.invalidateCache("eggs");
 
-    for (const key of this.#cache.keys()) {
-      if (key.startsWith("variables:")) this.#cache.delete(key);
-    }
+    this.invalidateCachePrefix("variables:");
   }
 
   async #deployEgg(
@@ -2108,7 +2014,7 @@ export class Calagopus extends Adapter {
   }
 
   override async listAllocations(id: string): Promise<Allocation[]> {
-    return this.#cached(`allocations:${id}`, 10_000, async () => {
+    return this.cached(`allocations:${id}`, 10_000, async () => {
       const response = await this.request<{
         allocations: Paginated<CalagopusAllocation>;
       }>(`/api/client/servers/${encodeURIComponent(id)}/allocations`);
@@ -2128,7 +2034,7 @@ export class Calagopus extends Adapter {
       )
     ).json()) as { allocation: CalagopusAllocation };
 
-    this.#cache.delete(`allocations:${id}`);
+    this.invalidateCache(`allocations:${id}`);
     return this.#toAllocation(response.allocation);
   }
 
@@ -2141,7 +2047,7 @@ export class Calagopus extends Adapter {
       "DELETE",
       undefined,
     );
-    this.#cache.delete(`allocations:${id}`);
+    this.invalidateCache(`allocations:${id}`);
   }
 
   override async setPrimaryAllocation(
@@ -2153,7 +2059,7 @@ export class Calagopus extends Adapter {
       "PATCH",
       { primary: true },
     );
-    this.#cache.delete(`allocations:${id}`);
+    this.invalidateCache(`allocations:${id}`);
     return this.listAllocations(id);
   }
 
@@ -2232,7 +2138,7 @@ export class Calagopus extends Adapter {
   }
 
   override async listPermissionGroups(): Promise<PermissionGroup[]> {
-    return this.#cached(
+    return this.cached(
       "permission-groups",
       Calagopus.METADATA_TTL,
       async () => {
