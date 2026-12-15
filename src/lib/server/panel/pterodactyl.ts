@@ -1954,67 +1954,12 @@ export class Pterodactyl extends Adapter {
 			return [];
 		}
 
-		const output = context?.output;
-		const mentionsEula = output
-			? /you need to agree to the eula|go to eula\.txt|agree to the eula/i.test(output)
-			: false;
-
-		if (output && !mentionsEula) return [];
-
-		let content: string | null = null;
-
-		try {
-			content = await this.readFile(serverId, '/eula.txt');
-		} catch {
-			content = null;
-		}
-
-		if (content !== null && /eula\s*=\s*true/i.test(content)) return [];
-		if (!output && content === null) return [];
-
-		return [
-			{
-				id: `minecraft-eula:${serverId}`,
-				scope: 'server',
-				serverId,
-				title: 'Minecraft EULA required',
-				message:
-					'This server stopped because the Minecraft EULA has not been accepted. You must agree to the Minecraft EULA before it can start.',
-				tone: 'warning',
-				link: {
-					label: 'Minecraft EULA',
-					href: 'https://www.minecraft.net/en-us/eula',
-				},
-				confirmLabel: 'Accept & start',
-				cancelLabel: 'Later',
-				actionId: 'accept',
-				dismissible: true,
-			},
-		];
+		return this.getEulaPrompts(scope, serverId, context, (id) => this.readFile(id, '/eula.txt'));
 	}
 
 	override async runPanelAction(request: PanelActionRequest): Promise<PanelActionResult> {
-		if (
-			request.scope === 'server' &&
-			request.serverId &&
-			request.promptId?.startsWith('minecraft-eula') &&
-			request.actionId === 'accept'
-		) {
-			await this.writeFile(request.serverId, '/eula.txt', 'eula=true\n');
-
-			try {
-				await this.startServer(request.serverId);
-			} catch (cause) {
-				if (!(cause instanceof AdapterError) || !/already|running|starting/i.test(cause.message)) {
-					throw cause;
-				}
-			}
-
-			return {
-				message: 'EULA accepted. Starting server.',
-				refresh: true,
-			};
-		}
+		const accepted = await this.acceptEulaIfRequested(request);
+		if (accepted) return accepted;
 
 		this.unsupported('runPanelAction');
 	}

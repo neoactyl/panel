@@ -357,53 +357,14 @@ export class MockAdapter extends Adapter {
 		serverId?: string,
 		context?: { output?: string },
 	): Promise<PanelPrompt[]> {
-		if (scope !== 'server' || !serverId) return [];
-
-		const output = context?.output;
-		if (output && !/you need to agree to the eula|go to eula\.txt|agree to the eula/i.test(output)) {
-			return [];
-		}
-
-		const content = this.#locate(serverId, '/eula.txt')?.content ?? null;
-		if (content !== null && /eula\s*=\s*true/i.test(content)) return [];
-		if (!output && content === null) return [];
-
-		return [
-			{
-				id: `minecraft-eula:${serverId}`,
-				scope: 'server',
-				serverId,
-				title: 'Minecraft EULA required',
-				message:
-					'This server stopped because the Minecraft EULA has not been accepted. You must agree to the Minecraft EULA before it can start.',
-				tone: 'warning',
-				link: {
-					label: 'Minecraft EULA',
-					href: 'https://www.minecraft.net/en-us/eula',
-				},
-				confirmLabel: 'Accept & start',
-				cancelLabel: 'Later',
-				actionId: 'accept',
-				dismissible: true,
-			},
-		];
+		return this.getEulaPrompts(scope, serverId, context, async (id) =>
+			this.#locate(id, '/eula.txt')?.content ?? null,
+		);
 	}
 
 	override async runPanelAction(request: PanelActionRequest): Promise<PanelActionResult> {
-		if (
-			request.scope === 'server' &&
-			request.serverId &&
-			request.promptId?.startsWith('minecraft-eula') &&
-			request.actionId === 'accept'
-		) {
-			await this.writeFile(request.serverId, '/eula.txt', 'eula=true\n');
-			try {
-				await this.startServer(request.serverId);
-			} catch {
-				/* already running */
-			}
-			return { message: 'EULA accepted. Starting server.', refresh: true };
-		}
+		const accepted = await this.acceptEulaIfRequested(request);
+		if (accepted) return accepted;
 
 		if (request.pageId === 'blueprint-app' && request.actionId === 'redirect') {
 			return {

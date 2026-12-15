@@ -53,12 +53,16 @@ Server-only modules live under `src/lib/server` and are imported with the `#lib/
 
 ## Adapter layer
 
-The adapter layer is the boundary between the panel and a game hosting backend.
+The adapter layer is the boundary between the panel and a game hosting backend. Three similarly named directories have distinct roles:
 
-- `src/lib/adapter/sdk.ts` defines the contract types and capabilities; `src/lib/server/panel/base.ts` holds the abstract `Adapter` implementation (authenticated requests, error mapping) that real adapters extend. Normalized types include `Server`, `Node`, `Backup`, and `Schedule`.
+- `src/lib/adapter/` — the browser-safe contract: `sdk.ts` types/capabilities/error codes and the `client.ts` RPC client. No server secrets or implementations live here.
+- `src/lib/server/panel/` — server-only implementations: the abstract `Adapter` base, the Calagopus/Pterodactyl/Mock backends, the guarded selection wrapper, and addon discovery.
+- `src/lib/panel/` — browser UI components that render adapter-driven pages and prompts (blueprint forms, prompt host). Presentation only; no backend logic.
+
+- `src/lib/adapter/sdk.ts` defines the contract types and capabilities; `src/lib/server/panel/base.ts` holds the abstract `Adapter` implementation (authenticated requests, error mapping, shared sequences such as the Minecraft EULA prompt/accept flow) that real adapters extend. Normalized types include `Server`, `Node`, `Backup`, and `Schedule`.
 - `src/lib/adapter/client.ts` is the typed browser client used by Svelte components.
 - `src/lib/server/panel/adapter.ts` selects and caches an adapter from panel settings. It also wraps calls with error normalization, activity logging, and per-user ownership checks. Adapters that cannot link panel accounts use the `server_ownership` table so server ids stay bound to Neoactyl users.
-- `src/lib/server/panel/calagopus.ts`, `pterodactyl.ts`, and `mock.ts` are the current implementations.
+- `src/lib/server/panel/calagopus.ts`, `pterodactyl.ts`, and `mock.ts` are the current implementations (one file per backend; shared logic lives in the base class, and a backend file is split by capability only when that area is next reworked).
 
 Adapters declare capabilities so the UI can hide unsupported features. Required methods throw `AdapterError` with a normalized code (`UNAUTHORIZED`, `NOT_FOUND`, `VALIDATION`, `NETWORK`, `UNSUPPORTED`, and so on), which the server logs and the UI can display safely.
 
