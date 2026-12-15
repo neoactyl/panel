@@ -3,8 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("$app/env", () => ({ building: true }));
-vi.mock("$app/env/private", () => ({}));
+vi.mock("$app/env/private", () => ({ ...process.env }));
 
 import { load } from "./+page.server.ts";
 

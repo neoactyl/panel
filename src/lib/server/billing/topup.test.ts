@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("$app/env", () => ({ building: false }));
 vi.mock("$app/env/private", () => ({ ...process.env }));
 
 type TopupModule = typeof import("./topup.ts");

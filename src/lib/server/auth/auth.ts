@@ -10,16 +10,18 @@ import { admin } from 'better-auth/plugins';
 import { stripe as stripePlugin } from '@better-auth/stripe';
 import { getStripeClient, getStripeCredentials, handleStripeEvent } from '#lib/server/billing/topup.ts';
 
-const BASE_URL = serverEnv.BETTER_AUTH_URL || serverEnv.ORIGIN;
+const baseUrl = () => serverEnv.BETTER_AUTH_URL || serverEnv.ORIGIN;
 
 const warnOnPlainHttpBaseUrl = () => {
+	const url = baseUrl();
+
 	if (
-		BASE_URL.startsWith('http://') &&
-		!['localhost', '127.0.0.1'].some((host) => BASE_URL.includes(`://${host}`)) &&
+		url.startsWith('http://') &&
+		!['localhost', '127.0.0.1'].some((host) => url.includes(`://${host}`)) &&
 		process.env.NODE_ENV === 'production'
 	) {
 		console.warn(
-			`[auth] BASE_URL is ${BASE_URL} (plain HTTP) in production: session cookies ` +
+			`[auth] BASE_URL is ${url} (plain HTTP) in production: session cookies ` +
 				`will be issued without the Secure flag. Terminate TLS in front of the app ` +
 				`and set ORIGIN/BETTER_AUTH_URL to the public https:// URL.`,
 		);
@@ -57,9 +59,9 @@ const buildAuth = (
 	stripe: ReturnType<typeof stripeRuntime>,
 ) =>
 	betterAuth({
-		baseURL: BASE_URL,
+		baseURL: baseUrl(),
 		secret: serverEnv.BETTER_AUTH_SECRET,
-		trustedOrigins: [BASE_URL],
+		trustedOrigins: [baseUrl()],
 		database: drizzleAdapter(db, { provider: 'sqlite' }),
 		emailAndPassword: {
 			enabled: true,
@@ -132,7 +134,7 @@ const buildAuth = (
 			defaultCookieAttributes: {
 				sameSite: 'lax',
 				httpOnly: true,
-				secure: BASE_URL.startsWith('https://'),
+				secure: baseUrl().startsWith('https://'),
 			},
 		},
 		socialProviders: discord

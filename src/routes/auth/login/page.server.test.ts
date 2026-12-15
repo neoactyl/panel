@@ -5,8 +5,7 @@ vi.mock("$app/server", () => ({
 		throw new Error("not in a request");
 	}
 }));
-vi.mock("$app/env", () => ({ building: true }));
-vi.mock("$app/env/private", () => ({}));
+vi.mock("$app/env/private", () => ({ ...process.env }));
 vi.mock("sveltekit-superforms/server", () => ({
 	superValidate: async () => ({ valid: true, data: {}, errors: {} }),
 	message: (form: unknown) => form

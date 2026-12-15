@@ -8,8 +8,7 @@ vi.mock("$app/server", () => ({
 		throw new Error("not in a request");
 	}
 }));
-vi.mock("$app/env", () => ({ building: true }));
-vi.mock("$app/env/private", () => ({}));
+vi.mock("$app/env/private", () => ({ ...process.env }));
 
 import { load } from "./+page.server.ts";
 
