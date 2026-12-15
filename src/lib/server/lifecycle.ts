@@ -45,7 +45,7 @@ const fireAndForget = (fn: () => unknown, label = 'background task') => {
 	inflight.add(task);
 };
 
-const runRenewalsOnce = async () => {
+const runPeriodicMaintenanceOnce = async () => {
 	if (renewalsRunning) return;
 	renewalsRunning = true;
 
@@ -72,7 +72,7 @@ export const initializeServer = () => {
 
 	console.log(createBanner());
 
-	fireAndForget(runRenewalsOnce, 'renewals');
+	fireAndForget(runPeriodicMaintenanceOnce, 'periodic maintenance');
 	if (embeddedBotEnabled()) {
 		void startDiscordBot().catch((cause) => {
 			console.error('[discord] Unable to start the embedded invite bot.', cause);
@@ -80,7 +80,7 @@ export const initializeServer = () => {
 	}
 
 	renewalsTimer = setInterval(
-		() => fireAndForget(runRenewalsOnce, 'renewals'),
+		() => fireAndForget(runPeriodicMaintenanceOnce, 'periodic maintenance'),
 		RENEWALS_INTERVAL_MS
 	);
 	renewalsTimer.unref();
