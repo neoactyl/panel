@@ -6,6 +6,8 @@ import {
 	AdapterError,
 	DEFAULT_SERVER_LIMITS,
 	FILES_ROOT,
+	MEGABYTE,
+	POWER_ACTIONS,
 	readResponseTextCapped,
 	type AdapterCapabilities,
 	type Activity,
@@ -116,7 +118,6 @@ type CalagopusActivity = {
 	created: string;
 };
 
-const POWER_ACTIONS = new Set(['start', 'stop', 'restart', 'kill']);
 
 type CalagopusServer = {
 	uuid: string;
@@ -261,7 +262,6 @@ type CalagopusResources = {
 
 type Paginated<T> = { total?: number; page?: number; data?: T[] };
 
-const MEGABYTE = 1024 * 1024;
 
 const STATUS_MAP: Record<string, Server['state']> = {
 	offline: 'offline',

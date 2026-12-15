@@ -7,6 +7,8 @@ import {
 	AdapterError,
 	DEFAULT_SERVER_LIMITS,
 	FILES_ROOT,
+	MEGABYTE,
+	POWER_ACTIONS,
 	readResponseTextCapped,
 	type AdapterCapabilities,
 	type Activity,
@@ -275,7 +277,6 @@ type PteroNode = {
 	disk_overallocate?: number;
 };
 
-const MEGABYTE = 1024 * 1024;
 
 const STATUS_MAP: Record<string, Server['state']> = {
 	offline: 'offline',
@@ -288,7 +289,6 @@ const STATUS_MAP: Record<string, Server['state']> = {
 	suspended: 'suspended',
 };
 
-const POWER_ACTIONS = new Set(['start', 'stop', 'restart', 'kill']);
 
 const isClientServer = (server: PteroAppServer | PteroClientServer): server is PteroClientServer =>
 	'is_suspended' in server;

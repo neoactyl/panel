@@ -463,6 +463,10 @@ export class AdapterError extends Error {
 	}
 }
 
+export const MEGABYTE = 1024 * 1024;
+
+export const POWER_ACTIONS: ReadonlySet<string> = new Set(['start', 'stop', 'restart', 'kill']);
+
 export const FILES_ROOT = '/home/container';
 
 export const CLIENT_ADAPTER_METHODS = [
