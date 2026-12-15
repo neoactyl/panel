@@ -8,7 +8,7 @@ import {
 import { db } from "#lib/server/db/index.ts";
 import { user } from "#lib/server/db/auth.schema.ts";
 import { logActivity } from "#lib/server/system/logs.ts";
-import { banSchema, roleSchema, deleteSchema } from "#lib/schemas.ts";
+import { ADMIN_ROLE, banSchema, roleSchema, deleteSchema } from "#lib/schemas.ts";
 import { superValidate, message } from "sveltekit-superforms/server";
 import { zod4 } from "sveltekit-superforms/adapters";
 import type { Actions, PageServerLoad } from "./$types";
@@ -73,7 +73,7 @@ export const actions: Actions = {
       const adminRow = await db
         .select({ admins: count() })
         .from(user)
-        .where(eq(user.role, "admin"))
+        .where(eq(user.role, ADMIN_ROLE))
         .get();
       const admins = adminRow?.admins ?? 0;
 
@@ -166,7 +166,7 @@ export const actions: Actions = {
       const adminRow = await db
         .select({ admins: count() })
         .from(user)
-        .where(eq(user.role, "admin"))
+        .where(eq(user.role, ADMIN_ROLE))
         .get();
       const admins = adminRow?.admins ?? 0;
 

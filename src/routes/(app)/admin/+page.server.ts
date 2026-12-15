@@ -1,5 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { requireAdmin } from "#lib/server/auth/admin.ts";
+import { ADMIN_ROLE } from "#lib/schemas.ts";
 import { getAdapter } from "#lib/server/panel/adapter.ts";
 import { db } from "#lib/server/db/index.ts";
 import { user } from "#lib/server/db/auth.schema.ts";
@@ -16,7 +17,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
   const [userCount, adminCount] = await Promise.all([
     db.select({ users: count() }).from(user),
-    db.select({ admins: count() }).from(user).where(eq(user.role, "admin")),
+    db.select({ admins: count() }).from(user).where(eq(user.role, ADMIN_ROLE)),
   ]);
 
   const users = userCount[0]?.users ?? 0;

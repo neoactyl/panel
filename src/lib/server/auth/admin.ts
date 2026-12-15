@@ -6,6 +6,7 @@ import { session, user } from "#lib/server/db/auth.schema.ts";
 import { panelAccount } from "#lib/server/db/schema.ts";
 import { getAdapter } from "#lib/server/panel/adapter.ts";
 import { getPanelAccount } from "#lib/server/auth/panel-auth.ts";
+import { ADMIN_ROLE, USER_ROLE } from "#lib/schemas.ts";
 
 type RoleUser = unknown;
 
@@ -38,14 +39,18 @@ export const invalidateAdminCache = () => {
   adminState = undefined;
 };
 
-export const hasAdmin = (): Promise<boolean> => {
-  if (!adminState || adminState.expiresAt <= Date.now()) {
-    const promise = db
+export const hasAdminUncached = async (): Promise<boolean> =>
+  (
+    await db
       .select({ id: user.id })
       .from(user)
-      .where(eq(user.role, "admin"))
+      .where(eq(user.role, ADMIN_ROLE))
       .limit(1)
-      .then((rows) => rows.length > 0)
+  ).length > 0;
+
+export const hasAdmin = (): Promise<boolean> => {
+  if (!adminState || adminState.expiresAt <= Date.now()) {
+    const promise = hasAdminUncached()
       .catch((cause) => {
         // A transient database error must not be cached as "no admin exists",
         // otherwise every request is redirected to /setup until a restart.
@@ -60,7 +65,7 @@ export const hasAdmin = (): Promise<boolean> => {
   return adminState.promise;
 };
 
-export const setUserRole = async (userId: string, role: "admin" | "user") => {
+export const setUserRole = async (userId: string, role: typeof ADMIN_ROLE | typeof USER_ROLE) => {
   await db.update(user).set({ role }).where(eq(user.id, userId)).run();
   invalidateAdminCache();
 };

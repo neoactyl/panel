@@ -116,9 +116,12 @@ export const softwarePolicySchema = z
 
 export type SoftwarePolicyFields = z.infer<typeof softwarePolicySchema>;
 
+export const ADMIN_ROLE = "admin";
+export const USER_ROLE = "user";
+
 export const roleSchema = z.object({
   userId: z.string(),
-  role: z.enum(["admin", "user"], { message: "Invalid role." }),
+  role: z.enum([ADMIN_ROLE, USER_ROLE], { message: "Invalid role." }),
 });
 
 export const banSchema = z.object({

@@ -1,6 +1,6 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { getAuth, type AuthApi } from "#lib/server/auth/auth.ts";
-import { hasAdmin, setUserRole } from "#lib/server/auth/admin.ts";
+import { hasAdmin, hasAdminUncached, setUserRole } from "#lib/server/auth/admin.ts";
 import { user } from "#lib/server/db/auth.schema.ts";
 import { db } from "#lib/server/db/index.ts";
 import { resetAdapter } from "#lib/server/panel/adapter.ts";
@@ -21,15 +21,6 @@ const str = (form: FormData, key: string): string => {
   const value = form.get(key);
   return typeof value === "string" ? value : "";
 };
-
-const adminExistsFresh = async () =>
-  (
-    await db
-      .select({ id: user.id })
-      .from(user)
-      .where(eq(user.role, "admin"))
-      .limit(1)
-  ).length > 0;
 
 let setupChain: Promise<unknown> = Promise.resolve();
 const withSetupLock = <T>(work: () => Promise<T>): Promise<T> => {
@@ -80,7 +71,7 @@ export const load: PageServerLoad = async () => {
 export const actions: Actions = {
   setup: async (event) =>
     withSetupLock(async () => {
-      if (await adminExistsFresh()) {
+      if (await hasAdminUncached()) {
         return fail(403, { error: "Setup has already been completed." });
       }
 
@@ -146,7 +137,7 @@ export const actions: Actions = {
         });
       }
 
-      if (await adminExistsFresh()) {
+      if (await hasAdminUncached()) {
         return fail(409, {
           error:
             "Another administrator account was created first. Sign in with that account.",
