@@ -6,8 +6,6 @@ import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/env/private', () => ({ ...process.env }));
-
 type GatewayModule = typeof import('./gateway.ts');
 type ServiceModule = typeof import('./service.ts');
 type TokenModule = typeof import('./token.ts');
