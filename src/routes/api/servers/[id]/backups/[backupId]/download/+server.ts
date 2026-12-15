@@ -2,10 +2,10 @@ import { error } from '@sveltejs/kit';
 import { AdapterError } from '#lib/adapter/sdk.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
 import { serverFeatureEnabled } from '#lib/server/config/settings.ts';
-import { fetchSafeDownload } from '#lib/server/downloads.ts';
+import { fetchSafeDownload, sanitizeDownloadFilename } from '#lib/server/downloads.ts';
 import type { RequestHandler } from './$types';
 
-const filename = (value: string) => value.replace(/["\\\r\n]/g, '_') || 'backup';
+const filename = (value: string) => sanitizeDownloadFilename(value) || 'backup';
 
 export const GET: RequestHandler = async ({ params, locals, url }) => {
 	if (!locals.session || !locals.user) {

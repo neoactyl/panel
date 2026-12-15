@@ -54,3 +54,6 @@ export const fetchSafeDownload = async (target: string, label: string): Promise<
 	assertSafeFinalUrl(response.url || target);
 	return response!;
 };
+
+export const sanitizeDownloadFilename = (value: string): string =>
+	value.replace(/["\\\r\n]/g, "_");

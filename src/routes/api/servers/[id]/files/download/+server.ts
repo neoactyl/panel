@@ -2,13 +2,11 @@ import { error } from '@sveltejs/kit';
 import { AdapterError } from '#lib/adapter/sdk.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
 import { serverFeatureEnabled } from '#lib/server/config/settings.ts';
-import { fetchSafeDownload } from '#lib/server/downloads.ts';
+import { fetchSafeDownload, sanitizeDownloadFilename } from '#lib/server/downloads.ts';
 import type { RequestHandler } from './$types';
 
-const filename = (path: string) => {
-	const name = decodeURIComponent(path.split('/').pop() || 'download');
-	return name.replace(/["\\\r\n]/g, '_');
-};
+const filename = (path: string) =>
+	sanitizeDownloadFilename(decodeURIComponent(path.split('/').pop() || 'download'));
 
 export const GET: RequestHandler = async ({ params, locals, url }) => {
 	if (!locals.session || !locals.user) {
