@@ -1,4 +1,4 @@
-import { fail, redirect } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
 import { getAuth, type AuthApi } from '#lib/server/auth/auth.ts';
 import { hasAdmin, hasAdminUncached, setUserRole } from '#lib/server/auth/admin.ts';
 import { user } from '#lib/server/db/auth.schema.ts';
@@ -6,13 +6,12 @@ import { db } from '#lib/server/db/index.ts';
 import { resetAdapter } from '#lib/server/panel/adapter.ts';
 import { DEFAULT_PANEL_ADAPTER, findPanelAdapter } from '#lib/adapter/registry.ts';
 import { getPanelConfig, isSecurePanelUrl, loadSettings, updateSettings } from '#lib/server/config/settings.ts';
+import { setupSchema } from '#lib/schemas.ts';
+import { firstFormError } from '#lib/server/form-error.ts';
+import { message, superValidate } from 'sveltekit-superforms/server';
+import { zod4 } from 'sveltekit-superforms/adapters';
 import { eq } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
-
-const str = (form: FormData, key: string): string => {
-	const value = form.get(key);
-	return typeof value === 'string' ? value : '';
-};
 
 let setupChain: Promise<unknown> = Promise.resolve();
 const withSetupLock = <T>(work: () => Promise<T>): Promise<T> => {
@@ -37,15 +36,23 @@ export const load: PageServerLoad = async () => {
 	const panel = getPanelConfig();
 
 	return {
-		form: {
-			appName: 'Neoactyl',
-			description: '',
-			logo: '',
-			adapter: findPanelAdapter(panel.adapter)?.id ?? DEFAULT_PANEL_ADAPTER,
-			panelUrl: panel.url ?? '',
-			panelToken: '',
-			panelClientToken: '',
-		},
+		setupForm: await superValidate(
+			{
+				name: '',
+				email: '',
+				password: '',
+				confirmPassword: '',
+				appName: 'Neoactyl',
+				description: '',
+				logo: '',
+				adapter: '',
+				panelUrl: '',
+				panelToken: '',
+				panelClientToken: '',
+			},
+			zod4(setupSchema),
+			{ id: 'setup' },
+		),
 		branding: {
 			name: 'Neoactyl',
 			logo: '',
@@ -62,52 +69,44 @@ export const load: PageServerLoad = async () => {
 export const actions: Actions = {
 	setup: async (event) =>
 		withSetupLock(async () => {
+			const form = await superValidate(event.request, zod4(setupSchema), { id: 'setup' });
+
 			if (await hasAdminUncached()) {
-				return fail(403, { error: 'Setup has already been completed.' });
+				return message(form, 'Setup has already been completed.', { status: 403 });
 			}
 
-			const form = await event.request.formData();
-
-			const name = str(form, 'name');
-			const email = str(form, 'email').trim().toLowerCase();
-			const password = str(form, 'password');
-			const confirmPassword = str(form, 'confirmPassword');
-			const appName = str(form, 'appName') || 'Neoactyl';
-			const description = str(form, 'description') || 'Game server management';
-			const logo = str(form, 'logo').trim();
-			const adapter = str(form, 'adapter');
-			const panelUrl = str(form, 'panelUrl');
-			const panelToken = str(form, 'panelToken');
-			const panelClientToken = str(form, 'panelClientToken');
-			const adapterDefinition = findPanelAdapter(adapter) ?? findPanelAdapter(DEFAULT_PANEL_ADAPTER)!;
-
-			if (!name || !email || !password || !confirmPassword) {
-				return fail(400, { error: 'All fields are required.' });
+			if (!form.valid) {
+				return message(form, firstFormError(form), { status: 400 });
 			}
 
-			if (password !== confirmPassword) {
-				return fail(400, { error: 'Passwords do not match.' });
-			}
+			const { name, email, password, panelUrl, panelToken, panelClientToken } = form.data;
+			const appName = form.data.appName || 'Neoactyl';
+			const description = form.data.description || 'Game server management';
+			const logo = form.data.logo.trim();
+			const adapterDefinition =
+				findPanelAdapter(form.data.adapter) ?? findPanelAdapter(DEFAULT_PANEL_ADAPTER)!;
 
 			const existing = await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1);
 
 			if (existing.length > 0) {
-				return fail(400, { error: 'That email already exists. Sign in first.' });
+				return message(form, 'That email already exists. Sign in first.', { status: 400 });
 			}
 
 			if (adapterDefinition.requiresUrl && !isSecurePanelUrl(panelUrl)) {
-				return fail(400, {
-					error: `A valid https:// ${adapterDefinition.label} panel URL is required (http:// is only allowed for localhost).`,
-				});
+				return message(
+					form,
+					`A valid https:// ${adapterDefinition.label} panel URL is required (http:// is only allowed for localhost).`,
+					{ status: 400 },
+				);
 			}
 			if (adapterDefinition.requiresToken && !panelToken) {
-				return fail(400, {
-					error: `A panel API token is required for ${adapterDefinition.label}.`,
+				return message(form, `A panel API token is required for ${adapterDefinition.label}.`, {
+					status: 400,
 				});
 			}
 			if (!isValidLogo(logo)) {
-				return fail(400, {
-					error: 'Logo must be an http(s) URL or a PNG/JPEG/GIF/WebP image.',
+				return message(form, 'Logo must be an http(s) URL or a PNG/JPEG/GIF/WebP image.', {
+					status: 400,
 				});
 			}
 
@@ -118,15 +117,15 @@ export const actions: Actions = {
 					body: { name, email, password },
 				});
 			} catch {
-				return fail(400, {
-					error: 'Unable to create the administrator account.',
-				});
+				return message(form, 'Unable to create the administrator account.', { status: 400 });
 			}
 
 			if (await hasAdminUncached()) {
-				return fail(409, {
-					error: 'Another administrator account was created first. Sign in with that account.',
-				});
+				return message(
+					form,
+					'Another administrator account was created first. Sign in with that account.',
+					{ status: 409 },
+				);
 			}
 
 			await setUserRole(created.user.id, 'admin');

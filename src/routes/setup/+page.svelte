@@ -5,9 +5,14 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
+	import { superForm } from 'sveltekit-superforms';
+	import { untrack } from 'svelte';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
+
+	const setup = superForm(untrack(() => data.setupForm), { id: 'setup' });
+	const { form, enhance, message: formMessage } = setup;
 </script>
 
 <svelte:head>
@@ -28,25 +33,25 @@
 				</div>
 			</div>
 
-			{#if form?.error}
+			{#if $formMessage}
 				<NoticeBanner tone="error" class="mt-5">
-					{form.error}
+					{$formMessage}
 				</NoticeBanner>
 			{/if}
 
-			<form method="POST" action="?/setup" class="mt-5 space-y-5">
+			<form method="POST" action="?/setup" class="mt-5 space-y-5" use:enhance>
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div>
 						<Label for="name" class="mb-1.5 text-[11px] tracking-wider text-white/50">Name</Label>
-						<Input id="name" name="name" class="py-2.5" autocomplete="name" required />
+						<Input id="name" name="name" class="py-2.5" autocomplete="name" required bind:value={$form.name} />
 					</div>
 					<div>
 						<Label for="email" class="mb-1.5 text-[11px] tracking-wider text-white/50">Email</Label>
-						<Input id="email" name="email" type="email" class="py-2.5" autocomplete="email" required />
+						<Input id="email" name="email" type="email" class="py-2.5" autocomplete="email" required bind:value={$form.email} />
 					</div>
 					<div>
 						<Label for="password" class="mb-1.5 text-[11px] tracking-wider text-white/50">Password</Label>
-						<Input id="password" name="password" type="password" class="py-2.5" autocomplete="new-password" required />
+						<Input id="password" name="password" type="password" class="py-2.5" autocomplete="new-password" required bind:value={$form.password} />
 					</div>
 					<div>
 						<Label for="confirmPassword" class="mb-1.5 text-[11px] tracking-wider text-white/50">
@@ -59,6 +64,7 @@
 							class="py-2.5"
 							autocomplete="new-password"
 							required
+							bind:value={$form.confirmPassword}
 						/>
 					</div>
 				</div>
@@ -70,11 +76,11 @@
 					<div class="grid gap-4 sm:grid-cols-2">
 						<div>
 							<Label for="appName" class="mb-1.5 text-[11px] tracking-wider text-white/50">App name</Label>
-							<Input id="appName" name="appName" class="py-2.5" value={data.form?.appName ?? ''} />
+							<Input id="appName" name="appName" class="py-2.5" bind:value={$form.appName} />
 						</div>
 						<div>
 							<Label for="description" class="mb-1.5 text-[11px] tracking-wider text-white/50">Description</Label>
-							<Input id="description" name="description" class="py-2.5" value={data.form?.description ?? ''} />
+							<Input id="description" name="description" class="py-2.5" bind:value={$form.description} />
 						</div>
 					</div>
 					<div class="mt-4">
@@ -84,7 +90,7 @@
 								id="logo"
 								name="logo"
 								class="py-2.5 pl-9"
-								value={data.form?.logo ?? ''}
+								bind:value={$form.logo}
 								placeholder="https://example.com/logo.png"
 							/>
 						</div>

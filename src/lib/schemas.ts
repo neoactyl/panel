@@ -22,6 +22,29 @@ export const registerSchema = z
 		message: 'Passwords do not match.',
 	});
 
+export const setupSchema = z
+	.object({
+		name: z.string().trim().min(1, 'Name is required.').max(100, 'Name must be 100 characters or fewer.'),
+		email: z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address.')),
+		password: z.string().min(8, 'Password must be at least 8 characters.'),
+		confirmPassword: z.string(),
+		appName: z.string().trim().max(100, 'App name must be 100 characters or fewer.').default(''),
+		description: z.string().trim().max(500, 'Description must be 500 characters or fewer.').default(''),
+		logo: z
+			.string()
+			.trim()
+			.max(1_400_000, 'Logo must be an http(s) URL or a PNG/JPEG/GIF/WebP image.')
+			.default(''),
+		adapter: z.string().trim().default(''),
+		panelUrl: z.string().trim().default(''),
+		panelToken: z.string().default(''),
+		panelClientToken: z.string().default(''),
+	})
+	.refine((d) => d.password === d.confirmPassword, {
+		path: ['confirmPassword'],
+		message: 'Passwords do not match.',
+	});
+
 export const profileSchema = z.object({
 	name: z
 		.string()
