@@ -81,7 +81,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 export const actions: Actions = {
   resources: async ({ locals, params, request }) => {
     if (!locals.session || !locals.user) {
-      return fail(401, { message: "You must be signed in to edit a server." });
+      return fail(401, { error: "You must be signed in to edit a server." });
     }
 
     const data = await request.formData();
@@ -254,25 +254,25 @@ export const actions: Actions = {
 
   renew: async ({ locals, params }) => {
     if (!locals.session || !locals.user) {
-      return fail(401, { message: "You must sign in to renew a server." });
+      return fail(401, { error: "You must sign in to renew a server." });
     }
 
     if (!getRenewalSettings().enabled) {
-      return fail(400, { message: "Server renewals are disabled." });
+      return fail(400, { error: "Server renewals are disabled." });
     }
 
     const billing = await getServerBilling(params.id);
 
     if (!billing || billing.userId !== locals.user.id) {
-      return fail(404, { message: "Server billing was not found." });
+      return fail(404, { error: "Server billing was not found." });
     }
 
     if (billing.status === "deleted") {
-      return fail(400, { message: "This server has already been deleted." });
+      return fail(400, { error: "This server has already been deleted." });
     }
 
     if (billing.renewalPrice <= 0) {
-      return fail(400, { message: "This server has nothing to renew." });
+      return fail(400, { error: "This server has nothing to renew." });
     }
 
     const renewalWindow = getRenewalWindow(billing);
@@ -291,7 +291,7 @@ export const actions: Actions = {
       };
     } catch (cause) {
       if (cause instanceof CreditError) {
-        return fail(402, { message: cause.message });
+        return fail(402, { error: cause.message });
       }
 
       return fail(400, {
@@ -305,11 +305,11 @@ export const actions: Actions = {
 
   autoRenew: async ({ locals, params, request }) => {
     if (!locals.session || !locals.user) {
-      return fail(401, { message: "You must sign in to change auto-renew." });
+      return fail(401, { error: "You must sign in to change auto-renew." });
     }
 
     if (!getRenewalSettings().enabled) {
-      return fail(400, { message: "Server renewals are disabled." });
+      return fail(400, { error: "Server renewals are disabled." });
     }
 
     const data = await request.formData();
@@ -317,7 +317,7 @@ export const actions: Actions = {
     const updated = await setAutoRenew(locals.user.id, params.id, enabled);
 
     if (!updated) {
-      return fail(404, { message: "Server billing was not found." });
+      return fail(404, { error: "Server billing was not found." });
     }
 
     logActivity({

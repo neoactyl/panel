@@ -97,8 +97,8 @@
 	<p class="text-xs text-white/40">Rename the server, adjust its resources, or manage its lifecycle.</p>
 </div>
 
-{#if form?.message || form?.success}
-	<NoticeBanner tone={form?.message ? 'error' : 'success'} class="mb-4">{form?.message ?? form?.success}</NoticeBanner>
+{#if form?.error || form?.success}
+	<NoticeBanner tone={form?.error ? 'error' : 'success'} class="mb-4">{form?.error ?? form?.success}</NoticeBanner>
 {/if}
 
 {#if !restricted}

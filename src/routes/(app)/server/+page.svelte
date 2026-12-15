@@ -187,8 +187,8 @@
 		</NoticeBanner>
 	{/if}
 
-	{#if form?.message || form?.success}
-		<NoticeBanner tone={form?.message ? 'error' : 'success'} class="mb-2">{form?.message ?? form?.success}</NoticeBanner>
+	{#if form?.error || form?.success}
+		<NoticeBanner tone={form?.error ? 'error' : 'success'} class="mb-2">{form?.error ?? form?.success}</NoticeBanner>
 	{/if}
 
 	<div class="mb-2 flex flex-wrap items-center gap-3">

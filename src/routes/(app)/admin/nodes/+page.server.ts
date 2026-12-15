@@ -60,13 +60,13 @@ export const actions: Actions = {
 		const allocations = Number(String(data.get('allocations') ?? '') || 0);
 
 		if (!nodeId) {
-			return fail(400, { message: 'Choose a node to update.' });
+			return fail(400, { error: 'Choose a node to update.' });
 		}
 
 		const adapter = getAdapter();
 
 		if (!adapter.capabilities.nodes?.update) {
-			return fail(403, { message: 'This panel does not support node updates.' });
+			return fail(403, { error: 'This panel does not support node updates.' });
 		}
 
 		const update: UpdateNode = {
@@ -104,14 +104,14 @@ export const actions: Actions = {
 		const countries = String(data.get('countries') ?? '{}');
 
 		if (!nodeId) {
-			return fail(400, { message: 'Choose a node.' });
+			return fail(400, { error: 'Choose a node.' });
 		}
 
 		let parsed: NodeCountryFlags;
 		try {
 			parsed = JSON.parse(countries) as NodeCountryFlags;
 		} catch {
-			return fail(400, { message: 'Country flags must be valid JSON.' });
+			return fail(400, { error: 'Country flags must be valid JSON.' });
 		}
 
 		await updateSettings({

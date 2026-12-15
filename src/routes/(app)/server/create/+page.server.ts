@@ -94,37 +94,37 @@ export const actions: Actions = {
 		const allocations = toOptionalInt(data.get('allocations'), 0);
 
 		if (name.length < 2) {
-			return fail(400, { message: 'Server name must be at least 2 characters.' });
+			return fail(400, { error: 'Server name must be at least 2 characters.' });
 		}
 
 		if (name.length > 100 || description.length > 255) {
-			return fail(400, { message: 'Server name or description is too long.' });
+			return fail(400, { error: 'Server name or description is too long.' });
 		}
 
 		if (cpu === null || ram === null || disk === null) {
-			return fail(400, { message: 'Resource values must be positive whole numbers.' });
+			return fail(400, { error: 'Resource values must be positive whole numbers.' });
 		}
 
 		if (databases === null || allocations === null) {
-			return fail(400, { message: 'Database and allocation counts must be whole numbers.' });
+			return fail(400, { error: 'Database and allocation counts must be whole numbers.' });
 		}
 
 		if (software === null || softwareGroup === null) {
-			return fail(400, { message: 'Choose a valid nest and egg.' });
+			return fail(400, { error: 'Choose a valid nest and egg.' });
 		}
 
 		if (software === undefined || softwareGroup === undefined || !node) {
-			return fail(400, { message: 'Choose a nest, egg, and node.' });
+			return fail(400, { error: 'Choose a nest, egg, and node.' });
 		}
 
 		const adapter = getUserAdapter(user.id, locals.panelUserId);
 
 		if (!getBool('server.allowCreate')) {
-			return fail(403, { message: 'Server creation is disabled.' });
+			return fail(403, { error: 'Server creation is disabled.' });
 		}
 
 		if (!adapter.capabilities.servers.create) {
-			return fail(403, { message: 'Server creation is not supported.' });
+			return fail(403, { error: 'Server creation is not supported.' });
 		}
 
 		const policies = await getSoftwarePolicies();
@@ -134,7 +134,7 @@ export const actions: Actions = {
 		);
 
 		if (!policy.visible) {
-			return fail(400, { message: 'That egg is not available for deployment.' });
+			return fail(400, { error: 'That egg is not available for deployment.' });
 		}
 
 		let eggVariables: Awaited<ReturnType<typeof adapter.getSoftwareVariables>> = [];
@@ -143,7 +143,7 @@ export const actions: Actions = {
 			try {
 				eggVariables = await adapter.getSoftwareVariables({ softwareGroup, software });
 			} catch {
-				return fail(400, { message: 'Unable to load the egg variables for this server.' });
+				return fail(400, { error: 'Unable to load the egg variables for this server.' });
 			}
 		}
 
@@ -162,7 +162,7 @@ export const actions: Actions = {
 
 			const text = String(value);
 			if (text.length > 2000) {
-				return fail(400, { message: `${variableKey} is too long.` });
+				return fail(400, { error: `${variableKey} is too long.` });
 			}
 
 			variables[variableKey] = text;
@@ -217,13 +217,13 @@ export const actions: Actions = {
 		const maximumDisk = policy.maxDisk ?? Number.POSITIVE_INFINITY;
 
 		if (cpu !== undefined && (cpu < minimumCpu || cpu > maximumCpu)) {
-			return fail(400, { message: describeRange(minimumCpu, maximumCpu, 'CPU') });
+			return fail(400, { error: describeRange(minimumCpu, maximumCpu, 'CPU') });
 		}
 		if (ram !== undefined && (ram < minimumRam || ram > maximumRam)) {
-			return fail(400, { message: describeRange(minimumRam, maximumRam, 'Memory') });
+			return fail(400, { error: describeRange(minimumRam, maximumRam, 'Memory') });
 		}
 		if (disk !== undefined && (disk < minimumDisk || disk > maximumDisk)) {
-			return fail(400, { message: describeRange(minimumDisk, maximumDisk, 'Disk') });
+			return fail(400, { error: describeRange(minimumDisk, maximumDisk, 'Disk') });
 		}
 
 		const resolvedCpu = Math.min(
@@ -246,14 +246,14 @@ export const actions: Actions = {
 		);
 
 		if (resolvedCpu < 1 || resolvedRam < 1 || resolvedDisk < 1) {
-			return fail(400, { message: 'No remaining resources are available to allocate.' });
+			return fail(400, { error: 'No remaining resources are available to allocate.' });
 		}
 
 		if (resolvedRam > freeMemory) {
-			return fail(400, { message: 'Memory request exceeds the free capacity on this node.' });
+			return fail(400, { error: 'Memory request exceeds the free capacity on this node.' });
 		}
 		if (resolvedDisk > freeDisk) {
-			return fail(400, { message: 'Disk request exceeds the free capacity on this node.' });
+			return fail(400, { error: 'Disk request exceeds the free capacity on this node.' });
 		}
 
 		const input: CreateServer = {
@@ -297,7 +297,7 @@ export const actions: Actions = {
 				charged = cost;
 			} catch (cause) {
 				if (cause instanceof CreditError) {
-					return fail(402, { message: cause.message });
+					return fail(402, { error: cause.message });
 				}
 
 				throw cause;
@@ -327,7 +327,7 @@ export const actions: Actions = {
 			}
 
 			if (cause instanceof AdapterError) {
-				return fail(400, { message: cause.message });
+				return fail(400, { error: cause.message });
 			}
 
 			throw cause;

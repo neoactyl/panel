@@ -38,7 +38,7 @@ export const requireUser = (locals: App.Locals): User => {
 export const adminFailure = (locals: App.Locals) =>
   isAdmin(locals.user)
     ? null
-    : fail(403, { message: "Administrator access is required." });
+    : fail(403, { error: "Administrator access is required." });
 
 let adminState: { promise: Promise<boolean>; expiresAt: number } | undefined;
 

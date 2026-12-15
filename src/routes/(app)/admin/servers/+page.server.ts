@@ -39,21 +39,21 @@ export const actions: Actions = {
 		const allocations = toInt(data.get('allocations'));
 
 		if (!serverId) {
-			return fail(400, { message: 'Choose a server to update.' });
+			return fail(400, { error: 'Choose a server to update.' });
 		}
 
 		if (cpu === null || ram === null || disk === null) {
-			return fail(400, { message: 'CPU, memory, and disk must be positive whole numbers.' });
+			return fail(400, { error: 'CPU, memory, and disk must be positive whole numbers.' });
 		}
 
 		if (databases === null || allocations === null) {
-			return fail(400, { message: 'Database and allocation limits must be whole numbers.' });
+			return fail(400, { error: 'Database and allocation limits must be whole numbers.' });
 		}
 
 		const adapter = getAdapter();
 
 		if (!adapter.capabilities.servers.update) {
-			return fail(403, { message: 'This panel does not support server updates.' });
+			return fail(403, { error: 'This panel does not support server updates.' });
 		}
 
 		try {
