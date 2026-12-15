@@ -575,14 +575,14 @@ export abstract class Adapter {
     return [];
   }
 
+  async getCurrentUser(): Promise<User> {
+    this.unsupported("getCurrentUser");
+  }
+
   async runPanelAction(
     _request: PanelActionRequest,
   ): Promise<PanelActionResult> {
     this.unsupported("runPanelAction");
-  }
-
-  async getCurrentUser(): Promise<User> {
-    this.unsupported("getCurrentUser");
   }
 
   async getServerOwner(_id: string): Promise<string | null> {

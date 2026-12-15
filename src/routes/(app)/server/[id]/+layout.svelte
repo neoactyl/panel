@@ -11,6 +11,9 @@
 	import { panelPrompts } from '#lib/panel/prompts.svelte.ts';
 	import { createServerPanel, setServerPanel } from '#lib/panel/state.svelte.ts';
 	import { SERVER_STATE_STYLES } from '#lib/status.ts';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
@@ -102,13 +105,9 @@
 			<div class="min-w-0">
 				<div class="flex flex-wrap items-center gap-2">
 					<h1 class="truncate text-xl font-extrabold tracking-tight text-white">{server.name}</h1>
-					<span
-						class="border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase {SERVER_STATE_STYLES[
-							panel.powerState
-						]}"
-					>
+					<Badge class="font-sans font-semibold {SERVER_STATE_STYLES[panel.powerState]}">
 						{panel.powerState}
-					</span>
+					</Badge>
 				</div>
 				<p class="mt-1 truncate font-mono text-[11px] text-white/40">
 					{panel.address} · {server.node}
@@ -118,13 +117,13 @@
 
 		<div class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
 			{#each availableActions as action (action)}
-				<button
+				<Button
 					type="button"
+					variant="outline"
+					size="sm"
 					onclick={() => panel.power(action)}
 					disabled={panel.powerPending}
-					class="flex flex-1 items-center justify-center gap-2 border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 sm:flex-none {ACTION_STYLES[
-						action
-					]}"
+					class="h-8 flex-1 px-3 py-2 gap-2 normal-case tracking-normal sm:flex-none {ACTION_STYLES[action]}"
 				>
 					{#if panel.powerPending}
 						<IconLoader class="h-4 w-4 animate-spin" />
@@ -138,22 +137,23 @@
 						<IconBolt class="h-4 w-4" />
 					{/if}
 					{ACTION_LABELS[action]}
-				</button>
+				</Button>
 			{/each}
 		</div>
 	</header>
 
 	{#if panel.notice}
-		<div
-			class="mb-4 border border-indigo-500/30 bg-indigo-500/10 px-4 py-2 text-xs font-medium text-indigo-200"
+		<NoticeBanner
+			tone="info"
+			class="mb-4 border-indigo-500/30 bg-indigo-500/10 px-4 py-2 text-xs font-medium text-indigo-200"
+			>{panel.notice}</NoticeBanner
 		>
-			{panel.notice}
-		</div>
 	{/if}
 
 	{#if restricted}
-		<div
-			class="mb-4 flex flex-wrap items-center justify-between gap-3 border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs font-medium text-amber-200"
+		<NoticeBanner
+			tone="warning"
+			class="mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs font-medium"
 		>
 			<span>
 				This server is {data.billingAccess?.reason === 'deleted'
@@ -163,13 +163,15 @@
 						: 'suspended'}.
 				Renew it to restore console and management access.
 			</span>
-			<a
+			<Button
 				href="/server/{server.id}/settings"
-				class="border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap text-amber-100 transition hover:bg-amber-500/20"
+				variant="outline"
+				size="xs"
+				class="border-amber-500/40 bg-amber-500/10 text-[11px] whitespace-nowrap text-amber-100 normal-case tracking-normal hover:bg-amber-500/20"
 			>
 				Renew or delete
-			</a>
-		</div>
+			</Button>
+		</NoticeBanner>
 	{/if}
 
 	{@render children()}

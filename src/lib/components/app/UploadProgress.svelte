@@ -8,6 +8,7 @@
 	import IconChevronDown from '@tabler/icons-svelte/icons/chevron-down';
 	import { uploads, type UploadItem } from '#lib/client/uploads.svelte.ts';
 	import { formatBytes } from '#lib/format.ts';
+	import { Button } from '#lib/components/ui/button/index.js';
 
 	let collapsed = $state(false);
 
@@ -48,7 +49,9 @@
 				</p>
 			</div>
 
-			<button
+			<Button
+				variant="ghost"
+				size="icon-xs"
 				type="button"
 				onclick={() => (collapsed = !collapsed)}
 				aria-label={collapsed ? 'Expand uploads' : 'Collapse uploads'}
@@ -59,15 +62,17 @@
 				{:else}
 					<IconChevronDown class="h-3.5 w-3.5" />
 				{/if}
-			</button>
-			<button
+			</Button>
+			<Button
+				variant="ghost"
+				size="icon-xs"
 				type="button"
 				onclick={() => uploads.dismissAll()}
 				aria-label="Close uploads"
 				class="flex h-6 w-6 items-center justify-center text-white/40 transition hover:bg-white/5 hover:text-white"
 			>
 				<IconX class="h-3.5 w-3.5" />
-			</button>
+			</Button>
 		</div>
 
 		{#if !collapsed}
@@ -102,14 +107,16 @@
 								{/if}
 							</span>
 
-							<button
+							<Button
+								variant="ghost"
+								size="icon-xs"
 								type="button"
 								onclick={() => uploads.dismiss(item.id)}
 								aria-label={item.status === 'uploading' ? 'Cancel upload' : 'Dismiss upload'}
 								class="flex h-5 w-5 shrink-0 items-center justify-center text-white/30 transition hover:bg-white/5 hover:text-white"
 							>
 								<IconX class="h-3 w-3" />
-							</button>
+							</Button>
 						</div>
 
 						<div class="mt-1.5 h-1 w-full overflow-hidden bg-white/5">
@@ -128,13 +135,15 @@
 
 			{#if finishedCount > 0}
 				<div class="flex justify-end border-t border-white/10 px-3 py-1.5">
-					<button
+					<Button
+						variant="ghost"
+						size="xs"
 						type="button"
 						onclick={() => uploads.dismissFinished()}
-						class="text-[10px] font-semibold tracking-widest text-white/40 uppercase transition hover:text-white"
+						class="text-[10px] font-semibold tracking-widest text-white/40 uppercase transition hover:text-white hover:bg-transparent"
 					>
 						Clear finished
-					</button>
+					</Button>
 				</div>
 			{/if}
 		{/if}

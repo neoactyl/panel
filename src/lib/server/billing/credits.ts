@@ -267,18 +267,3 @@ export const listCreditTransactions = async (userId: string, limit = 50) =>
     .where(eq(creditTransaction.userId, userId))
     .orderBy(desc(creditTransaction.createdAt))
     .limit(limit);
-
-export const findCreditTransaction = async (
-  userId: string,
-  reference: string,
-) =>
-  db
-    .select()
-    .from(creditTransaction)
-    .where(
-      and(
-        eq(creditTransaction.userId, userId),
-        eq(creditTransaction.reference, reference),
-      ),
-    )
-    .get();

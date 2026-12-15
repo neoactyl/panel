@@ -60,5 +60,3 @@ export const findPanelAdapter = (
 ): (typeof PANEL_ADAPTERS)[number] | undefined =>
 	PANEL_ADAPTERS.find((adapter) => adapter.id === id);
 
-export const isPanelAdapterId = (id: string): id is PanelAdapterId =>
-	PANEL_ADAPTERS.some((adapter) => adapter.id === id);

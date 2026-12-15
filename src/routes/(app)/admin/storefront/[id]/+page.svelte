@@ -6,6 +6,7 @@
 	import { storefrontItemSchema } from '#lib/schemas.ts';
 	import IconTrash from '@tabler/icons-svelte/icons/trash';
 	import type { PageProps } from './$types';
+	import { Button } from '#lib/components/ui/button/index.js';
 
 	let { data }: PageProps = $props();
 
@@ -40,12 +41,14 @@
 		if (!confirm(`Delete ${data.item.name}? This cannot be undone.`)) event.preventDefault();
 	}}
 >
-	<button
+	<Button
+		variant="destructive"
+		size="sm"
 		type="submit"
 		disabled={$deleting}
 		class="flex items-center gap-1 border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/10"
 	>
 		<IconTrash class="h-3.5 w-3.5" />
 		Delete item
-	</button>
+	</Button>
 </form>

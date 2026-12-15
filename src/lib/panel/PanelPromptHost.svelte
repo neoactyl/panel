@@ -5,6 +5,7 @@
 	import { panelPrompts } from './prompts.svelte.ts';
 	import { handlePanelResult } from './runtime.ts';
 	import { safeExternalUrl, safeInternalPath } from '#lib/client/url-policy.ts';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 
 	let busy = $state(false);
 	let error = $state('');
@@ -113,9 +114,9 @@
 			</p>
 
 			{#if error}
-				<p class="mt-3 border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+				<NoticeBanner tone="error" class="mt-3">
 					{error}
-				</p>
+				</NoticeBanner>
 			{/if}
 
 			<div class="mt-4 flex justify-end gap-2">

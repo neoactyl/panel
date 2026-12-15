@@ -5,6 +5,13 @@
 	import IconDownload from '@tabler/icons-svelte/icons/download';
 	import IconPackage from '@tabler/icons-svelte/icons/package';
 	import Modal from '#lib/components/app/Modal.svelte';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Select } from '#lib/components/ui/select/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -171,74 +178,70 @@
 	</div>
 
 	{#if form?.error}
-		<div class="border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-			{form.error}
-		</div>
+		<NoticeBanner tone="error" class="px-4 py-3 text-red-300">{form.error}</NoticeBanner>
 	{/if}
 	{#if form?.installed}
-		<div
-			class="border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300"
-		>
+		<NoticeBanner tone="success" class="px-4 py-3 text-emerald-300">
 			Installed {form.installed} to {form.directory}.
-		</div>
+		</NoticeBanner>
 	{/if}
 
 	<form method="GET" class="border border-white/10 bg-[#1a1a1a] p-4">
 		<div class="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
 			<div class="relative">
 				<IconSearch class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white/30" />
-				<input
+				<Input
 					name="q"
 					value={data.query}
 					placeholder="Search projects..."
-					class="w-full border border-white/10 bg-black/30 py-2 pr-3 pl-9 text-sm text-white placeholder:text-white/20 focus:border-indigo-500 focus:outline-none"
+					class="bg-black/30 pr-3 pl-9 placeholder:text-white/20 focus:border-indigo-500"
 				/>
 			</div>
-			<select
+			<Select
 				name="loader"
-				class="border border-white/10 bg-black/30 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+				class="w-auto bg-black/30 focus:border-indigo-500"
 			>
 				{#each loaders as loader (loader)}
 					<option value={loader} selected={data.loader === loader}>{loader}</option>
 				{/each}
-			</select>
-			<select
+			</Select>
+			<Select
 				name="source"
-				class="border border-white/10 bg-black/30 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+				class="w-auto bg-black/30 focus:border-indigo-500"
 			>
 				<option value="all" selected={data.source === 'all'}>All sources</option>
 				<option value="modrinth" selected={data.source === 'modrinth'}>Modrinth</option>
 				<option value="curseforge" selected={data.source === 'curseforge'}>CurseForge</option>
-			</select>
+			</Select>
 		</div>
-		<button
+		<Button
 			type="submit"
-			class="mt-3 border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20"
+			variant="outline"
+			size="sm"
+			class="mt-3 border-indigo-500/40 bg-indigo-500/10 text-[10px] text-indigo-200 hover:bg-indigo-500/20"
 		>
 			Search
-		</button>
+		</Button>
 	</form>
 
 	{#if data.errors.length > 0}
 		<div class="space-y-2">
 			{#each data.errors as message (message)}
-				<div class="border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
-					{message}
-				</div>
+				<NoticeBanner tone="warning" class="px-4 py-2 text-xs">{message}</NoticeBanner>
 			{/each}
 		</div>
 	{/if}
 
 	{#if data.query && data.results.length === 0 && data.errors.length === 0}
-		<div class="border border-white/10 bg-[#1a1a1a] p-4 text-sm text-white/40">
+		<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4 text-sm text-white/40">
 			No projects matched that search.
-		</div>
+		</Card.Content></Card.Root>
 	{/if}
 
 	{#if data.results.length > 0}
 		<div class="grid gap-3">
 			{#each data.results as result (result.source + result.id)}
-				<div class="flex items-start gap-4 border border-white/10 bg-[#1a1a1a] p-4">
+				<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="flex items-start gap-4 p-4">
 					{#if result.iconUrl}
 						<img src={safeExternalUrl(result.iconUrl)} alt="" class="size-12 shrink-0 object-cover" />
 					{:else}
@@ -257,11 +260,11 @@
 							>
 								{result.title}
 							</a>
-							<span
-								class="border border-white/10 px-1.5 py-0.5 text-[9px] tracking-widest text-white/40 uppercase"
+							<Badge
+								class="border-white/10 bg-transparent px-1.5 py-0.5 font-sans text-[9px] text-white/40"
 							>
 								{result.source}
-							</span>
+							</Badge>
 							<span class="text-[10px] tracking-widest text-white/30 uppercase">
 								{result.downloads.toLocaleString()} downloads
 							</span>
@@ -274,16 +277,18 @@
 						</div>
 					</div>
 
-					<button
+					<Button
 						type="button"
+						variant="outline"
+						size="xs"
 						onclick={() => openVersions(result)}
 						disabled={busy === `${result.source}:${result.id}`}
-						class="flex shrink-0 items-center gap-2 border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 text-[10px] font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20 disabled:opacity-40"
+						class="shrink-0 border-indigo-500/40 bg-indigo-500/10 text-[10px] text-indigo-200 hover:bg-indigo-500/20 disabled:opacity-40"
 					>
 						<IconDownload class="size-3.5" />
 						{busy === `${result.source}:${result.id}` ? 'Installing...' : 'Install'}
-					</button>
-				</div>
+					</Button>
+				</Card.Content></Card.Root>
 			{/each}
 		</div>
 	{/if}
@@ -304,34 +309,28 @@
 			use:enhance={install(target.source, target.projectId)}
 			class="space-y-4"
 		>
-			<input type="hidden" name="source" value={target.source} />
-			<input type="hidden" name="projectId" value={target.projectId} />
-			<input type="hidden" name="loader" value={data.loader} />
-			<input type="hidden" name="directory" value={data.directory} />
+			<Input type="hidden" name="source" value={target.source} />
+			<Input type="hidden" name="projectId" value={target.projectId} />
+			<Input type="hidden" name="loader" value={data.loader} />
+			<Input type="hidden" name="directory" value={data.directory} />
 			{#if target.downloadUrl}
-				<input type="hidden" name="url" value={target.downloadUrl} />
+				<Input type="hidden" name="url" value={target.downloadUrl} />
 			{/if}
 			{#if target.filename}
-				<input type="hidden" name="filename" value={target.filename} />
+				<Input type="hidden" name="filename" value={target.filename} />
 			{/if}
 
 			{#if versionLoading}
 				<p class="text-sm text-white/40">Loading versions...</p>
 			{:else if versions.length > 0}
-				<label class="block">
-					<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">
-						Version
-					</span>
-					<select
-						name="versionId"
-						bind:value={selectedVersionId}
-						class="mt-1 w-full border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white focus:border-indigo-500/60 focus:outline-none"
-					>
+				<div class="block">
+					<Label class="text-[10px] tracking-widest text-white/40">Version</Label>
+					<Select name="versionId" bind:value={selectedVersionId} class="mt-1">
 						{#each versions as version (version.id)}
 							<option value={version.id}>{versionLabel(version)}</option>
 						{/each}
-					</select>
-				</label>
+					</Select>
+				</div>
 
 				{#if selectedVersion}
 					<div class="grid gap-2 border border-white/10 bg-black/20 p-3 text-xs text-white/50">
@@ -356,9 +355,9 @@
 							</span>
 						{/if}
 						{#if selectedVersion && !selectedVersion.url}
-							<p class="border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-amber-200">
+							<NoticeBanner tone="warning" class="px-2 py-1 text-xs">
 								This version does not provide a direct download. Pick another version.
-							</p>
+							</NoticeBanner>
 						{/if}
 					</div>
 				{/if}
@@ -375,9 +374,7 @@
 			{/if}
 
 			{#if installError}
-				<p class="border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-					{installError}
-				</p>
+				<NoticeBanner tone="error" class="text-red-300">{installError}</NoticeBanner>
 			{/if}
 		</form>
 	{:else}
@@ -385,21 +382,25 @@
 	{/if}
 
 	{#snippet footer()}
-		<button
+		<Button
 			type="button"
+			variant="outline"
+			size="xs"
 			onclick={closeVersions}
 			disabled={Boolean(busy)}
-			class="border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10 disabled:opacity-40"
+			class="border-white/10 bg-white/5 text-white/80 normal-case tracking-normal hover:bg-white/10 disabled:opacity-40"
 		>
 			Cancel
-		</button>
-		<button
+		</Button>
+		<Button
 			type="submit"
+			variant="outline"
+			size="xs"
 			form="install-addon"
 			disabled={Boolean(busy) || versionLoading || (selectedVersion !== null && !selectedVersion.url) || (target?.source === 'curseforge' && !target.downloadUrl && versions.length === 0)}
-			class="border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/20 disabled:opacity-40"
+			class="border-indigo-500/40 bg-indigo-500/10 text-indigo-200 normal-case tracking-normal hover:bg-indigo-500/20 disabled:opacity-40"
 		>
 			{busy ? 'Installing...' : 'Install'}
-		</button>
+		</Button>
 	{/snippet}
 </Modal>

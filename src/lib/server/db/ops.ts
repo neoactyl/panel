@@ -175,36 +175,6 @@ export const serverBilling = sqliteTable(
   ],
 );
 
-export const serverEntitlement = sqliteTable(
-  "server_entitlement",
-  {
-    id: text("id")
-      .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
-    serverId: text("server_id").notNull(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    storefrontItemId: text("storefront_item_id").references(
-      () => storefrontItem.id,
-      {
-        onDelete: "set null",
-      },
-    ),
-    cpu: integer("cpu").notNull().default(0),
-    memory: integer("memory").notNull().default(0),
-    disk: integer("disk").notNull().default(0),
-    renewalPrice: integer("renewal_price").notNull().default(0),
-    active: integer("active", { mode: "boolean" }).notNull().default(true),
-    removedAt: integer("removed_at", { mode: "timestamp_ms" }),
-    createdAt: timestamp("created_at"),
-  },
-  (table) => [
-    index("server_entitlement_server_idx").on(table.serverId),
-    index("server_entitlement_user_idx").on(table.userId),
-    index("server_entitlement_item_idx").on(table.storefrontItemId),
-  ],
-);
 
 /**
  * Server ownership for adapters that cannot link each Neoactyl account to a

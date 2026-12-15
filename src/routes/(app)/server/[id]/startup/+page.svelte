@@ -3,6 +3,11 @@
 	import IconDeviceFloppy from '@tabler/icons-svelte/icons/device-floppy';
 	import IconCopy from '@tabler/icons-svelte/icons/copy';
 	import IconCheck from '@tabler/icons-svelte/icons/check';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
 	import { adapter } from '#lib/adapter/client.ts';
 	import { getServerPanel } from '#lib/panel/state.svelte.ts';
 	import type { StartupVariable } from '#lib/adapter/sdk.ts';
@@ -57,14 +62,14 @@
 	<p class="text-xs text-white/40">Variables injected into the container on every boot.</p>
 </div>
 
-<section class="border border-white/10 bg-[#1a1a1a] p-6">
+<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
 	<div>
 		<p class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Docker image</p>
-		<input
+		<Input
 			bind:value={image}
 			disabled={!data.capabilities.startup}
 			placeholder="No image configured"
-			class="mt-1 w-full border border-white/10 bg-[#121212] px-3 py-2 font-mono text-xs text-white transition focus:border-indigo-500/60 focus:outline-none disabled:cursor-not-allowed disabled:text-white/40"
+			class="mt-1 font-mono text-xs disabled:text-white/40 disabled:opacity-100"
 		/>
 	</div>
 
@@ -73,19 +78,20 @@
 		<div
 			class="mt-1 flex items-start justify-between gap-3 border border-white/10 bg-[#0d0d0d] px-3 py-2"
 		>
-			<textarea
+			<Textarea
 				bind:value={command}
-				rows="2"
+				rows={2}
 				disabled={!data.capabilities.startup}
 				placeholder="No startup command configured"
-				class="w-full resize-y bg-transparent font-mono text-xs text-white/80 focus:outline-none disabled:cursor-not-allowed disabled:text-white/40"
-			></textarea>
-			<button
+				class="resize-y border-none bg-transparent px-0 py-0 font-mono text-xs text-white/80 focus:outline-none disabled:text-white/40 disabled:opacity-100"
+			/>
+			<Button
 				type="button"
+				variant="outline"
+				size="icon-xs"
 				onclick={copyCommand}
 				aria-label="Copy startup command"
-				class="flex h-7 w-7 shrink-0 items-center justify-center border transition
-					{copied
+				class="shrink-0 {copied
 					? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
 					: 'border-white/10 bg-white/5 text-white/40 hover:bg-white/10 hover:text-white'}"
 			>
@@ -94,22 +100,24 @@
 				{:else}
 					<IconCopy class="h-3.5 w-3.5" />
 				{/if}
-			</button>
+			</Button>
 		</div>
 	</div>
-</section>
+</Card.Content></Card.Root>
 
 <form onsubmit={save} class="mt-4 border border-white/10 bg-[#1a1a1a]">
 	<div class="flex items-center justify-between border-b border-white/10 px-4 py-2">
 		<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">Variables</span>
-		<button
+		<Button
 			type="submit"
+			variant="outline"
+			size="xs"
 			disabled={saving || !data.capabilities.startup}
-			class="flex items-center gap-1.5 border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10 disabled:opacity-40"
+			class="border-white/10 bg-white/5 px-2.5 text-white/80 normal-case tracking-normal hover:bg-white/10 disabled:opacity-40"
 		>
 			<IconDeviceFloppy class="h-3.5 w-3.5" />
 			{saving ? 'Saving...' : 'Save'}
-		</button>
+		</Button>
 	</div>
 
 	<div class="divide-y divide-white/5">
@@ -119,11 +127,11 @@
 					<div class="flex flex-wrap items-center gap-2">
 						<p class="font-mono text-xs text-white/80">{variable.key}</p>
 						{#if !variable.editable}
-							<span
-								class="border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] font-semibold tracking-widest text-white/40 uppercase"
+							<Badge
+								class="border-white/10 bg-white/5 px-1.5 py-0.5 font-sans text-[9px] font-semibold text-white/40"
 							>
 								Read only
-							</span>
+							</Badge>
 						{/if}
 					</div>
 					{#if variable.name && variable.name !== variable.key}
@@ -131,10 +139,10 @@
 					{/if}
 					<p class="mt-0.5 text-[11px] text-white/40">{variable.description}</p>
 				</div>
-				<input
+				<Input
 					bind:value={variable.value}
 					disabled={!variable.editable || !data.capabilities.startup}
-					class="border border-white/10 bg-[#121212] px-3 py-2 font-mono text-xs text-white transition focus:border-indigo-500/60 focus:outline-none disabled:cursor-not-allowed disabled:text-white/40"
+					class="font-mono text-xs disabled:text-white/40 disabled:opacity-100"
 				/>
 			</div>
 		{/each}

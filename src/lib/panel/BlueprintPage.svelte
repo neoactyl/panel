@@ -7,6 +7,7 @@
 	import BlueprintForm from './BlueprintForm.svelte';
 	import { feedback } from './feedback.svelte.ts';
 	import { handlePanelResult } from './runtime.ts';
+	import * as Card from '#lib/components/ui/card/index.js';
 
 	let {
 		page,
@@ -69,12 +70,12 @@
 <div class="space-y-4">
 	{#each page.blocks as block, index (index)}
 		{#if block.type === 'text'}
-			<section class="border border-white/10 bg-[#1a1a1a] p-4">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4">
 				{#if block.title}
 					<h2 class="text-sm font-bold text-white">{block.title}</h2>
 				{/if}
 				<p class="mt-1 text-sm leading-relaxed whitespace-pre-line text-white/60">{block.body}</p>
-			</section>
+			</Card.Content></Card.Root>
 		{:else if block.type === 'alert'}
 			<section class="border p-4 {alertStyles[block.tone]}">
 				{#if block.title}
@@ -85,7 +86,7 @@
 		{:else if block.type === 'stats'}
 			<section class="grid gap-3 sm:grid-cols-3">
 				{#each block.items as item (item.label)}
-					<div class="border border-white/10 bg-[#1a1a1a] p-4">
+					<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4">
 						<p class="text-[10px] font-semibold tracking-widest text-white/35 uppercase">
 							{item.label}
 						</p>
@@ -93,11 +94,11 @@
 						{#if item.detail}
 							<p class="mt-0.5 text-xs text-white/40">{item.detail}</p>
 						{/if}
-					</div>
+					</Card.Content></Card.Root>
 				{/each}
 			</section>
 		{:else if block.type === 'table'}
-			<section class="border border-white/10 bg-[#1a1a1a]">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-0">
 				<Table.Root class="w-full text-left text-sm">
 					<Table.Header>
 						<Table.Row class="border-b border-white/10 hover:bg-transparent">
@@ -118,9 +119,9 @@
 						{/each}
 					</Table.Body>
 				</Table.Root>
-			</section>
+			</Card.Content></Card.Root>
 		{:else if block.type === 'actions'}
-			<section class="flex flex-wrap gap-2 border border-white/10 bg-[#1a1a1a] p-4">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="flex flex-wrap gap-2 p-4">
 				{#each block.actions as action (action.actionId)}
 					<Button
 						variant={variantFor(action.kind)}
@@ -131,9 +132,9 @@
 						{busyAction === action.actionId ? 'Working...' : action.label}
 					</Button>
 				{/each}
-			</section>
+			</Card.Content></Card.Root>
 		{:else if block.type === 'form'}
-			<section class="border border-white/10 bg-[#1a1a1a] p-4">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4">
 				<BlueprintForm
 					actionId={block.actionId}
 					fields={block.fields}
@@ -141,7 +142,7 @@
 					busy={busyAction === block.actionId}
 					onsubmit={(values) => run(block.actionId, values)}
 				/>
-			</section>
+			</Card.Content></Card.Root>
 		{/if}
 	{/each}
 </div>

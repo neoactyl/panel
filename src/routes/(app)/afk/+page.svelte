@@ -12,6 +12,10 @@
 	import IconRefresh from '@tabler/icons-svelte/icons/refresh';
 	import IconClock from '@tabler/icons-svelte/icons/clock';
 	import IconHandClick from '@tabler/icons-svelte/icons/hand-click';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import type { PageProps } from './$types';
 
 	type AfkState = {
@@ -599,15 +603,21 @@
 		<div>
 			<div class="flex items-center gap-2">
 				<h1 class="text-xl font-semibold tracking-tight text-white">AFK Earnings</h1>
-				<span
-					class="inline-flex items-center gap-1.5 border px-2 py-0.5 text-[10px] font-semibold tracking-widest uppercase
-					{statusTone === 'emerald'
-						? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+				<Badge
+					variant={statusTone === 'emerald'
+						? 'success'
 						: statusTone === 'amber'
-							? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+							? 'warning'
 							: statusTone === 'red'
-								? 'border-red-500/30 bg-red-500/10 text-red-300'
-								: 'border-white/10 bg-white/5 text-white/50'}"
+								? 'destructive'
+								: 'default'}
+					class={statusTone === 'emerald'
+						? 'gap-1.5 font-sans font-semibold tracking-widest'
+						: statusTone === 'amber'
+							? 'gap-1.5 font-sans font-semibold tracking-widest text-amber-200'
+							: statusTone === 'red'
+								? 'gap-1.5 font-sans font-semibold tracking-widest text-red-300'
+								: 'border-white/10 bg-white/5 gap-1.5 font-sans font-semibold tracking-widest text-white/50'}
 				>
 					<span class="relative flex size-1.5">
 						{#if statusTone === 'emerald'}
@@ -626,7 +636,7 @@
 						></span>
 					</span>
 					{statusText}
-				</span>
+				</Badge>
 			</div>
 			<p class="mt-1 max-w-2xl text-sm text-white/50">
 				Keep this tab open and focused. Time is counted by the server over a WebSocket, in
@@ -642,13 +652,10 @@
 	</div>
 
 	{#if error}
-		<div
-			class="flex items-start gap-3 border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200"
-			role="alert"
-		>
+		<NoticeBanner tone="error" class="flex items-start gap-3 px-4 py-3">
 			<IconAlertTriangle class="mt-0.5 size-4 shrink-0" />
 			<span>{error}</span>
-		</div>
+		</NoticeBanner>
 	{/if}
 
 	{#if notice}
@@ -661,9 +668,9 @@
 	{/if}
 
 	{#if !current.enabled}
-		<div class="border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+		<NoticeBanner tone="warning" class="px-4 py-3">
 			AFK earnings are currently disabled by an administrator.
-		</div>
+		</NoticeBanner>
 	{/if}
 
 	{#if challenge}
@@ -712,21 +719,24 @@
 
 			<div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
 				{#each challengeOptions as option (option.id)}
-					<button
+					<Button
 						type="button"
-						class="border border-white/15 bg-black/25 px-4 py-3 text-sm font-semibold text-white transition hover:border-amber-300/60 hover:bg-amber-300/10 disabled:cursor-not-allowed disabled:opacity-40"
+						variant="outline"
+						size="default"
+						class="border border-white/15 bg-black/25 px-4 py-3 text-sm font-semibold text-white transition hover:border-amber-300/60 hover:bg-amber-300/10 disabled:cursor-not-allowed disabled:opacity-40 normal-case tracking-normal"
 						disabled={answering || challengeSeconds <= 0}
 						onclick={() => answerChallenge(option.id)}
 					>
 						{option.label}
-					</button>
+					</Button>
 				{/each}
 			</div>
 		</section>
 	{/if}
 
 	<div class="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
-		<section class="relative overflow-hidden border border-white/10 bg-[#1a1a1a] p-6">
+		<Card.Root class="relative border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+			<Card.Content class="relative p-6">
 			<div
 				class="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-indigo-500/10 blur-3xl"
 			></div>
@@ -787,9 +797,11 @@
 
 				<div class="flex flex-wrap items-center gap-2">
 					{#if phase === 'idle' || phase === 'error' || phase === 'disabled'}
-						<button
+						<Button
 							type="button"
-							class="inline-flex items-center gap-2 bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-950/40 transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
+							variant="default"
+							size="default"
+							class="inline-flex items-center gap-2 bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-950/40 transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40 normal-case tracking-normal"
 							disabled={!current.enabled || starting}
 							onclick={() => void startSession()}
 						>
@@ -800,21 +812,25 @@
 								<IconPlayerPlay class="size-4" />
 								Start earning
 							{/if}
-						</button>
+						</Button>
 						{#if phase === 'error'}
-							<button
+							<Button
 								type="button"
-								class="inline-flex items-center gap-2 border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/70 transition hover:border-white/30 hover:text-white"
+								variant="outline"
+								size="default"
+								class="inline-flex items-center gap-2 border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/70 transition hover:border-white/30 hover:text-white normal-case tracking-normal"
 								onclick={() => void startSession()}
 							>
 								<IconRefresh class="size-4" />
 								Reconnect
-							</button>
+							</Button>
 						{/if}
 					{:else}
-						<button
+						<Button
 							type="button"
-							class="inline-flex items-center gap-2 border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/70 transition hover:border-white/30 hover:text-white"
+							variant="outline"
+							size="default"
+							class="inline-flex items-center gap-2 border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/70 transition hover:border-white/30 hover:text-white normal-case tracking-normal"
 							onclick={togglePause}
 						>
 							{#if paused}
@@ -824,14 +840,16 @@
 								<IconPlayerPause class="size-4" />
 								Pause
 							{/if}
-						</button>
-						<button
+						</Button>
+						<Button
 							type="button"
-							class="inline-flex items-center gap-2 border border-red-500/25 px-4 py-2.5 text-sm font-semibold text-red-300/80 transition hover:border-red-500/50 hover:text-red-200"
+							variant="outline"
+							size="default"
+							class="inline-flex items-center gap-2 border border-red-500/25 px-4 py-2.5 text-sm font-semibold text-red-300/80 transition hover:border-red-500/50 hover:text-red-200 normal-case tracking-normal"
 							onclick={stopSession}
 						>
 							Stop
-						</button>
+						</Button>
 					{/if}
 				</div>
 			</div>
@@ -861,10 +879,11 @@
 					</div>
 				</div>
 			</div>
-		</section>
+		</Card.Content></Card.Root>
 
 		<div class="space-y-4">
-			<section class="border border-white/10 bg-[#1a1a1a] p-5">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+				<Card.Content class="p-5">
 				<div class="flex items-center justify-between">
 					<div class="text-[10px] tracking-widest text-white/40 uppercase">Today</div>
 					<div class="text-[10px] tracking-widest text-white/30 uppercase">UTC reset</div>
@@ -885,26 +904,28 @@
 						? `${current.remainingMinutes} minute(s) remaining today`
 						: 'No daily cap is configured'}
 				</div>
-			</section>
+			</Card.Content></Card.Root>
 
-			<section class="border border-white/10 bg-[#1a1a1a] p-5">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+				<Card.Content class="p-5">
 				<div class="text-[10px] tracking-widest text-white/40 uppercase">Lifetime</div>
 				<div class="mt-2 text-2xl font-semibold text-white">{current.totalEarned}</div>
 				<div class="mt-0.5 text-xs text-white/40">credits earned from AFK</div>
 				{#if current.strikes > 0}
-					<div class="mt-3 border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-200/80">
+					<NoticeBanner tone="warning" class="mt-3 border-amber-500/20 px-3 py-2 text-xs text-amber-200/80">
 						{current.strikes} presence strike(s) recorded.
-					</div>
+					</NoticeBanner>
 				{/if}
-			</section>
+			</Card.Content></Card.Root>
 		</div>
 	</div>
 
-	<div class="flex items-start gap-3 border border-white/10 bg-[#1a1a1a] p-4 text-xs text-white/40">
+	<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+		<Card.Content class="flex items-start gap-3 p-4 text-xs text-white/40">
 		<IconMoon class="mt-0.5 size-4 shrink-0" />
 		<p>
 			AFK is intentionally interactive. Leaving a headless browser or an auto-clicker running
 			will fail the presence checks, so keep the tab visible and respond when the panel asks.
 		</p>
-	</div>
+	</Card.Content></Card.Root>
 </div>

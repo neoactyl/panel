@@ -4,6 +4,9 @@
 	import { adapter } from '#lib/adapter/client.ts';
 	import { getServerPanel } from '#lib/panel/state.svelte.ts';
 	import * as Table from '#lib/components/ui/table/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
 	import type { Allocation } from '#lib/adapter/sdk.ts';
 	import type { PageProps } from './$types';
 
@@ -49,18 +52,20 @@
 		<p class="text-xs text-white/40">Ports and IPs assigned to this container.</p>
 	</div>
 	{#if data.capabilities.allocations}
-		<button
+		<Button
 			type="button"
+			variant="outline"
+			size="xs"
 			onclick={addAllocation}
-			class="flex items-center gap-1.5 border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10"
+			class="border-white/10 bg-white/5 px-2.5 text-white/80 normal-case tracking-normal hover:bg-white/10"
 		>
 			<IconPlus class="h-3.5 w-3.5" />
 			Add allocation
-		</button>
+		</Button>
 	{/if}
 </div>
 
-<section class="border border-white/10 bg-[#1a1a1a]">
+<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-0">
 	<Table.Root class="w-full text-left text-sm">
 		<Table.Header>
 			<Table.Row class="border-b border-white/10 text-[10px] tracking-widest text-white/40 uppercase hover:bg-transparent">
@@ -79,11 +84,7 @@
 					<Table.Cell class="px-4 py-2.5 text-xs text-white/40">{allocation.notes ?? '—'}</Table.Cell>
 					<Table.Cell class="px-4 py-2.5">
 						{#if allocation.primary}
-							<span
-								class="border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-indigo-300 uppercase"
-							>
-								Primary
-							</span>
+							<Badge variant="primary" class="font-sans font-semibold">Primary</Badge>
 						{:else}
 							<span class="text-xs text-white/40">Additional</span>
 						{/if}
@@ -92,21 +93,25 @@
 						<div class="flex items-center justify-end gap-2">
 							{#each allocation.actions ?? [] as action (action)}
 								{#if action === 'primary'}
-									<button
+									<Button
 										type="button"
+										variant="ghost"
+										size="xs"
 										onclick={() => makePrimary(allocation)}
-										class="text-xs font-semibold text-white/50 transition hover:text-indigo-300"
+										class="h-auto px-0 py-0 text-white/50 normal-case tracking-normal hover:bg-transparent hover:text-indigo-300"
 									>
 										Make primary
-									</button>
+									</Button>
 								{:else if action === 'delete'}
-									<button
+									<Button
 										type="button"
+										variant="ghost"
+										size="xs"
 										onclick={() => deleteAllocation(allocation)}
-										class="text-xs font-semibold text-white/50 transition hover:text-red-300"
+										class="h-auto px-0 py-0 text-white/50 normal-case tracking-normal hover:bg-transparent hover:text-red-300"
 									>
 										Delete
-									</button>
+									</Button>
 								{/if}
 							{/each}
 						</div>
@@ -115,4 +120,4 @@
 			{/each}
 		</Table.Body>
 	</Table.Root>
-</section>
+</Card.Content></Card.Root>

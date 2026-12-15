@@ -4,6 +4,7 @@
 	import IconChevronUp from '@tabler/icons-svelte/icons/chevron-up';
 	import IconAlertTriangle from '@tabler/icons-svelte/icons/alert-triangle';
 	import IconRefresh from '@tabler/icons-svelte/icons/refresh';
+	import { Button } from '#lib/components/ui/button/index.js';
 
 	type Ad = { id: string; label: string; width: number; height: number };
 	type ProbeResult = 'pending' | 'ok' | 'blocked';
@@ -168,10 +169,12 @@
 					<span class="text-white/20">· {index + 1}/{ads.length}</span>
 				{/if}
 			</div>
-			<button
+			<Button
+				variant="ghost"
+				size="icon-xs"
 				type="button"
 				onclick={() => (collapsed = !collapsed)}
-				class="shrink-0 p-0.5 text-white/35 transition hover:text-white/70"
+				class="size-auto shrink-0 p-0.5 text-white/35 transition hover:text-white/70"
 				aria-label={collapsed ? 'Show advertisement' : 'Minimize advertisement'}
 				title={collapsed ? 'Show ad' : 'Minimize ad'}
 			>
@@ -180,7 +183,7 @@
 				{:else}
 					<IconChevronDown class="size-3.5" />
 				{/if}
-			</button>
+			</Button>
 		</div>
 
 		{#if !collapsed}
@@ -218,14 +221,16 @@
 				This panel is funded by ads. Turn off your ad blocker for this site to keep using the
 				panel. Your actions are locked until the ads can load.
 			</p>
-			<button
+			<Button
+				variant="outline"
+				size="sm"
 				type="button"
 				onclick={retry}
 				class="mt-5 inline-flex items-center gap-2 border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20"
 			>
 				<IconRefresh class="size-3.5" />
 				{checking ? 'Checking…' : 'Check again'}
-			</button>
+			</Button>
 			<p class="mt-4 text-[11px] leading-snug text-white/30">
 				If you use a browser extension, whitelist this domain and then select Check again.
 			</p>

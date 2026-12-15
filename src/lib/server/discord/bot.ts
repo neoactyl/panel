@@ -813,8 +813,3 @@ export const stopDiscordBot = async () => {
   await destroyClient(client);
 };
 
-export const restartDiscordBot = async () => {
-  await stopDiscordBot();
-  state.warnedReason = null;
-  return startDiscordBot();
-};

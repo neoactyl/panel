@@ -12,8 +12,12 @@
 	import IconCheck from '@tabler/icons-svelte/icons/check';
 	import IconLoader from '@tabler/icons-svelte/icons/loader-2';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import { formatMegabytes } from '#lib/format.ts';
-	import { createInputClass } from '#lib/styles.ts';
 	import { adapter } from '#lib/adapter/client.ts';
 	import type { SoftwareVariable } from '#lib/adapter/sdk.ts';
 	import type { PageProps } from './$types';
@@ -263,15 +267,19 @@
 	<ol class="mb-6 grid grid-cols-5 border border-white/10 bg-[#1a1a1a]">
 		{#each steps as label, index (label)}
 			<li class="relative">
-				<button
+				<Button
 					type="button"
+					variant="ghost"
+					size="sm"
 					disabled={index > step}
 					onclick={() => {
 						if (index < step) step = index;
 					}}
 					aria-current={index === step ? 'step' : undefined}
-					class="flex w-full items-center gap-2 px-3 py-3 text-left transition disabled:cursor-not-allowed
-						{index === step ? 'bg-white/5' : ''} {index < step ? 'hover:bg-white/5' : ''}"
+					class="h-auto w-full justify-start gap-2 px-3 py-3 text-left normal-case tracking-normal hover:bg-transparent disabled:cursor-not-allowed {index ===
+					step
+						? 'bg-white/5'
+						: ''} {index < step ? 'hover:bg-white/5' : ''}"
 				>
 					<span
 						class="flex h-6 w-6 shrink-0 items-center justify-center border text-[11px] font-bold
@@ -293,12 +301,12 @@
 					>
 						{label}
 					</span>
-				</button>
+				</Button>
 			</li>
 		{/each}
 	</ol>
 
-	<div class="border border-white/10 bg-[#1a1a1a]">
+	<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-0">
 		{#if step === 0}
 			<div in:fly={{ x: 12, duration: 200 }} class="flex flex-col gap-5 p-5">
 				<div>
@@ -306,36 +314,33 @@
 					<p class="mt-1 text-sm text-white/50">Name your server and optionally cap its resources.</p>
 				</div>
 
-				<label class="flex flex-col gap-1.5">
-					<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">Name</span>
-					<input
+				<Label class="flex flex-col items-start gap-1.5 tracking-widest text-white/40">
+					Name
+					<Input
 						bind:value={name}
 						placeholder="My new server"
-						maxlength="100"
+						maxlength={100}
 						autocomplete="off"
-						class={createInputClass}
-					/>
-				</label>
+					 id="name" />
+				</Label>
 
-				<label class="flex flex-col gap-1.5">
-					<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">
+				<div class="flex flex-col gap-1.5">
+					<Label class="tracking-widest text-white/40">
 						Description <span class="text-white/20 normal-case">(optional)</span>
-					</span>
-					<textarea
+					</Label>
+					<Textarea
 						bind:value={description}
-						rows="3"
-						maxlength="255"
+						rows={3}
+						maxlength={255}
 						placeholder="What is this server for?"
-						class="resize-none border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white placeholder:text-white/30 focus:border-indigo-500/60 focus:outline-none"
-					></textarea>
-				</label>
+						class="resize-none placeholder:text-white/30"
+					/>
+				</div>
 
 				{#if data.quota && data.used && data.remaining}
-					<div
-						class="border px-3 py-2 text-sm
-							{quotaExceeds
-							? 'border-red-500/30 bg-red-500/10 text-red-200'
-							: 'border-white/10 bg-[#121212] text-white/60'}"
+					<NoticeBanner
+						tone={quotaExceeds ? 'error' : 'info'}
+						class={quotaExceeds ? '' : 'border-white/10 bg-[#121212] text-white/60'}
 					>
 						<p>
 							Your allocation: {data.used.cpu} / {data.quota.cpu}% CPU ·
@@ -351,7 +356,7 @@
 								Requested resources exceed your remaining allocation.
 							</p>
 						{/if}
-					</div>
+					</NoticeBanner>
 				{/if}
 
 				<div>
@@ -359,39 +364,36 @@
 						Resources <span class="text-white/20 normal-case">(optional)</span>
 					</span>
 					<div class="mt-2 grid gap-3 sm:grid-cols-3">
-						<label class="flex flex-col gap-1.5">
-							<span class="text-xs text-white/50">CPU limit (%)</span>
-							<input
+						<Label class="flex flex-col items-start gap-1.5 font-normal tracking-normal text-white/50 normal-case">
+							CPU limit (%)
+							<Input
 								bind:value={cpu}
 								type="number"
-								min="1"
-								step="1"
+								min={1}
+								step={1}
 								placeholder={String(Math.round(defaultCpu))}
-								class={createInputClass}
-							/>
-						</label>
-						<label class="flex flex-col gap-1.5">
-							<span class="text-xs text-white/50">Memory (MB)</span>
-							<input
+							 id="cpu-limit" />
+						</Label>
+						<Label class="flex flex-col items-start gap-1.5 font-normal tracking-normal text-white/50 normal-case">
+							Memory (MB)
+							<Input
 								bind:value={ram}
 								type="number"
-								min="128"
-								step="128"
+								min={128}
+								step={128}
 								placeholder={String(Math.round(defaultRam))}
-								class={createInputClass}
-							/>
-						</label>
-						<label class="flex flex-col gap-1.5">
-							<span class="text-xs text-white/50">Disk (MB)</span>
-							<input
+							 id="memory-mb" />
+						</Label>
+						<Label class="flex flex-col items-start gap-1.5 font-normal tracking-normal text-white/50 normal-case">
+							Disk (MB)
+							<Input
 								bind:value={disk}
 								type="number"
-								min="128"
-								step="128"
+								min={128}
+								step={128}
 								placeholder={String(Math.round(defaultDisk))}
-								class={createInputClass}
-							/>
-						</label>
+							 id="disk-mb" />
+						</Label>
 					</div>
 					<p class="mt-2 text-xs text-white/30">Leave blank to allocate all remaining resources.</p>
 					{#if noResources}
@@ -404,36 +406,34 @@
 						Databases &amp; extra allocations
 					</span>
 					<div class="mt-2 grid gap-3 sm:grid-cols-2">
-						<label class="flex flex-col gap-1.5">
-							<span class="text-xs text-white/50">Databases</span>
-							<input
+						<div class="flex flex-col gap-1.5">
+							<Label class="font-normal tracking-normal text-white/50 normal-case">Databases</Label>
+							<Input
 								bind:value={databases}
 								type="number"
-								min="0"
-								step="1"
+								min={0}
+								step={1}
 								placeholder="0"
-								class={createInputClass}
 							/>
 							<span class="text-[11px] text-white/30">
 								{databaseLimit > 0 ? `Up to ${databaseLimit}` : 'Unlimited'} · 0 disables
 								databases
 							</span>
-						</label>
-						<label class="flex flex-col gap-1.5">
-							<span class="text-xs text-white/50">Extra allocations (ports)</span>
-							<input
+						</div>
+						<div class="flex flex-col gap-1.5">
+							<Label class="font-normal tracking-normal text-white/50 normal-case">Extra allocations (ports)</Label>
+							<Input
 								bind:value={allocations}
 								type="number"
-								min="0"
-								step="1"
+								min={0}
+								step={1}
 								placeholder="0"
-								class={createInputClass}
 							/>
 							<span class="text-[11px] text-white/30">
 								{allocationLimit > 0 ? `Up to ${allocationLimit}` : 'Unlimited'} · 0 leaves only
 								the primary IP
 							</span>
-						</label>
+						</div>
 					</div>
 					<p class="mt-2 text-xs text-white/30">
 						Extra allocations do not include the server's primary address. Leave these at 0 to
@@ -464,12 +464,14 @@
 							<div class="flex max-h-80 flex-col gap-1.5 overflow-y-auto pr-1">
 								{#each data.nests as nest (nest.id)}
 									{@const count = eggCount(nest.id)}
-									<button
+									<Button
 										type="button"
+										variant="ghost"
+										size="sm"
 										disabled={count === 0}
 										onclick={() => selectNest(nest.id)}
-										class="flex items-start gap-2 border px-3 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-40
-											{nest.id === nestId
+										class="h-auto w-full items-start justify-start gap-2 px-3 py-2 text-left normal-case tracking-normal hover:bg-transparent disabled:cursor-not-allowed disabled:opacity-40 {nest.id ===
+										nestId
 											? 'border-indigo-500/50 bg-indigo-500/10'
 											: 'border-white/10 bg-[#121212] hover:border-white/20'}"
 									>
@@ -480,7 +482,7 @@
 												{count} {count === 1 ? 'egg' : 'eggs'}
 											</span>
 										</span>
-									</button>
+									</Button>
 								{/each}
 							</div>
 						</div>
@@ -503,11 +505,13 @@
 									class="grid max-h-80 gap-2 overflow-y-auto pr-1 sm:grid-cols-2"
 								>
 									{#each nestEggs as egg (egg.id)}
-										<button
+										<Button
 											type="button"
+											variant="ghost"
+											size="sm"
 											onclick={() => (eggId = egg.id)}
-											class="flex min-h-20 flex-col items-start gap-1 border px-3 py-3 text-left transition
-												{egg.id === eggId
+											class="flex h-auto min-h-20 w-full flex-col items-start justify-start gap-1 px-3 py-3 text-left normal-case tracking-normal hover:bg-transparent {egg.id ===
+											eggId
 												? 'border-indigo-500/50 bg-indigo-500/10'
 												: 'border-white/10 bg-[#121212] hover:border-white/20'}"
 										>
@@ -525,7 +529,7 @@
 														''}
 												</span>
 											{/if}
-										</button>
+										</Button>
 									{/each}
 								</div>
 							{/if}
@@ -548,9 +552,7 @@
 						Loading variables...
 					</div>
 				{:else if variablesError}
-					<p class="border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
-						{variablesError}
-					</p>
+					<NoticeBanner tone="error">{variablesError}</NoticeBanner>
 				{:else if variables.length === 0}
 					<div class="border border-white/10 bg-[#121212] px-4 py-10 text-center text-sm text-white/40">
 						This egg has no user-editable variables. You can continue to choose a node.
@@ -558,7 +560,7 @@
 				{:else}
 					<div class="flex flex-col gap-3">
 						{#each variables as variable (variable.key)}
-							<label class="block border border-white/10 bg-[#121212] p-4">
+							<Label class="block border border-white/10 bg-[#121212] p-4 font-normal tracking-normal normal-case">
 								<span class="flex flex-wrap items-center gap-2">
 									<span class="text-sm font-semibold text-white">{variable.name}</span>
 									<code class="border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-white/50">
@@ -568,16 +570,16 @@
 								<span class="mt-1 block text-xs text-white/40">
 									{variable.description || 'No description provided.'}
 								</span>
-								<input
+								<Input
 									bind:value={variableValues[variable.key]}
-									maxlength="2000"
+									maxlength={2000}
 									autocomplete="off"
-									class="mt-2 w-full border border-white/10 bg-[#0f0f0f] px-3 py-2 font-mono text-xs text-white placeholder:text-white/25 focus:border-indigo-500/60 focus:outline-none"
+									class="mt-2 bg-[#0f0f0f] font-mono text-xs"
 								/>
 								<span class="mt-1 block font-mono text-[10px] text-white/30">
 									Default: {variable.defaultValue || '(empty)'}
 								</span>
-							</label>
+							</Label>
 						{/each}
 					</div>
 				{/if}
@@ -597,10 +599,12 @@
 				{/if}
 
 				{#if selectedNode}
-					<div
-						class="mb-3 border px-3 py-2 text-sm
-							{memoryExceeds || diskExceeds || quotaExceeds || policyExceeds
-							? 'border-red-500/30 bg-red-500/10 text-red-200'
+					<NoticeBanner
+						tone={memoryExceeds || diskExceeds || quotaExceeds || policyExceeds
+							? 'error'
+							: 'info'}
+						class="mb-3 {memoryExceeds || diskExceeds || quotaExceeds || policyExceeds
+							? ''
 							: 'border-white/10 bg-[#121212] text-white/60'}"
 					>
 						
@@ -624,7 +628,7 @@
 								Requested resources exceed your remaining allocation.
 							</p>
 						{/if}
-					</div>
+					</NoticeBanner>
 				{/if}
 
 				{#if data.nodes.length === 0}
@@ -636,12 +640,14 @@
 						{#each data.nodes as node (node.id)}
 							{@const memoryPercent = percent(node.memory.allocated, node.memory.limit)}
 							{@const diskPercent = percent(node.disk.allocated, node.disk.limit)}
-							<button
+							<Button
 								type="button"
+								variant="ghost"
+								size="sm"
 								disabled={!node.available}
 								onclick={() => (nodeId = node.id)}
-								class="flex flex-col gap-3 border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50
-									{node.id === nodeId && node.available
+								class="flex h-auto flex-col items-start justify-start gap-3 p-4 text-left normal-case tracking-normal hover:bg-transparent disabled:cursor-not-allowed disabled:opacity-50 {node.id ===
+								nodeId && node.available
 									? 'border-indigo-500/50 bg-indigo-500/10'
 									: 'border-white/10 bg-[#121212] enabled:hover:border-white/20'}"
 							>
@@ -693,7 +699,7 @@
 											: `${node.allocations} free ${node.allocations === 1 ? 'allocation' : 'allocations'}`}
 									</span>
 								</div>
-							</button>
+							</Button>
 						{/each}
 					</div>
 				{/if}
@@ -787,20 +793,18 @@
 				</dl>
 
 				{#if !costAffordable}
-					<p class="mt-4 border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+					<NoticeBanner tone="error" class="mt-4">
 						You need {data.creationCost - (data.credits ?? 0)} more
 						{data.renewal.currency} to create this server.
-					</p>
+					</NoticeBanner>
 				{/if}
 
 				{#if actionError}
-					<p class="mt-4 border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
-						{actionError}
-					</p>
+					<NoticeBanner tone="error" class="mt-4">{actionError}</NoticeBanner>
 				{/if}
 			</div>
 		{/if}
-	</div>
+	</Card.Content></Card.Root>
 
 	<div class="mt-4 flex items-center justify-between gap-3">
 		<Button
@@ -823,18 +827,18 @@
 			</Button>
 		{:else}
 			<form method="POST" action="?/create" use:enhance={enhanceCreate}>
-				<input type="hidden" name="name" value={name} />
-				<input type="hidden" name="description" value={description} />
-				<input type="hidden" name="node" value={selectedNode?.id ?? ''} />
-				<input type="hidden" name="software" value={selectedEgg?.id ?? ''} />
-				<input type="hidden" name="softwareGroup" value={nestId ?? ''} />
-				<input type="hidden" name="cpu" value={cpu} />
-				<input type="hidden" name="ram" value={ram} />
-				<input type="hidden" name="disk" value={disk} />
-				<input type="hidden" name="databases" value={String(requestedDatabases)} />
-				<input type="hidden" name="allocations" value={String(requestedAllocations)} />
+				<Input type="hidden" name="name" value={name} />
+				<Input type="hidden" name="description" value={description} />
+				<Input type="hidden" name="node" value={selectedNode?.id ?? ''} />
+				<Input type="hidden" name="software" value={selectedEgg?.id ?? ''} />
+				<Input type="hidden" name="softwareGroup" value={nestId ?? ''} />
+				<Input type="hidden" name="cpu" value={cpu} />
+				<Input type="hidden" name="ram" value={ram} />
+				<Input type="hidden" name="disk" value={disk} />
+				<Input type="hidden" name="databases" value={String(requestedDatabases)} />
+				<Input type="hidden" name="allocations" value={String(requestedAllocations)} />
 				{#each variables as variable (variable.key)}
-					<input
+					<Input
 						type="hidden"
 						name={`variable:${variable.key}`}
 						value={variableValues[variable.key] ?? ''}

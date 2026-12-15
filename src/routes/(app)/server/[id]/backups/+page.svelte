@@ -9,8 +9,11 @@
 	import { adapter } from '#lib/adapter/client.ts';
 	import { getServerPanel } from '#lib/panel/state.svelte.ts';
 	import * as Table from '#lib/components/ui/table/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
 	import type { Backup } from '#lib/adapter/sdk.ts';
-	import { formatDateTime } from '#lib/format.ts';
+	import { formatBytes, formatDateTime } from '#lib/format.ts';
 	import { BACKUP_STATUS_STYLES } from '#lib/status.ts';
 	import type { PageProps } from './$types';
 
@@ -70,11 +73,6 @@
 		);
 	};
 
-	const formatSize = (bytes: number) => {
-		if (!bytes) return '—';
-		if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-		return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-	};
 
 </script>
 
@@ -84,18 +82,20 @@
 		<p class="text-xs text-white/40">Snapshots of the container volume stored off-node.</p>
 	</div>
 	{#if data.capabilities.backups}
-		<button
+		<Button
 			type="button"
+			variant="outline"
+			size="xs"
 			onclick={createBackup}
-			class="flex items-center gap-1.5 border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10"
+			class="border-white/10 bg-white/5 px-2.5 text-white/80 normal-case tracking-normal hover:bg-white/10"
 		>
 			<IconPlus class="h-3.5 w-3.5" />
 			Create backup
-		</button>
+		</Button>
 	{/if}
 </div>
 
-<section class="border border-white/10 bg-[#1a1a1a]">
+<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-0">
 	<Table.Root class="w-full text-left text-sm">
 		<Table.Header>
 			<Table.Row class="border-b border-white/10 text-[10px] tracking-widest text-white/40 uppercase">
@@ -116,60 +116,64 @@
 						</div>
 					</Table.Cell>
 					<Table.Cell class="px-4 py-2.5 font-mono text-xs text-white/40">
-						{formatSize(backup.size)}
+						{formatBytes(backup.size)}
 					</Table.Cell>
 					<Table.Cell class="px-4 py-2.5 text-xs text-white/40">{formatDateTime(backup.createdAt)}</Table.Cell>
 					<Table.Cell class="px-4 py-2.5">
-						<span
-							class="border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase {BACKUP_STATUS_STYLES[
-								backup.status
-							]}"
-						>
+						<Badge class="font-sans font-semibold {BACKUP_STATUS_STYLES[backup.status]}">
 							{backup.status}
-						</span>
+						</Badge>
 					</Table.Cell>
 					<Table.Cell class="px-4 py-2.5">
 						<div class="flex items-center justify-end gap-1">
 							{#each backup.actions ?? [] as action (action)}
 								{#if action === 'download'}
-									<button
+									<Button
 										type="button"
+										variant="ghost"
+										size="icon-xs"
 										disabled={backup.status !== 'completed'}
 										onclick={() => downloadBackup(backup)}
 										aria-label="Download backup"
-										class="flex h-7 w-7 items-center justify-center text-white/40 transition hover:bg-white/5 hover:text-white disabled:opacity-30"
+										class="text-white/40 hover:bg-white/5 hover:text-white disabled:opacity-30"
 									>
 										<IconDownload class="h-3.5 w-3.5" />
-									</button>
+									</Button>
 								{:else if action === 'restore'}
-									<button
+									<Button
 										type="button"
+										variant="ghost"
+										size="icon-xs"
 										disabled={backup.status !== 'completed'}
 										onclick={() => restoreBackup(backup)}
 										aria-label="Restore backup"
-										class="flex h-7 w-7 items-center justify-center text-white/40 transition hover:bg-white/5 hover:text-white disabled:opacity-30"
+										class="text-white/40 hover:bg-white/5 hover:text-white disabled:opacity-30"
 									>
 										<IconRefresh class="h-3.5 w-3.5" />
-									</button>
+									</Button>
 								{:else if action === 'abort'}
-									<button
+									<Button
 										type="button"
+										variant="ghost"
+										size="icon-xs"
 										disabled={backup.status !== 'running'}
 										onclick={() => abortBackup(backup)}
 										aria-label="Abort backup"
-										class="flex h-7 w-7 items-center justify-center text-white/40 transition hover:bg-red-500/10 hover:text-red-300 disabled:opacity-30"
+										class="text-white/40 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-30"
 									>
 										<IconBan class="h-3.5 w-3.5" />
-									</button>
+									</Button>
 								{:else if action === 'delete'}
-									<button
+									<Button
 										type="button"
+										variant="ghost"
+										size="icon-xs"
 										onclick={() => deleteBackup(backup)}
 										aria-label="Delete backup"
-										class="flex h-7 w-7 items-center justify-center text-white/40 transition hover:bg-red-500/10 hover:text-red-300"
+										class="text-white/40 hover:bg-red-500/10 hover:text-red-300"
 									>
 										<IconTrash class="h-3.5 w-3.5" />
-									</button>
+									</Button>
 								{/if}
 							{/each}
 						</div>
@@ -185,4 +189,4 @@
 			{/if}
 		</Table.Body>
 	</Table.Root>
-</section>
+</Card.Content></Card.Root>

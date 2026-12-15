@@ -7,7 +7,10 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { formatDate, initials } from '#lib/format.ts';
-	import { monoInputClass, smallInputClass } from '#lib/styles.ts';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import Modal from '#lib/components/app/Modal.svelte';
 	import type { Subuser } from '#lib/adapter/sdk.ts';
 	import type { PageProps } from './$types';
@@ -147,21 +150,25 @@
 			</span>
 			{#if hasPermissionList}
 				<div class="flex items-center gap-2 text-[11px]">
-					<button
+					<Button
 						type="button"
+						variant="ghost"
+						size="xs"
 						onclick={() => setAllPermissions(target, true)}
-						class="text-white/40 transition hover:text-white"
+						class="h-auto px-0 py-0 text-[11px] text-white/40 normal-case tracking-normal hover:bg-transparent hover:text-white"
 					>
 						Select all
-					</button>
+					</Button>
 					<span class="text-white/15">·</span>
-					<button
+					<Button
 						type="button"
+						variant="ghost"
+						size="xs"
 						onclick={() => setAllPermissions(target, false)}
-						class="text-white/40 transition hover:text-white"
+						class="h-auto px-0 py-0 text-[11px] text-white/40 normal-case tracking-normal hover:bg-transparent hover:text-white"
 					>
 						Clear
-					</button>
+					</Button>
 				</div>
 			{/if}
 		</div>
@@ -178,7 +185,9 @@
 						{/if}
 						<div class="mt-1 space-y-1">
 							{#each group.permissions as permission (permission.key)}
-								<label class="flex cursor-pointer items-start gap-2 text-xs text-white/70">
+								<Label
+									class="flex cursor-pointer items-start gap-2 font-normal tracking-normal text-white/70 normal-case"
+								>
 									<input
 										type="checkbox"
 										checked={isPermissionSelected(permission.key, target)}
@@ -189,7 +198,7 @@
 										<span class="font-mono text-[11px] text-white/70">{permission.key}</span>
 										<span class="block text-[11px] text-white/35">{permission.description}</span>
 									</span>
-								</label>
+								</Label>
 							{/each}
 						</div>
 					</div>
@@ -201,19 +210,19 @@
 					: 's'} selected
 			</p>
 		{:else if target === 'invite'}
-			<input
+			<Input
 				bind:value={invitePermissionText}
 				placeholder="control.start, control.stop"
-				class={monoInputClass}
+				class="font-mono text-xs"
 			/>
 			<span class="block text-[11px] text-white/30">
 				This panel does not expose a permission list. Enter comma separated permissions.
 			</span>
 		{:else}
-			<input
+			<Input
 				bind:value={editPermissionText}
 				placeholder="control.start, control.stop"
-				class={monoInputClass}
+				class="font-mono text-xs"
 			/>
 			<span class="block text-[11px] text-white/30">
 				This panel does not expose a permission list. Enter comma separated permissions.
@@ -229,6 +238,7 @@
 	</div>
 	{#if data.capabilities.subusers}
 		<Button
+			type="button"
 			variant="outline"
 			size="sm"
 			onclick={openInvite}
@@ -249,25 +259,24 @@
 	}}
 >
 	<form id="invite-subuser" onsubmit={invite} class="space-y-3">
-		<label class="block">
-			<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Email</span>
-			<input
+		<div class="block">
+			<Label class="text-[10px] tracking-widest text-white/40">Email</Label>
+			<Input
 				bind:value={email}
 				type="email"
 				placeholder="user@example.com"
-				class="mt-1 {smallInputClass}"
+				class="mt-1 text-xs"
 			/>
-		</label>
+		</div>
 		{@render permissionPicker('invite')}
 		{#if inviteError}
-			<p class="border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-				{inviteError}
-			</p>
+			<NoticeBanner tone="error" class="text-xs">{inviteError}</NoticeBanner>
 		{/if}
 	</form>
 
 	{#snippet footer()}
 		<Button
+			type="button"
 			variant="outline"
 			onclick={() => (inviteOpen = false)}
 			disabled={inviting}
@@ -297,14 +306,13 @@
 	<form id="update-subuser" onsubmit={updateSubuser} class="space-y-3">
 		{@render permissionPicker('edit')}
 		{#if updateError}
-			<p class="border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-				{updateError}
-			</p>
+			<NoticeBanner tone="error" class="text-xs">{updateError}</NoticeBanner>
 		{/if}
 	</form>
 
 	{#snippet footer()}
 		<Button
+			type="button"
 			variant="outline"
 			onclick={() => (editing = null)}
 			disabled={updating}
@@ -323,7 +331,7 @@
 	{/snippet}
 </Modal>
 
-<section class="border border-white/10 bg-[#1a1a1a]">
+<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-0">
 	<Table.Root>
 		<Table.Header>
 			<Table.Row class="border-white/10 hover:bg-transparent">
@@ -367,22 +375,26 @@
 						<div class="flex items-center justify-end gap-2">
 							{#each subuser.actions ?? [] as action (action)}
 								{#if action === 'update'}
-									<button
+									<Button
 										type="button"
+										variant="ghost"
+										size="xs"
 										onclick={() => openPermissions(subuser)}
-										class="text-[11px] font-semibold text-white/50 transition hover:text-indigo-300"
+										class="h-auto px-0 py-0 text-[11px] text-white/50 normal-case tracking-normal hover:bg-transparent hover:text-indigo-300"
 									>
 										Permissions
-									</button>
+									</Button>
 								{:else if action === 'delete'}
-									<button
+									<Button
 										type="button"
+										variant="ghost"
+										size="icon-xs"
 										onclick={() => removeSubuser(subuser)}
 										aria-label="Remove subuser"
-										class="flex h-7 w-7 items-center justify-center text-white/40 transition hover:bg-red-500/10 hover:text-red-300"
+										class="text-white/40 hover:bg-red-500/10 hover:text-red-300"
 									>
 										<IconTrash class="h-3.5 w-3.5" />
-									</button>
+									</Button>
 								{/if}
 							{/each}
 						</div>
@@ -398,4 +410,4 @@
 			{/if}
 		</Table.Body>
 	</Table.Root>
-</section>
+</Card.Content></Card.Root>

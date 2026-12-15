@@ -6,13 +6,15 @@
 	import IconAlertTriangle from '@tabler/icons-svelte/icons/alert-triangle';
 	import { formatPrice } from '#lib/format.ts';
 	import type { PageProps } from './$types';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
+	import * as Card from '#lib/components/ui/card/index.js';
 
 	let { data, form }: PageProps = $props();
 
-	const input =
-		'w-full border border-white/10 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-white/20 focus:border-indigo-500 focus:outline-none';
-	const label = 'mb-1.5 block text-[10px] font-semibold tracking-widest text-white/40 uppercase';
-	const section = 'border border-white/10 bg-[#1a1a1a]';
 </script>
 
 <svelte:head>
@@ -38,19 +40,19 @@
 	</div>
 
 	{#if form?.error}
-		<div class="border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+		<NoticeBanner tone="error" class="px-4 py-3">
 			{form.error}
-		</div>
+		</NoticeBanner>
 	{/if}
 	{#if form?.success}
-		<div class="flex items-center gap-2 border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+		<NoticeBanner tone="success" class="flex items-center gap-2 px-4 py-3">
 			<IconCheck class="h-4 w-4" />
 			{form.success}
-		</div>
+		</NoticeBanner>
 	{/if}
 
 	<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-		<div class="{section} p-4">
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4">
 			<p class="text-[10px] tracking-widest text-white/40 uppercase">Stripe API</p>
 			<p class="mt-1 text-sm font-semibold {data.status.configured ? 'text-emerald-300' : 'text-amber-300'}">
 				{data.status.configured ? 'Connected' : 'Not configured'}
@@ -60,8 +62,8 @@
 					? `Using ${data.status.secretSource === 'settings' ? 'saved settings' : 'environment variables'}`
 					: 'Add a secret key in Settings → Economy'}
 			</p>
-		</div>
-		<div class="{section} p-4">
+		</Card.Content></Card.Root>
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4">
 			<p class="text-[10px] tracking-widest text-white/40 uppercase">Webhook</p>
 			<p
 				class="mt-1 text-sm font-semibold {data.status.webhookConfigured
@@ -73,8 +75,8 @@
 			<p class="mt-1 font-mono text-[10px] break-all text-white/30">
 				/api/auth/stripe/webhook
 			</p>
-		</div>
-		<div class="{section} p-4">
+		</Card.Content></Card.Root>
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4">
 			<p class="text-[10px] tracking-widest text-white/40 uppercase">Purchases</p>
 			<p
 				class="mt-1 text-sm font-semibold {data.settings.purchasesAllowed
@@ -86,8 +88,8 @@
 			<p class="mt-1 text-[10px] text-white/30">
 				Toggle “Allow credit purchases” in Settings → Economy.
 			</p>
-		</div>
-		<div class="{section} p-4">
+		</Card.Content></Card.Root>
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4">
 			<p class="text-[10px] tracking-widest text-white/40 uppercase">Custom amounts</p>
 			<p class="mt-1 text-sm font-semibold text-white/70">
 				{data.settings.customEnabled ? 'Allowed' : 'Off'}
@@ -96,11 +98,11 @@
 				{formatPrice(data.settings.pricePerCredit, data.settings.currency)} per credit ·
 				{data.settings.minCredits.toLocaleString()}–{data.settings.maxCredits.toLocaleString()}
 			</p>
-		</div>
+		</Card.Content></Card.Root>
 	</div>
 
 	{#if !data.status.configured || !data.status.webhookConfigured}
-		<div class="flex items-start gap-3 border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+		<NoticeBanner tone="warning" class="flex items-start gap-3 px-4 py-3">
 			<IconAlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
 			<div class="space-y-1">
 				<p class="font-semibold">Stripe is not fully connected.</p>
@@ -110,7 +112,7 @@
 					<span class="font-mono">checkout.session.completed</span>.
 				</p>
 			</div>
-		</div>
+		</NoticeBanner>
 	{/if}
 
 	<section class="space-y-3">
@@ -121,83 +123,81 @@
 			</h2>
 		</div>
 
-		<form method="POST" action="?/create" class="{section} space-y-3 p-4 sm:p-5">
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4 sm:p-5">
+		<form method="POST" action="?/create" class="space-y-3">
 			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 				<div class="sm:col-span-2">
-					<label class={label} for="new-label">Package name</label>
-					<input
+					<Label class="mb-1.5 text-white/40" for="new-label">Package name</Label>
+					<Input
 						id="new-label"
 						name="label"
 						required
-						maxlength="80"
-						class={input}
+						maxlength={80}
 						placeholder="Starter pack"
 					/>
 				</div>
 				<div>
-					<label class={label} for="new-credits">Credits</label>
-					<input
+					<Label class="mb-1.5 text-white/40" for="new-credits">Credits</Label>
+					<Input
 						id="new-credits"
 						name="credits"
 						type="number"
-						min="1"
-						step="1"
+						min={1}
+						step={1}
 						required
-						class={input}
 						placeholder="1000"
 					/>
 				</div>
 				<div>
-					<label class={label} for="new-price">Price ({data.settings.currency.toUpperCase()})</label>
-					<input
+					<Label class="mb-1.5 text-white/40" for="new-price">Price ({data.settings.currency.toUpperCase()})</Label>
+					<Input
 						id="new-price"
 						name="price"
 						type="number"
 						min="0.50"
 						step="0.01"
 						required
-						class={input}
 						placeholder="5.00"
 					/>
 				</div>
 				<div>
-					<label class={label} for="new-badge">Badge (optional)</label>
-					<input
+					<Label class="mb-1.5 text-white/40" for="new-badge">Badge (optional)</Label>
+					<Input
 						id="new-badge"
 						name="badge"
-						maxlength="24"
-						class={input}
+						maxlength={24}
 						placeholder="Best value"
 					/>
 				</div>
 				<div>
-					<label class={label} for="new-order">Sort order</label>
-					<input id="new-order" name="sortOrder" type="number" step="1" value="0" class={input} />
+					<Label class="mb-1.5 text-white/40" for="new-order">Sort order</Label>
+					<Input id="new-order" name="sortOrder" type="number" step={1} value="0" />
 				</div>
 			</div>
 			<div>
-				<label class={label} for="new-description">Description (optional)</label>
-				<input
+				<Label class="mb-1.5 text-white/40" for="new-description">Description (optional)</Label>
+				<Input
 					id="new-description"
 					name="description"
-					maxlength="300"
-					class={input}
+					maxlength={300}
 					placeholder="What this package is best for"
 				/>
 			</div>
 			<div class="flex flex-wrap items-center justify-between gap-3">
-				<label class="flex items-center gap-2 text-xs text-white/60">
-					<input type="checkbox" name="enabled" checked class="accent-indigo-500" />
+				<Label class="flex items-center gap-2 text-xs text-white/60 font-normal normal-case tracking-normal">
+					<Input type="checkbox" name="enabled" checked class="accent-indigo-500 h-auto w-auto border-0 bg-transparent p-0" />
 					Visible to users
-				</label>
-				<button
+				</Label>
+				<Button
+					variant="outline"
+					size="sm"
 					type="submit"
 					class="border border-indigo-500/40 bg-indigo-500/10 px-5 py-2 text-[10px] font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20"
 				>
 					Create package
-				</button>
+				</Button>
 			</div>
-		</form>
+		</form></Card.Content></Card.Root>
 	</section>
 
 	<section class="space-y-3">
@@ -209,45 +209,43 @@
 		</div>
 
 		{#if data.options.length === 0}
-			<div class="{section} px-4 py-8 text-center text-sm text-white/40">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="px-4 py-8 text-center text-sm text-white/40">
 				No credit packages yet. Users can still buy a custom amount if that option is enabled.
-			</div>
+			</Card.Content></Card.Root>
 		{:else}
 			<div class="space-y-3">
 				{#each data.options as option (option.id)}
-					<article class={section}>
+					<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-0">
 						<form method="POST" action="?/update" class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-							<input type="hidden" name="id" value={option.id} />
+							<Input type="hidden" name="id" value={option.id} />
 
 							<div class="sm:col-span-2">
-								<label class={label} for="label-{option.id}">Package name</label>
-								<input
+								<Label class="mb-1.5 text-white/40" for="label-{option.id}">Package name</Label>
+								<Input
 									id="label-{option.id}"
 									name="label"
 									value={option.label}
 									required
-									maxlength="80"
-									class={input}
+									maxlength={80}
 								/>
 							</div>
 							<div>
-								<label class={label} for="credits-{option.id}">Credits</label>
-								<input
+								<Label class="mb-1.5 text-white/40" for="credits-{option.id}">Credits</Label>
+								<Input
 									id="credits-{option.id}"
 									name="credits"
 									type="number"
-									min="1"
-									step="1"
+									min={1}
+									step={1}
 									required
 									value={option.credits}
-									class={input}
 								/>
 							</div>
 							<div>
-								<label class={label} for="price-{option.id}">
+								<Label class="mb-1.5 text-white/40" for="price-{option.id}">
 									Price ({data.settings.currency.toUpperCase()})
-								</label>
-								<input
+								</Label>
+								<Input
 									id="price-{option.id}"
 									name="price"
 									type="number"
@@ -255,58 +253,56 @@
 									step="0.01"
 									required
 									value={(option.priceCents / 100).toFixed(2)}
-									class={input}
 								/>
 							</div>
 							<div>
-								<label class={label} for="badge-{option.id}">Badge</label>
-								<input
+								<Label class="mb-1.5 text-white/40" for="badge-{option.id}">Badge</Label>
+								<Input
 									id="badge-{option.id}"
 									name="badge"
-									maxlength="24"
+									maxlength={24}
 									value={option.badge}
-									class={input}
 									placeholder="Optional"
 								/>
 							</div>
 							<div>
-								<label class={label} for="order-{option.id}">Sort order</label>
-								<input
+								<Label class="mb-1.5 text-white/40" for="order-{option.id}">Sort order</Label>
+								<Input
 									id="order-{option.id}"
 									name="sortOrder"
 									type="number"
-									step="1"
+									step={1}
 									value={option.sortOrder}
-									class={input}
 								/>
 							</div>
 							<div class="sm:col-span-2">
-								<label class={label} for="description-{option.id}">Description</label>
-								<input
+								<Label class="mb-1.5 text-white/40" for="description-{option.id}">Description</Label>
+								<Input
 									id="description-{option.id}"
 									name="description"
-									maxlength="300"
+									maxlength={300}
 									value={option.description}
-									class={input}
 									placeholder="Optional"
 								/>
 							</div>
 							<div class="flex items-end justify-between gap-3 sm:col-span-2 lg:col-span-4">
-								<label class="flex items-center gap-2 text-xs text-white/60">
-									<input
+								<Label class="flex items-center gap-2 text-xs text-white/60 font-normal normal-case tracking-normal">
+									<Input
 										type="checkbox"
 										name="enabled"
 										checked={option.enabled}
-										class="accent-indigo-500"
+										class="accent-indigo-500 h-auto w-auto border-0 bg-transparent p-0"
 									/>
 									Visible to users
-								</label>
-								<button
+								</Label>
+								<Button
+									variant="outline"
+									size="sm"
 									type="submit"
 									class="border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20"
 								>
 									Save changes
-								</button>
+								</Button>
 							</div>
 						</form>
 
@@ -315,38 +311,38 @@
 								<span class="text-white/60">{formatPrice(option.priceCents, data.settings.currency)}</span>
 								<span>·</span>
 								<span>{option.credits.toLocaleString()} {data.settings.creditName}</span>
-								<span
-									class="border px-2 py-0.5 {option.enabled
-										? 'border-emerald-500/30 text-emerald-300'
-										: 'border-white/10 text-white/40'}"
-								>
+								<Badge variant={option.enabled ? 'success' : 'default'}>
 									{option.enabled ? 'Visible' : 'Hidden'}
-								</span>
+								</Badge>
 							</div>
 							<div class="flex items-center gap-2">
 								<form method="POST" action="?/toggle">
-									<input type="hidden" name="id" value={option.id} />
-									<input type="hidden" name="enabled" value={String(!option.enabled)} />
-									<button
+									<Input type="hidden" name="id" value={option.id} />
+									<Input type="hidden" name="enabled" value={String(!option.enabled)} />
+									<Button
+										variant="outline"
+										size="xs"
 										type="submit"
 										class="border border-white/10 px-2 py-1 text-[10px] font-semibold tracking-widest text-white/50 uppercase transition hover:border-white/20 hover:text-white"
 									>
 										{option.enabled ? 'Hide' : 'Show'}
-									</button>
+									</Button>
 								</form>
 								<form method="POST" action="?/delete">
-									<input type="hidden" name="id" value={option.id} />
-									<button
+									<Input type="hidden" name="id" value={option.id} />
+									<Button
+										variant="outline"
+										size="icon-xs"
 										type="submit"
-										class="border border-red-500/20 p-1.5 text-red-300/70 transition hover:border-red-500/40 hover:text-red-300"
+										class="border border-red-500/20 p-1.5 text-red-300/70 transition hover:border-red-500/40 hover:text-red-300 hover:bg-transparent"
 										aria-label="Delete {option.label}"
 									>
 										<IconTrash class="h-3.5 w-3.5" />
-									</button>
+									</Button>
 								</form>
 							</div>
 						</div>
-					</article>
+					</Card.Content></Card.Root>
 				{/each}
 			</div>
 		{/if}

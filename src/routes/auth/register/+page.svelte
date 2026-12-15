@@ -9,6 +9,9 @@
 	import IconShieldLock from '@tabler/icons-svelte/icons/shield-lock';
 	import logo from '#lib/assets/logo.svg';
 	import { registerSchema } from '#lib/schemas.ts';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -25,7 +28,7 @@
 	const { enhance, errors, message: registerMessage, submitting } = register;
 
 	const inputCls =
-		'appearance-none rounded-none peer relative block w-full pl-11 pr-3 pt-5 pb-1.5 border border-white/10 bg-transparent text-white focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition duration-150';
+		'appearance-none peer relative block pl-11 pt-5 pb-1.5 bg-transparent focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition duration-150';
 	const iconCls =
 		'absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40 peer-focus:text-white/60 pointer-events-none transition-all duration-150';
 	const labelCls =
@@ -48,7 +51,7 @@
 			<p class="mt-1 text-center text-sm text-white/60">Sign up to get started with {data.branding.name}</p>
 		</div>
 		<form class="space-y-5" method="POST" action="/auth/register" use:enhance>
-			<input type="hidden" name="ref" value={data.ref ?? ''} />
+			<Input type="hidden" name="ref" value={data.ref ?? ''} />
 			{#if data.referrer}
 				<div
 					class="border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-center text-xs text-indigo-200"
@@ -59,7 +62,7 @@
 			<div class="space-y-4">
 				<div class="relative">
 					<IconUser class={iconCls} />
-					<input
+					<Input
 						id="name"
 						name="name"
 						type="text"
@@ -69,14 +72,14 @@
 						class={inputCls}
 						bind:value={$name}
 					/>
-					<label for="name" class={labelCls}>Full name</label>
+					<Label for="name" class={`${labelCls} font-normal normal-case tracking-normal leading-normal`}>Full name</Label>
 				</div>
 				{#if $errors.name}
 					<p class={fieldErrorCls} role="alert">{$errors.name.join(' ')}</p>
 				{/if}
 				<div class="relative">
 					<IconMail class={iconCls} />
-					<input
+					<Input
 						id="email"
 						name="email"
 						type="email"
@@ -86,14 +89,14 @@
 						class={inputCls}
 						bind:value={$email}
 					/>
-					<label for="email" class={labelCls}>Email address</label>
+					<Label for="email" class={`${labelCls} font-normal normal-case tracking-normal leading-normal`}>Email address</Label>
 				</div>
 				{#if $errors.email}
 					<p class={fieldErrorCls} role="alert">{$errors.email.join(' ')}</p>
 				{/if}
 				<div class="relative">
 					<IconLock class={iconCls} />
-					<input
+					<Input
 						id="password"
 						name="password"
 						type="password"
@@ -104,14 +107,14 @@
 						class={inputCls}
 						bind:value={$password}
 					/>
-					<label for="password" class={labelCls}>Password</label>
+					<Label for="password" class={`${labelCls} font-normal normal-case tracking-normal leading-normal`}>Password</Label>
 				</div>
 				{#if $errors.password}
 					<p class={fieldErrorCls} role="alert">{$errors.password.join(' ')}</p>
 				{/if}
 				<div class="relative">
 					<IconShieldLock class={iconCls} />
-					<input
+					<Input
 						id="confirm-password"
 						name="confirmPassword"
 						type="password"
@@ -121,7 +124,7 @@
 						class={inputCls}
 						bind:value={$confirmPassword}
 					/>
-					<label for="confirm-password" class={labelCls}>Confirm password</label>
+					<Label for="confirm-password" class={`${labelCls} font-normal normal-case tracking-normal leading-normal`}>Confirm password</Label>
 				</div>
 				{#if $errors.confirmPassword}
 					<p class={fieldErrorCls} role="alert">{$errors.confirmPassword.join(' ')}</p>
@@ -139,13 +142,14 @@
 			{/if}
 
 			<div>
-				<button
+				<Button
 					type="submit"
 					disabled={$submitting}
-					class="group relative w-full flex justify-center py-2.5 px-4 border border-transparent text-sm font-semibold rounded-none text-white bg-indigo-600 hover:bg-indigo-500 hover:scale-[1.02] active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1a1a1a] focus:ring-indigo-500 transition duration-150 ease-in-out disabled:pointer-events-none disabled:opacity-50"
+					variant="default"
+					class="group relative w-full flex justify-center py-2.5 px-4 border border-transparent text-sm font-semibold rounded-none text-white bg-indigo-600 hover:bg-indigo-500 hover:scale-[1.02] active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1a1a1a] focus:ring-indigo-500 transition duration-150 ease-in-out disabled:pointer-events-none disabled:opacity-50 normal-case tracking-normal"
 				>
 					{$submitting ? 'Creating account...' : 'Create account'}
-				</button>
+				</Button>
 			</div>
 		</form>
 		<div class="text-center mt-2">

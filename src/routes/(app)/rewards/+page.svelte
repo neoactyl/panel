@@ -1,9 +1,14 @@
 <script lang="ts">
+	import PageHeader from '#lib/components/app/PageHeader.svelte';
 	import { deserialize, enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import IconCoin from '@tabler/icons-svelte/icons/coin';
 	import IconExternalLink from '@tabler/icons-svelte/icons/external-link';
 	import IconCheck from '@tabler/icons-svelte/icons/check';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -76,30 +81,25 @@
 </svelte:head>
 
 <div class="space-y-6">
-	<div class="flex flex-wrap items-start justify-between gap-4">
-		<div>
-			<h1 class="text-xl font-semibold tracking-tight text-white">Rewards</h1>
-			<p class="mt-1 text-sm text-white/50">
-				Complete tasks, redeem vouchers and share credits with other members.
-			</p>
-		</div>
+	<PageHeader
+		title="Rewards"
+		description="Complete tasks, redeem vouchers and share credits with other members."
+	>
 		<div class="flex items-center gap-2 border border-white/10 bg-[#1a1a1a] px-4 py-2">
 			<IconCoin class="size-4 text-amber-400" />
 			<span class="text-lg font-semibold text-white">{data.balance}</span>
 			<span class="text-[10px] tracking-widest text-white/40 uppercase">Credits</span>
 		</div>
-	</div>
+	</PageHeader>
 
 	{#if error}
-		<div class="border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</div>
+		<NoticeBanner tone="error" class="px-4 py-3 text-red-300">{error}</NoticeBanner>
 	{/if}
 
 	{#if data.verified}
-		<div
-			class="border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300"
-		>
+		<NoticeBanner tone="success" class="px-4 py-3 text-emerald-300">
 			Task verified. Your credits have been added automatically.
-		</div>
+		</NoticeBanner>
 	{/if}
 
 	<section class="space-y-3">
@@ -109,26 +109,29 @@
 		</div>
 
 		{#if !data.tasksEnabled}
-			<div class="border border-white/10 bg-[#1a1a1a] p-4 text-sm text-white/40">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+				<Card.Content class="p-4 text-sm text-white/40">
 				Tasks are currently disabled.
-			</div>
+			</Card.Content></Card.Root>
 		{:else if data.tasks.length === 0}
-			<div class="border border-white/10 bg-[#1a1a1a] p-4 text-sm text-white/40">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+				<Card.Content class="p-4 text-sm text-white/40">
 				No tasks are available right now. Check back soon.
-			</div>
+			</Card.Content></Card.Root>
 		{:else}
 			<div class="grid gap-3 sm:grid-cols-2">
 				{#each data.tasks as task (task.id)}
-					<div class="flex flex-col justify-between border border-white/10 bg-[#1a1a1a] p-4">
+					<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+						<Card.Content class="flex flex-1 flex-col justify-between p-4">
 						<div>
 							<div class="flex items-start justify-between gap-3">
 								<div>
 									<h3 class="text-sm font-semibold text-white">{task.title}</h3>
 									<p class="mt-1 text-xs text-white/40">{task.description}</p>
 								</div>
-								<span class="shrink-0 border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold tracking-widest text-amber-300 uppercase">
+								<Badge variant="warning" class="shrink-0 py-1 font-sans text-[10px] font-semibold tracking-widest">
 									+{task.reward}
-								</span>
+								</Badge>
 							</div>
 							<div class="mt-3 flex flex-wrap gap-2 text-[10px] tracking-widest text-white/30 uppercase">
 								<span>{task.provider}</span>
@@ -145,23 +148,27 @@
 						</div>
 
 						<div class="mt-4 flex items-center gap-2">
-							<button
+							<Button
 								type="button"
+								variant="outline"
+								size="xs"
 								disabled={!available(task) || busy === task.id}
 								onclick={() => start(task.id)}
 								class="flex-1 border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 text-[10px] font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-40"
 							>
 								{busy === task.id ? 'Opening...' : 'Start task'}
-							</button>
+							</Button>
 							{#if !task.autoCredit}
-								<button
+								<Button
 									type="button"
+									variant="outline"
+									size="xs"
 									disabled={busy === `claim:${task.id}`}
 									onclick={() => claim(task.id)}
 									class="border border-white/10 px-3 py-1.5 text-[10px] font-semibold tracking-widest text-white/60 uppercase transition hover:border-white/20 hover:text-white disabled:opacity-40"
 								>
 									<IconCheck class="inline size-3" /> Claim
-								</button>
+								</Button>
 							{/if}
 						</div>
 						{#if task.autoCredit}
@@ -174,7 +181,7 @@
 								Available again {new Date(task.nextAvailableAt ?? '').toLocaleString()}
 							</div>
 						{/if}
-					</div>
+					</Card.Content></Card.Root>
 				{/each}
 			</div>
 		{/if}

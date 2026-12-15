@@ -4,7 +4,7 @@ import { deleteServerOwner } from "#lib/server/panel/ownership.ts";
 import { CreditError, spendCredits } from "#lib/server/billing/credits.ts";
 import { invalidateBillingAccessCache } from "#lib/server/billing/access.ts";
 import { db } from "#lib/server/db/index.ts";
-import { serverBilling, serverEntitlement } from "#lib/server/db/ops.ts";
+import { serverBilling } from "#lib/server/db/ops.ts";
 import { logActivity } from "#lib/server/system/logs.ts";
 import { notifyUser } from "#lib/server/system/notifications.ts";
 import { getBool, getNumber, getSetting } from "#lib/server/config/settings.ts";
@@ -231,54 +231,6 @@ export const setAutoRenew = async (
     .run();
 
   return true;
-};
-
-export const addServerEntitlement = async ({
-  serverId,
-  userId,
-  storefrontItemId,
-  cpu,
-  memory,
-  disk,
-  renewalPrice,
-}: {
-  serverId: string;
-  userId: string;
-  storefrontItemId: string;
-  cpu: number;
-  memory: number;
-  disk: number;
-  renewalPrice: number;
-}) => {
-  const billing = await getServerBilling(serverId);
-  if (!billing) {
-    await createServerBilling({ serverId, userId });
-  }
-
-  const [entitlement] = await db
-    .insert(serverEntitlement)
-    .values({
-      serverId,
-      userId,
-      storefrontItemId,
-      cpu,
-      memory,
-      disk,
-      renewalPrice: Math.max(0, Math.floor(renewalPrice)),
-      createdAt: new Date(),
-    })
-    .returning();
-
-  await db
-    .update(serverBilling)
-    .set({
-      renewalPrice: sql`${serverBilling.renewalPrice} + ${Math.max(0, Math.floor(renewalPrice))}`,
-      updatedAt: new Date(),
-    })
-    .where(eq(serverBilling.serverId, serverId))
-    .run();
-
-  return entitlement;
 };
 
 const resumeBillingServer = async (serverId: string) => {
@@ -924,17 +876,3 @@ export const maybeRunRenewals = async (intervalMs = 5 * 60 * 1000) => {
   }
 };
 
-export const getExpiringBillings = async (userId: string, days = 7) => {
-  const threshold = addDays(new Date(), days);
-
-  return db
-    .select()
-    .from(serverBilling)
-    .where(
-      and(
-        eq(serverBilling.userId, userId),
-        eq(serverBilling.status, "active"),
-        lte(serverBilling.nextRenewalAt, threshold),
-      ),
-    );
-};

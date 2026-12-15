@@ -192,13 +192,6 @@ function safeNumberToString(value: bigint | number): string {
   return value.toString();
 }
 
-export const getTopupOption = async (optionId: string) =>
-  db
-    .select()
-    .from(creditTopupOption)
-    .where(eq(creditTopupOption.id, optionId))
-    .get();
-
 export const resolveTopupQuote = async ({
   optionId,
   credits,

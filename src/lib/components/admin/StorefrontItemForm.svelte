@@ -5,8 +5,13 @@
 	import IconPlus from '@tabler/icons-svelte/icons/plus';
 	import type { SuperForm } from 'sveltekit-superforms';
 	import type { StorefrontItemFields } from '#lib/schemas.ts';
-	import { adminInputClass } from '#lib/styles.ts';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { Select } from '#lib/components/ui/select/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
+	import * as Card from '#lib/components/ui/card/index.js';
 
 	let {
     nodes,
@@ -29,8 +34,6 @@
 			? software.filter((egg) => egg.groupId === Number($fields.softwareGroup))
 			: software
 	);
-
-	const inputClass = `mt-1 ${adminInputClass}`;
 </script>
 
 <div class="space-y-5">
@@ -43,16 +46,13 @@
 	</a>
 
 	{#if $message && typeof $message !== 'string'}
-		<div
-			class="border px-3 py-2 text-sm {$message.status === 'error'
-				? 'border-red-500/30 bg-red-500/10 text-red-200'
-				: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'}"
-		>
+		<NoticeBanner tone={$message.status === 'error' ? 'error' : 'success'}>
 			{$message.text}
-		</div>
+		</NoticeBanner>
 	{/if}
 
-	<form method="POST" action="?/save" use:enhance class="border border-white/10 bg-[#1a1a1a] p-5">
+	<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-5">
+	<form method="POST" action="?/save" use:enhance>
 		<div class="flex items-center gap-2">
 			<IconPlus class="h-4 w-4 text-white/30" />
 			<h2 class="text-sm font-bold text-white">
@@ -61,187 +61,187 @@
 		</div>
 
 		<div class="mt-4 grid gap-4 sm:grid-cols-2">
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Name</span>
-				<input name="name" bind:value={$fields.name} required maxlength="80" class={inputClass} />
-			</label>
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Icon</span>
-				<input name="icon" bind:value={$fields.icon} maxlength="50" class={inputClass} />
-			</label>
+			<div class="block">
+				<Label class="text-white/40">Name</Label>
+				<Input name="name" bind:value={$fields.name} required maxlength={80} class="mt-1" />
+			</div>
+			<div class="block">
+				<Label class="text-white/40">Icon</Label>
+				<Input name="icon" bind:value={$fields.icon} maxlength={50} class="mt-1" />
+			</div>
 		</div>
 
-		<label class="mt-4 block">
-			<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Description</span>
-			<textarea name="description" bind:value={$fields.description} rows="2" maxlength="500" class="mt-1 w-full resize-y border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white outline-none focus:border-indigo-500/50"></textarea>
-		</label>
+		<div class="mt-4 block">
+			<Label class="text-white/40">Description</Label>
+			<Textarea name="description" bind:value={$fields.description} rows={2} maxlength={500} class="mt-1 resize-y"/>
+		</div>
 
 		<div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Kind</span>
-				<select bind:value={$fields.kind} name="kind" class={inputClass}>
+			<div class="block">
+				<Label class="text-white/40">Kind</Label>
+				<Select bind:value={$fields.kind} name="kind" class="mt-1">
 					<option value="server">Full server</option>
 					<option value="resource">Resource upgrade</option>
-				</select>
-			</label>
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Price</span>
-				<input name="price" type="number" min="0" bind:value={$fields.price} class={inputClass} />
-			</label>
+				</Select>
+			</div>
+			<div class="block">
+				<Label class="text-white/40">Price</Label>
+				<Input name="price" type="number" min={0} bind:value={$fields.price} class="mt-1" />
+			</div>
 			{#if $fields.kind === 'server'}
-				<label class="block">
-					<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">
+				<div class="block">
+					<Label class="text-white/40">
 						Renewal price
-					</span>
-					<input
+					</Label>
+					<Input
 						name="renewalPrice"
 						type="number"
-						min="0"
+						min={0}
 						bind:value={$fields.renewalPrice}
-						class={inputClass}
+						class="mt-1"
 					/>
-				</label>
+				</div>
 			{/if}
 			{#if $fields.kind === 'server'}
-				<label class="block">
-					<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Renewal interval (days)</span>
-					<input
+				<div class="block">
+					<Label class="text-white/40">Renewal interval (days)</Label>
+					<Input
 						name="durationDays"
 						type="number"
-						min="1"
+						min={1}
 						bind:value={$fields.durationDays}
-						class={inputClass}
+						class="mt-1"
 					/>
-				</label>
+				</div>
 			{/if}
 		</div>
 
 		<div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">
+			<div class="block">
+				<Label class="text-white/40">
 					{$fields.kind === 'resource' ? 'CPU added' : 'CPU %'}
-				</span>
-				<input
+				</Label>
+				<Input
 					name="cpu"
 					type="number"
 					min={$fields.kind === 'resource' ? 0 : 1}
 					required
 					bind:value={$fields.cpu}
-					class={inputClass}
+					class="mt-1"
 				/>
-			</label>
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">
+			</div>
+			<div class="block">
+				<Label class="text-white/40">
 					{$fields.kind === 'resource' ? 'Memory added MB' : 'Memory MB'}
-				</span>
-				<input
+				</Label>
+				<Input
 					name="memory"
 					type="number"
 					min={$fields.kind === 'resource' ? 0 : 1}
 					required
 					bind:value={$fields.memory}
-					class={inputClass}
+					class="mt-1"
 				/>
-			</label>
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">
+			</div>
+			<div class="block">
+				<Label class="text-white/40">
 					{$fields.kind === 'resource' ? 'Disk added MB' : 'Disk MB'}
-				</span>
-				<input
+				</Label>
+				<Input
 					name="disk"
 					type="number"
 					min={$fields.kind === 'resource' ? 0 : 1}
 					required
 					bind:value={$fields.disk}
-					class={inputClass}
+					class="mt-1"
 				/>
-			</label>
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Sort order</span>
-				<input name="sortOrder" type="number" min="0" bind:value={$fields.sortOrder} class={inputClass} />
-			</label>
+			</div>
+			<div class="block">
+				<Label class="text-white/40">Sort order</Label>
+				<Input name="sortOrder" type="number" min={0} bind:value={$fields.sortOrder} class="mt-1" />
+			</div>
 		</div>
 
 		{#if $fields.kind === 'server'}
 			<div class="mt-4 grid gap-4 sm:grid-cols-3">
-				<label class="block">
-					<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Node</span>
-					<select name="node" bind:value={$fields.node} class={inputClass}>
+				<div class="block">
+					<Label class="text-white/40">Node</Label>
+					<Select name="node" bind:value={$fields.node} class="mt-1">
 						<option value="">First available</option>
 						{#each nodes as node (node.id)}
 							<option value={node.id}>{node.name}</option>
 						{/each}
-					</select>
-				</label>
-				<label class="block">
-					<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Nest</span>
-					<select name="softwareGroup" bind:value={$fields.softwareGroup} class={inputClass}>
+					</Select>
+				</div>
+				<div class="block">
+					<Label class="text-white/40">Nest</Label>
+					<Select name="softwareGroup" bind:value={$fields.softwareGroup} class="mt-1">
 						<option value="">First available</option>
 						{#each groups as group (group.id)}
 							<option value={String(group.id)}>{group.name}</option>
 						{/each}
-					</select>
-				</label>
-				<label class="block">
-					<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Egg</span>
-					<select name="software" bind:value={$fields.software} class={inputClass}>
+					</Select>
+				</div>
+				<div class="block">
+					<Label class="text-white/40">Egg</Label>
+					<Select name="software" bind:value={$fields.software} class="mt-1">
 						<option value="">First available</option>
 						{#each availableSoftware as egg (egg.id)}
 							<option value={String(egg.id)}>{egg.name}</option>
 						{/each}
-					</select>
-				</label>
+					</Select>
+				</div>
 			</div>
 		{/if}
 
 		<div class="mt-4 grid gap-4 sm:grid-cols-2">
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">After claim</span>
-				<select name="successMode" bind:value={$fields.successMode} class={inputClass}>
+			<div class="block">
+				<Label class="text-white/40">After claim</Label>
+				<Select name="successMode" bind:value={$fields.successMode} class="mt-1">
 					<option value="console">Open the server console</option>
 					<option value="redirect">Redirect to a URL</option>
 					<option value="message">Show a success message</option>
-				</select>
-			</label>
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Redirect URL</span>
-				<input
+				</Select>
+			</div>
+			<div class="block">
+				<Label class="text-white/40">Redirect URL</Label>
+				<Input
 					name="successUrl"
 					bind:value={$fields.successUrl}
 					placeholder={'/server/{serverId}'}
-					maxlength="500"
-					class={inputClass}
+					maxlength={500}
+					class="mt-1"
 				/>
-			</label>
+			</div>
 		</div>
 
-		<label class="mt-4 block">
-			<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Success message</span>
-			<textarea name="successMessage" bind:value={$fields.successMessage} rows="2" maxlength="500" class="mt-1 w-full resize-y border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white outline-none focus:border-indigo-500/50"></textarea>
-		</label>
+		<div class="mt-4 block">
+			<Label class="text-white/40">Success message</Label>
+			<Textarea name="successMessage" bind:value={$fields.successMessage} rows={2} maxlength={500} class="mt-1 resize-y"/>
+		</div>
 
 		<div class="mt-4 flex flex-wrap gap-5">
-			<label class="flex items-center gap-2 text-xs text-white/60">
+			<Label class="flex items-center gap-2 text-xs text-white/60 font-normal normal-case tracking-normal">
 				<Checkbox name="enabled" bind:checked={$fields.enabled} />
 				Enabled
-			</label>
-			<label class="flex items-center gap-2 text-xs text-white/60">
+			</Label>
+			<Label class="flex items-center gap-2 text-xs text-white/60 font-normal normal-case tracking-normal">
 				<Checkbox name="oncePerUser" bind:checked={$fields.oncePerUser} />
 				Once per user
-			</label>
-			<label class="flex items-center gap-2 text-xs text-white/60">
+			</Label>
+			<Label class="flex items-center gap-2 text-xs text-white/60 font-normal normal-case tracking-normal">
 				<Checkbox name="stackable" bind:checked={$fields.stackable} />
 				Stackable
-			</label>
+			</Label>
 			{#if $fields.kind === 'server'}
-				<label class="flex items-center gap-2 text-xs text-white/60">
+				<Label class="flex items-center gap-2 text-xs text-white/60 font-normal normal-case tracking-normal">
 					<Checkbox name="renewable" bind:checked={$fields.renewable} />
 					Renewable
-				</label>
-				<label class="flex items-center gap-2 text-xs text-white/60">
+				</Label>
+				<Label class="flex items-center gap-2 text-xs text-white/60 font-normal normal-case tracking-normal">
 					<Checkbox name="removable" bind:checked={$fields.removable} />
 					Removable
-				</label>
+				</Label>
 			{/if}
 		</div>
 
@@ -259,5 +259,5 @@
 				Cancel
 			</a>
 		</div>
-	</form>
+	</form></Card.Content></Card.Root>
 </div>

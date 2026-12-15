@@ -1103,7 +1103,6 @@ export class MockAdapter extends Adapter {
 
   override async deleteUser(userId: string): Promise<void> {
     // Mock implementation - just log it
-    console.log("[mock] deleteUser called for:", userId);
   }
 
   override async listActivities(id: string): Promise<Activity[]> {

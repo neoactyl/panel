@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '#lib/components/app/PageHeader.svelte';
 	import { fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import IconPlus from '@tabler/icons-svelte/icons/plus';
@@ -11,6 +12,9 @@
 	import IconVolume from '@tabler/icons-svelte/icons/volume';
 	import IconVolume2 from '@tabler/icons-svelte/icons/volume-2';
 	import { SERVER_STATE_STYLES } from '#lib/status.ts';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import { message } from 'sveltekit-superforms';
 	import type { PageProps } from './$types';
 
@@ -73,14 +77,13 @@
 	<div class="mx-auto max-w-4xl">
 		<header
 			in:fly={{ y: 16, duration: 350, easing: cubicOut }}
-			class="mb-8 flex flex-wrap items-end justify-between gap-4"
+			class="mb-8"
 		>
-			<div>
-				<h1 class="text-xl font-extrabold tracking-tight text-white">
-					Welcome back{user.name ? `, ${user.name}` : ''}
-				</h1>
-				<p class="mt-1 text-sm text-white/60">Here is an overview of your resources.</p>
-			</div>
+			<PageHeader
+				class="items-end"
+				title={`Welcome back${user.name ? `, ${user.name}` : ''}`}
+				description="Here is an overview of your resources."
+			>
 			{#if data.linked || !data.panelLinkAvailable}
 				<a
 					href="/server/create"
@@ -90,11 +93,13 @@
 					Create server
 				</a>
 			{/if}
+			</PageHeader>
 		</header>
 
 		{#if data.panelLinkAvailable && !data.linked}
-			<div
-				class="mb-8 flex flex-wrap items-center justify-between gap-3 border border-amber-500/30 bg-amber-500/10 p-4"
+			<NoticeBanner
+				tone="warning"
+				class="mb-8 flex flex-wrap items-center justify-between gap-3 p-4"
 			>
 				<p class="text-sm text-amber-100">
 					Link your panel account to see your servers and resources.
@@ -105,7 +110,7 @@
 				>
 					Link account
 				</a>
-			</div>
+			</NoticeBanner>
 		{/if}
 
 		<section>
@@ -212,13 +217,9 @@
 								</div>
 							</div>
 							<div class="flex shrink-0 items-center gap-3">
-								<span
-									class="border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase {SERVER_STATE_STYLES[
-										server.state
-									]}"
-								>
+								<Badge class="font-sans font-semibold {SERVER_STATE_STYLES[server.state]}">
 									{server.state}
-								</span>
+								</Badge>
 								<IconChevronRight
 									class="h-4 w-4 text-white/20 transition group-hover:translate-x-0.5 group-hover:text-indigo-300"
 								/>
@@ -226,10 +227,11 @@
 						</a>
 					{/each}
 				</div>		{:else}
-			<div class="flex flex-col items-center gap-3 border border-white/10 bg-[#1a1a1a] py-14 text-center">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+				<Card.Content class="flex flex-col items-center gap-3 py-14 text-center">
 				<IconServer class="h-8 w-8 text-white/20" />
 				<p class="text-sm text-white/50">No servers yet. Create your first one to get started.</p>
-			</div>
+			</Card.Content></Card.Root>
 		{/if}
 	</section>
 	</div>

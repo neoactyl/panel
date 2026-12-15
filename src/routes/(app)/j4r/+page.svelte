@@ -5,6 +5,11 @@
 	import IconCheck from '@tabler/icons-svelte/icons/check';
 	import IconRefresh from '@tabler/icons-svelte/icons/refresh';
 	import IconExternalLink from '@tabler/icons-svelte/icons/external-link';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -29,36 +34,37 @@
 	</div>
 
 	{#if form?.error}
-		<div class="border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+		<NoticeBanner tone="error" class="px-4 py-3 text-red-300">
 			{form.error}
-		</div>
+		</NoticeBanner>
 	{/if}
 
 	{#if claimed !== null}
-		<div
-			class="border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300"
-		>
+		<NoticeBanner tone="success" class="px-4 py-3 text-emerald-300">
 			<IconCheck class="mr-2 inline size-4" />
 			{claimed > 0 ? `Reward claimed: ${claimed} credits.` : 'Your Discord membership is verified.'}
 			{#if claimedGuildId}
 				<span class="ml-1 text-emerald-200/60">({claimedGuildId})</span>
 			{/if}
-		</div>
+		</NoticeBanner>
 	{/if}
 
-	<div class="border border-white/10 bg-[#1a1a1a] p-5">
+	<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+		<Card.Content class="p-5">
 		{#if !data.state.linked}
 			<div class="space-y-4 text-center">
 				<p class="text-sm text-white/50">
 					Connect your Discord account to verify that you are a member of our server.
 				</p>
 				<form method="POST" action="?/link" use:enhance>
-					<button
+					<Button
 						type="submit"
+						variant="outline"
+						size="xs"
 						class="inline-flex items-center gap-2 border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20"
 					>
 						<IconBrandDiscord class="size-4" /> Link Discord account
-					</button>
+					</Button>
 				</form>
 			</div>
 		{:else}
@@ -70,40 +76,43 @@
 							{data.state.username || data.state.discordId}
 						</div>
 					</div>
-					<span
-						class="border px-2 py-1 text-[10px] font-semibold tracking-widest uppercase {data.state.verified
-							? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-							: 'border-red-500/30 bg-red-500/10 text-red-300'}"
+					<Badge
+						variant={data.state.verified ? 'success' : 'destructive'}
+						class={data.state.verified
+							? 'py-1 font-sans text-[10px] font-semibold tracking-widest'
+							: 'py-1 font-sans text-[10px] font-semibold tracking-widest text-red-300'}
 					>
 						{data.state.verified ? 'Verified' : 'Not verified'}
-					</span>
+					</Badge>
 				</div>
 
 				{#if data.state.error}
-					<div class="border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+					<NoticeBanner tone="error" class="px-4 py-3 text-red-300">
 						Discord verification failed: {data.state.error}
-					</div>
+					</NoticeBanner>
 				{/if}
 
 				{#if data.state.scopeMissing}
-					<div class="border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+					<NoticeBanner tone="warning" class="px-4 py-3">
 						Your Discord link is missing the server list permission. Re-link your account to verify
 						membership.
 						<form method="POST" action="?/link" use:enhance class="mt-3">
-							<button
+							<Button
 								type="submit"
+								variant="outline"
+								size="xs"
 								class="inline-flex items-center gap-2 border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-amber-100 uppercase transition hover:bg-amber-400/20"
 							>
 								<IconBrandDiscord class="size-4" /> Re-link Discord account
-							</button>
+							</Button>
 						</form>
-					</div>
+					</NoticeBanner>
 				{/if}
 
 				{#if data.state.requiredGuildIds.length === 0}
-					<div class="border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+					<NoticeBanner tone="warning" class="px-4 py-3">
 						No Discord servers are configured for join-for-resources yet.
-					</div>
+					</NoticeBanner>
 				{/if}
 
 				{#each data.state.guilds as guild (guild.guildId)}
@@ -113,12 +122,11 @@
 								<div class="text-[10px] tracking-widest text-white/40 uppercase">Server</div>
 								<div class="mt-1 font-mono text-sm text-white/80">{guild.guildId}</div>
 							</div>
-							<span
-								class="border px-2 py-1 text-[10px] font-semibold tracking-widest uppercase {guild.verified
-									? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-									: guild.member
-										? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-										: 'border-red-500/30 bg-red-500/10 text-red-300'}"
+							<Badge
+								variant={guild.verified ? 'success' : guild.member ? 'warning' : 'destructive'}
+								class={guild.verified || guild.member
+									? 'py-1 font-sans text-[10px] font-semibold tracking-widest'
+									: 'py-1 font-sans text-[10px] font-semibold tracking-widest text-red-300'}
 							>
 								{guild.claimedAt
 									? 'Claimed'
@@ -127,7 +135,7 @@
 										: guild.member
 											? 'Missing role'
 											: 'Not joined'}
-							</span>
+							</Badge>
 						</div>
 
 						<div class="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
@@ -172,14 +180,16 @@
 									</a>
 								{/if}
 								<form method="POST" action="?/claim" use:enhance class="flex-1">
-									<input type="hidden" name="guildId" value={guild.guildId} />
-									<button
+									<Input type="hidden" name="guildId" value={guild.guildId} />
+									<Button
 										type="submit"
+										variant="outline"
+										size="xs"
 										disabled={!data.state.j4rEnabled || !guild.verified || data.state.scopeMissing}
 										class="flex w-full items-center justify-center gap-2 border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-emerald-200 uppercase transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
 									>
 										<IconCheck class="size-4" /> Claim reward
-									</button>
+									</Button>
 								</form>
 							</div>
 							{#if !guild.verified}
@@ -198,12 +208,14 @@
 				{/each}
 
 				<form method="POST" action="?/verify" use:enhance>
-					<button
+					<Button
 						type="submit"
+						variant="outline"
+						size="xs"
 						class="flex w-full items-center justify-center gap-2 border border-white/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-white/60 uppercase transition hover:border-white/20 hover:text-white"
 					>
 						<IconRefresh class="size-4" /> Re-check membership
-					</button>
+					</Button>
 				</form>
 			</div>
 		{/if}
@@ -213,5 +225,5 @@
 				The Discord guild is not configured yet. Ask an administrator to finish setup.
 			</p>
 		{/if}
-	</div>
+	</Card.Content></Card.Root>
 </div>

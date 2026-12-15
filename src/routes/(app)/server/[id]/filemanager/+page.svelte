@@ -5,7 +5,12 @@
 	import * as CodeBlock from '#lib/components/ui/code-block/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { formatBytes, formatDateTime } from '#lib/format.ts';
-	import { monoInputClass } from '#lib/styles.ts';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import IconFolder from '@tabler/icons-svelte/icons/folder';
 	import IconFolderOpen from '@tabler/icons-svelte/icons/folder-open';
 	import IconArrowLeft from '@tabler/icons-svelte/icons/arrow-left';
@@ -625,14 +630,16 @@
 	<div>
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 			<div class="flex min-w-0 items-center gap-3">
-				<button
+				<Button
 					type="button"
+					variant="outline"
+					size="icon-sm"
 					onclick={closeEditor}
 					aria-label="Back to files"
-					class="flex h-8 w-8 shrink-0 items-center justify-center border border-white/10 bg-white/5 text-white/60 transition hover:bg-white/10 hover:text-white"
+					class="h-8 w-8 shrink-0 border-white/10 bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
 				>
 					<IconArrowLeft class="h-4 w-4" />
-				</button>
+				</Button>
 				<div class="min-w-0">
 					<h2 class="flex items-center gap-2 text-sm font-semibold text-white">
 						<Icon class="h-4 w-4 shrink-0 {iconColor(editor.file)}" />
@@ -645,23 +652,27 @@
 			</div>
 
 			<div class="flex items-center gap-2">
-				<button
+				<Button
 					type="button"
+					variant="outline"
+					size="xs"
 					onclick={() => (preview = !preview)}
-					class="flex items-center gap-1.5 border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10"
+					class="border-white/10 bg-white/5 px-2.5 text-white/80 normal-case tracking-normal hover:bg-white/10"
 				>
 					<IconEye class="h-3.5 w-3.5" />
 					{preview ? 'Edit' : 'Preview'}
-				</button>
-				<button
+				</Button>
+				<Button
 					type="button"
+					variant="outline"
+					size="xs"
 					onclick={save}
 					disabled={editorLoading}
-					class="flex items-center gap-1.5 border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/25 disabled:opacity-40"
+					class="border-indigo-500/40 bg-indigo-500/15 text-indigo-200 normal-case tracking-normal hover:bg-indigo-500/25 disabled:opacity-40"
 				>
 					<IconDeviceFloppy class="h-3.5 w-3.5" />
 					Save
-				</button>
+				</Button>
 			</div>
 		</div>
 
@@ -683,13 +694,13 @@
 					class="h-[calc(100svh-19rem)] min-h-[320px] bg-[#0d0d0d] text-xs text-white/70"
 				/>
 			{:else}
-				<textarea
+				<Textarea
 					bind:value={draft}
 					spellcheck="false"
 					disabled={editorLoading}
 					placeholder={editorLoading ? 'Loading file...' : ''}
-					class="h-[calc(100svh-19rem)] min-h-[320px] w-full resize-none bg-[#0d0d0d] px-4 py-4 font-mono text-xs leading-relaxed text-white/80 focus:outline-none disabled:opacity-60"
-				></textarea>
+					class="h-[calc(100svh-19rem)] min-h-[320px] resize-none border-none bg-[#0d0d0d] px-4 py-4 font-mono text-xs leading-relaxed text-white/80 focus:outline-none disabled:opacity-60"
+				/>
 			{/if}
 
 			<CodeBlock.Footer class="justify-between border-t border-white/10 py-2">
@@ -703,7 +714,7 @@
 		</CodeBlock.Root>
 	</div>
 {:else}
-<section class="mb-4 border border-white/10 bg-[#1a1a1a] px-4 py-3">
+<Card.Root class="mb-4 border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="px-4 py-3">
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<div class="flex items-center gap-3">
 			<div class="flex h-9 w-9 shrink-0 items-center justify-center border border-white/10 bg-white/5">
@@ -732,9 +743,9 @@
 			</div>
 		</div>
 	</div>
-</section>
+</Card.Content></Card.Root>
 
-<section class="border border-white/10 bg-[#1a1a1a]">
+<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-0">
 	<div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-2">
 		<Breadcrumb.Root>
 			<Breadcrumb.List>
@@ -769,42 +780,50 @@
 
 		<div class="flex items-center gap-2">
 			{#if clipboard && fileCapabilities.write}
-				<button
+				<Button
 					type="button"
+					variant="outline"
+					size="xs"
 					onclick={paste}
-					class="flex items-center gap-1.5 border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1.5 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/20"
+					class="border-indigo-500/30 bg-indigo-500/10 px-2.5 text-indigo-300 normal-case tracking-normal hover:bg-indigo-500/20"
 				>
 					<IconClipboard class="h-3.5 w-3.5" />
 					Paste {clipboard.file.name}
-				</button>
+				</Button>
 			{/if}
 			{#if fileCapabilities.write}
-				<button
+				<Button
 					type="button"
+					variant="outline"
+					size="xs"
 					onclick={newFile}
-					class="flex items-center gap-1.5 border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10"
+					class="border-white/10 bg-white/5 px-2.5 text-white/80 normal-case tracking-normal hover:bg-white/10"
 				>
 					<IconPlus class="h-3.5 w-3.5" />
 					New file
-				</button>
-				<button
+				</Button>
+				<Button
 					type="button"
+					variant="outline"
+					size="xs"
 					onclick={openFolder}
-					class="flex items-center gap-1.5 border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10"
+					class="border-white/10 bg-white/5 px-2.5 text-white/80 normal-case tracking-normal hover:bg-white/10"
 				>
 					<IconFolderPlus class="h-3.5 w-3.5" />
 					New folder
-				</button>
+				</Button>
 			{/if}
 			{#if fileCapabilities.upload}
-				<button
+				<Button
 					type="button"
+					variant="outline"
+					size="xs"
 					onclick={() => uploadInput?.click()}
-					class="flex items-center gap-1.5 border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10"
+					class="border-white/10 bg-white/5 px-2.5 text-white/80 normal-case tracking-normal hover:bg-white/10"
 				>
 					<IconUpload class="h-3.5 w-3.5" />
 					{activeUploads > 0 ? `Uploading ${activeUploads}` : 'Upload'}
-				</button>
+				</Button>
 				<input
 					bind:this={uploadInput}
 					type="file"
@@ -841,13 +860,15 @@
 					onpointerleave={cancelPress}
 				>
 					<Table.Cell class="px-4 py-2.5">
-						<button
+						<Button
 							type="button"
-							class="flex items-center gap-2 text-left text-sm text-white/80 transition hover:text-white"
+							variant="ghost"
+							size="sm"
+							class="h-auto justify-start gap-2 px-0 py-0 text-left text-sm text-white/80 normal-case tracking-normal hover:bg-transparent hover:text-white"
 						>
 							<Icon class="h-4 w-4 shrink-0 {iconColor(file)}" />
 							{file.name}
-						</button>
+						</Button>
 					</Table.Cell>
 					<Table.Cell class="hidden px-4 py-2.5 font-mono text-xs text-white/40 sm:table-cell">
 						{formatBytes(file.size)}
@@ -857,15 +878,19 @@
 					</Table.Cell>
 					<Table.Cell class="px-4 py-2.5">
 						<div class="flex items-center justify-end">
-							<button
+							<Button
 								type="button"
+								variant="ghost"
+								size="icon-xs"
 								onclick={(event) => openMenuAt(event, file)}
 								aria-label="File actions"
-								class="flex h-7 w-7 items-center justify-center text-white/40 transition hover:bg-white/5 hover:text-white
-									{menu?.file.name === file.name ? 'bg-white/5 text-white' : ''}"
+								class="text-white/40 hover:bg-white/5 hover:text-white {menu?.file.name ===
+								file.name
+									? 'bg-white/5 text-white'
+									: ''}"
 							>
 								<IconDots class="h-4 w-4" />
-							</button>
+							</Button>
 						</div>
 					</Table.Cell>
 				</Table.Row>
@@ -879,7 +904,7 @@
 			{/if}
 		</Table.Body>
 	</Table.Root>
-</section>
+</Card.Content></Card.Root>
 
 <Modal
 	open={folderOpen}
@@ -890,43 +915,43 @@
 	}}
 >
 	<form id="create-folder" method="POST" action="?/createDirectory" use:enhance={createFolder} class="space-y-3">
-		<input type="hidden" name="directory" value={path} />
-		<label class="block">
-			<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">
-				Folder name
-			</span>
-			<input
+		<Input type="hidden" name="directory" value={path} />
+		<div class="block">
+			<Label class="text-[10px] tracking-widest text-white/40">Folder name</Label>
+			<Input
 				bind:value={folderNameInput}
 				name="name"
 				autocomplete="off"
 				placeholder="new-folder"
-				class="mt-1 {monoInputClass}"
+				class="mt-1 font-mono text-xs"
 			/>
-		</label>
+		</div>
 		{#if folderError}
-			<p class="border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-				{folderError}
-			</p>
+			<NoticeBanner tone="error" class="text-xs">{folderError}</NoticeBanner>
 		{/if}
 	</form>
 
 	{#snippet footer()}
-		<button
+		<Button
 			type="button"
+			variant="outline"
+			size="xs"
 			onclick={() => (folderOpen = false)}
 			disabled={creatingFolder}
-			class="border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10 disabled:opacity-40"
+			class="border-white/10 bg-white/5 text-white/80 normal-case tracking-normal hover:bg-white/10 disabled:opacity-40"
 		>
 			Cancel
-		</button>
-		<button
+		</Button>
+		<Button
 			type="submit"
+			variant="outline"
+			size="xs"
 			form="create-folder"
 			disabled={creatingFolder || !folderNameInput.trim()}
-			class="border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/20 disabled:opacity-40"
+			class="border-indigo-500/40 bg-indigo-500/10 text-indigo-200 normal-case tracking-normal hover:bg-indigo-500/20 disabled:opacity-40"
 		>
 			{creatingFolder ? 'Creating...' : 'Create folder'}
-		</button>
+		</Button>
 	{/snippet}
 </Modal>
 
@@ -939,17 +964,18 @@
 			{menu.file.name}
 		</div>
 		{#each menuItems as item (item.label)}
-			<button
+			<Button
 				type="button"
+				variant="ghost"
+				size="sm"
 				onclick={item.action}
-				class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition
-					{item.danger
+				class="h-auto w-full justify-start gap-2 px-3 py-1.5 text-left normal-case tracking-normal hover:bg-transparent {item.danger
 					? 'text-red-300/80 hover:bg-red-500/10 hover:text-red-300'
 					: 'text-white/70 hover:bg-white/5 hover:text-white'}"
 			>
 				<item.icon class="h-3.5 w-3.5" />
 				{item.label}
-			</button>
+			</Button>
 		{/each}
 	</div>
 {/if}

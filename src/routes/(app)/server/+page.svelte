@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '#lib/components/app/PageHeader.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
@@ -22,6 +23,11 @@
 	import { usageColor } from '#lib/client/usage-color.ts';
 	import { formatTimeRemaining, getRenewalWindow } from '#lib/renewal-window.ts';
 	import { SERVER_STATE_STYLES } from '#lib/status.ts';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 
 	let { data, form }: PageProps = $props();
 
@@ -134,26 +140,27 @@
 </svelte:head>
 
 <div in:fly={{ y: 16, duration: 350, easing: cubicOut }} class="mx-auto max-w-4xl">
-	<header class="mb-6 flex flex-wrap items-center justify-between gap-4">
-		<div>
-			<h1 class="text-xl font-extrabold tracking-tight text-white">Servers</h1>
-			<p class="mt-1 text-sm text-white/60">
-				{counts.total} total · {counts.running} running · {counts.offline} offline
-			</p>
-		</div>
+	<header class="mb-6">
+		<PageHeader
+			title="Servers"
+			description={`${counts.total} total · ${counts.running} running · ${counts.offline} offline`}
+		>
 		{#if data.allowCreate}
-			<a
+			<Button
 				href="/server/create"
-				class="flex items-center gap-2 border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition duration-150 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+				variant="outline"
+				size="sm"
+				class="gap-2 border-white/10 bg-white/5 text-sm text-white normal-case tracking-normal hover:bg-white/10 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
 			>
 				<IconPlus class="h-4 w-4" />
 				New server
-			</a>
+			</Button>
 		{/if}
+		</PageHeader>
 	</header>
 
 	{#if renewalsDue.length > 0}
-		<div class="mb-4 border border-amber-500/30 bg-amber-500/10 p-4">
+		<NoticeBanner tone="warning" class="mb-4 p-4">
 			<p class="text-sm font-semibold text-amber-200">
 				{renewalsDue.length}
 				{renewalsDue.length === 1 ? 'server needs' : 'servers need'} renewal.
@@ -161,61 +168,60 @@
 			<div class="mt-3 flex flex-col gap-2">
 				{#each renewalsDue as entry (entry.billing.serverId)}
 					<form method="POST" action="?/renew" use:enhance class="flex flex-wrap items-center gap-3">
-						<input type="hidden" name="serverId" value={entry.billing.serverId} />
+						<Input type="hidden" name="serverId" value={entry.billing.serverId} />
 						<span class="min-w-0 flex-1 truncate text-xs text-amber-100/80">
 							{entry.server?.name ?? entry.billing.serverId} · due
 							{new Date(entry.billing.nextRenewalAt).toLocaleDateString()}
 						</span>
-						<button
+						<Button
 							type="submit"
-							class="border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/20"
+							variant="outline"
+							size="xs"
+							class="border-amber-500/40 bg-amber-500/10 text-amber-100 normal-case tracking-normal hover:bg-amber-500/20"
 						>
 							Renew · {creditAmount(entry.billing.renewalPrice)}
-						</button>
+						</Button>
 					</form>
 				{/each}
 			</div>
-		</div>
+		</NoticeBanner>
 	{/if}
 
 	{#if form?.message || form?.success}
-		<div
-			class="mb-2 border px-3 py-2 text-sm {form?.message
-				? 'border-red-500/30 bg-red-500/10 text-red-200'
-				: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'}"
-		>
-			{form?.message ?? form?.success}
-		</div>
+		<NoticeBanner tone={form?.message ? 'error' : 'success'} class="mb-2">{form?.message ?? form?.success}</NoticeBanner>
 	{/if}
 
 	<div class="mb-2 flex flex-wrap items-center gap-3">
 		<div class="relative flex-1 min-w-56">
 			<IconSearch class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-white/40" />
-			<input
+			<Input
 				bind:value={query}
 				placeholder="Search by name, node or UUID"
-				class="w-full border border-white/10 bg-[#1a1a1a] py-2 pr-3 pl-9 text-sm text-white placeholder:text-white/30 focus:border-indigo-500/60 focus:outline-none"
+				class="bg-[#1a1a1a] pr-3 pl-9 placeholder:text-white/30"
 			/>
 		</div>
 		<div class="flex border border-white/10">
 			{#each [['all', 'All'], ['running', 'Running'], ['offline', 'Offline']] as [value, label] (value)}
-				<button
+				<Button
 					type="button"
+					variant="ghost"
+					size="sm"
 					onclick={() => (filter = value as 'all' | 'running' | 'offline')}
-					class="px-3 py-2 text-xs font-semibold tracking-wider uppercase transition
-						{filter === value ? 'bg-white/10 text-white' : 'text-white/50 hover:bg-white/5 hover:text-white'}"
+					class="h-8 px-3 tracking-wider hover:bg-transparent {filter === value
+						? 'bg-white/10 text-white'
+						: 'text-white/50 hover:bg-white/5 hover:text-white'}"
 				>
 					{label}
-				</button>
+				</Button>
 			{/each}
 		</div>
 	</div>
 
 	{#if filtered.length === 0}
-		<div class="flex flex-col items-center gap-3 border border-white/10 bg-[#1a1a1a] py-16 text-center">
+		<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="flex flex-col items-center gap-3 py-16 text-center">
 			<IconServer class="h-8 w-8 text-white/20" />
 			<p class="text-sm text-white/50">No servers match your filters.</p>
-		</div>
+		</Card.Content></Card.Root>
 	{:else}
 		<div class="flex flex-col gap-3">
 			{#each filtered as server, index (server.id)}
@@ -252,13 +258,9 @@
 											class="h-3.5 w-3.5 shrink-0 text-white/30 transition group-hover/link:translate-x-0.5 group-hover/link:text-indigo-300"
 										/>
 									</a>
-									<span
-										class="border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase {SERVER_STATE_STYLES[
-											server.state
-										]}"
-									>
+									<Badge class="font-sans font-semibold {SERVER_STATE_STYLES[server.state]}">
 										{server.state}
-									</span>
+									</Badge>
 								</div>
 								<p class="mt-1 text-xs text-white/50">{server.description}</p>
 								<p class="mt-1 font-mono text-[11px] text-white/30">
@@ -269,12 +271,13 @@
 
 						<div class="hidden items-center gap-2 md:flex">
 							{#each server.actions as action (action)}
-								<button
+								<Button
 									type="button"
+									variant="outline"
+									size="xs"
 									onclick={() => power(server, action)}
 									disabled={!!pending[server.id]}
-									class="flex items-center gap-2 border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 {action ===
-									'start'
+									class="gap-2 normal-case tracking-normal {action === 'start'
 										? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
 										: action === 'kill'
 											? 'border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20'
@@ -292,7 +295,7 @@
 										<IconBolt class="h-3.5 w-3.5" />
 									{/if}
 									{action.charAt(0).toUpperCase() + action.slice(1)}
-								</button>
+								</Button>
 							{/each}
 
 							{#if data.renewal.enabled}
@@ -311,21 +314,23 @@
 											use:enhance
 											onsubmit={(event) => event.stopPropagation()}
 										>
-											<input type="hidden" name="serverId" value={server.id} />
-											<button
+											<Input type="hidden" name="serverId" value={server.id} />
+											<Button
 												type="submit"
+												variant="outline"
+												size="xs"
 												disabled={!renewalWindow.canRenew}
 												title={renewalWindow.canRenew
 													? `Renew for ${creditAmount(billing.renewalPrice)}`
 													: 'Renewals open during the last 2% of the billing period.'}
-												class="border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+												class="border-indigo-500/40 bg-indigo-500/10 text-indigo-200 normal-case tracking-normal hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-40"
 											>
 												{#if renewalWindow.canRenew}
 													Renew · {creditAmount(billing.renewalPrice)}
 												{:else}
 													Renew · {formatTimeRemaining(renewalWindow.remainingMs)} left
 												{/if}
-											</button>
+											</Button>
 										</form>
 									</div>
 								{/if}
@@ -333,36 +338,44 @@
 
 							{#if confirming === server.id}
 								<span class="flex items-center gap-2">
-									<button
+									<Button
 										type="button"
+										variant="outline"
+										size="xs"
 										onclick={() => remove(server.id)}
-										class="border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-red-500/20"
+										class="border-red-500/40 bg-red-500/10 text-red-300 normal-case tracking-normal hover:bg-red-500/20"
 									>
 										Confirm
-									</button>
-									<button
+									</Button>
+									<Button
 										type="button"
+										variant="ghost"
+										size="xs"
 										onclick={() => (confirming = null)}
-										class="px-2 py-1.5 text-xs font-semibold text-white/50 transition hover:text-white"
+										class="px-2 text-white/50 normal-case tracking-normal hover:bg-transparent hover:text-white"
 									>
 										Cancel
-									</button>
+									</Button>
 								</span>
 							{:else}
-								<button
+								<Button
 									type="button"
+									variant="outline"
+									size="icon-sm"
 									onclick={() => (confirming = server.id)}
 									aria-label="Delete server"
-									class="flex h-8 w-8 items-center justify-center border border-white/10 text-white/40 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
+									class="h-8 w-8 border-white/10 text-white/40 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
 								>
 									<IconTrash class="h-4 w-4" />
-								</button>
+								</Button>
 							{/if}
 						</div>
 
 						<div class="relative flex items-center md:hidden">
-							<button
+							<Button
 								type="button"
+								variant="outline"
+								size="icon-sm"
 								aria-label="Server actions"
 								aria-expanded={menuOpen === server.id}
 								onclick={(event) => {
@@ -370,27 +383,29 @@
 									menuOpen = menuOpen === server.id ? null : server.id;
 									confirming = null;
 								}}
-								class="relative z-50 flex h-9 w-9 items-center justify-center border border-white/10 bg-white/5 text-white/60 transition hover:bg-white/10 hover:text-white"
+								class="relative z-50 border-white/10 bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
 							>
 								{#if pending[server.id]}
 									<IconLoader class="h-4 w-4 animate-spin" />
 								{:else}
 									<IconDotsVertical class="h-4 w-4" />
 								{/if}
-							</button>
+							</Button>
 
 							{#if menuOpen === server.id}
-								<button
+								<Button
 									type="button"
-									tabindex="-1"
+									variant="ghost"
+									size="sm"
+									tabindex={-1}
 									aria-label="Close server actions"
-									class="fixed inset-0 z-40 h-full w-full cursor-default bg-transparent"
+									class="fixed inset-0 z-40 h-full w-full cursor-default bg-transparent hover:bg-transparent"
 									onclick={() => (menuOpen = null)}
-								></button>
+								></Button>
 
 								<div
 									role="menu"
-									tabindex="-1"
+									tabindex={-1}
 									class="absolute top-full right-0 z-50 mt-2 w-60 border border-white/10 bg-[#181818] p-1 shadow-2xl"
 									onclick={(event) => event.stopPropagation()}
 									onkeydown={(event) => {
@@ -406,14 +421,16 @@
 									</a>
 
 									{#each server.actions as action (action)}
-										<button
+										<Button
 											type="button"
+											variant="ghost"
+											size="sm"
 											onclick={() => {
 												menuOpen = null;
 												power(server, action);
 											}}
 											disabled={!!pending[server.id]}
-											class="flex w-full items-center gap-3 px-3 py-2 text-left text-xs font-semibold text-white/70 transition hover:bg-white/5 hover:text-white disabled:opacity-40"
+											class="h-auto w-full justify-start gap-3 px-3 py-2 text-left text-white/70 normal-case tracking-normal hover:bg-white/5 hover:text-white disabled:opacity-40"
 										>
 											{#if action === 'start'}
 												<IconPlayerPlay class="h-4 w-4 shrink-0 text-emerald-300/70" />
@@ -425,7 +442,7 @@
 												<IconBolt class="h-4 w-4 shrink-0 text-red-300/70" />
 											{/if}
 											{action.charAt(0).toUpperCase() + action.slice(1)}
-										</button>
+										</Button>
 									{/each}
 
 									{#if data.renewal.enabled}
@@ -443,11 +460,13 @@
 												}}
 												class="mt-1 border-t border-white/10 pt-1"
 											>
-												<input type="hidden" name="serverId" value={server.id} />
-												<button
+												<Input type="hidden" name="serverId" value={server.id} />
+												<Button
 													type="submit"
+													variant="ghost"
+													size="sm"
 													disabled={!renewalWindow.canRenew}
-													class="flex w-full items-center gap-3 px-3 py-2 text-left text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+													class="h-auto w-full justify-start gap-3 px-3 py-2 text-left text-indigo-200 normal-case tracking-normal hover:bg-indigo-500/10 disabled:cursor-not-allowed disabled:opacity-40"
 												>
 													<IconRefresh class="h-4 w-4 shrink-0" />
 													<span>
@@ -459,40 +478,46 @@
 															Renew in {formatTimeRemaining(renewalWindow.remainingMs)}
 														{/if}
 													</span>
-												</button>
+												</Button>
 											</form>
 										{/if}
 									{/if}
 
 									<div class="mt-1 border-t border-white/10 pt-1">
 										{#if confirming === server.id}
-											<button
+											<Button
 												type="button"
+												variant="ghost"
+												size="sm"
 												onclick={() => {
 													remove(server.id);
 													menuOpen = null;
 												}}
-												class="flex w-full items-center gap-3 px-3 py-2 text-left text-xs font-semibold text-red-300 transition hover:bg-red-500/10"
+												class="h-auto w-full justify-start gap-3 px-3 py-2 text-left text-red-300 normal-case tracking-normal hover:bg-red-500/10"
 											>
 												<IconTrash class="h-4 w-4 shrink-0" />
 												Confirm delete
-											</button>
-											<button
+											</Button>
+											<Button
 												type="button"
+												variant="ghost"
+												size="sm"
 												onclick={() => (confirming = null)}
-												class="flex w-full items-center gap-3 px-3 py-2 text-left text-xs font-semibold text-white/50 transition hover:bg-white/5 hover:text-white"
+												class="h-auto w-full justify-start gap-3 px-3 py-2 text-left text-white/50 normal-case tracking-normal hover:bg-white/5 hover:text-white"
 											>
 												Cancel
-											</button>
+											</Button>
 										{:else}
-											<button
+											<Button
 												type="button"
+												variant="ghost"
+												size="sm"
 												onclick={() => (confirming = server.id)}
-												class="flex w-full items-center gap-3 px-3 py-2 text-left text-xs font-semibold text-red-300/80 transition hover:bg-red-500/10 hover:text-red-200"
+												class="h-auto w-full justify-start gap-3 px-3 py-2 text-left text-red-300/80 normal-case tracking-normal hover:bg-red-500/10 hover:text-red-200"
 											>
 												<IconTrash class="h-4 w-4 shrink-0" />
 												Delete server
-											</button>
+											</Button>
 										{/if}
 									</div>
 								</div>

@@ -5,6 +5,9 @@
 	import * as Table from '#lib/components/ui/table/index.js';
 	import type { SoftwarePolicy } from '#lib/server/catalog/software-policy.ts';
 	import type { PageProps } from './$types';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
+	import * as Card from '#lib/components/ui/card/index.js';
 
 	let { data }: PageProps = $props();
 
@@ -34,7 +37,7 @@
 </svelte:head>
 
 <div class="space-y-5">
-	<section class="border border-white/10 bg-[#1a1a1a] p-5">
+	<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-5">
 		<div class="flex items-center gap-2">
 			<IconStack2 class="h-4 w-4 text-white/30" />
 			<div>
@@ -46,9 +49,9 @@
 		</div>
 
 		{#if data.catalogError}
-			<p class="mt-4 border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+			<NoticeBanner tone="error" class="mt-4">
 				{data.catalogError}
-			</p>
+			</NoticeBanner>
 		{/if}
 
 		{#if data.groups.length === 0}
@@ -66,14 +69,9 @@
 									{group.description || 'No description'}
 								</p>
 							</div>
-							<span
-								class="shrink-0 border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase
-									{group.policy.visible
-									? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-									: 'border-white/10 bg-white/5 text-white/40'}"
-							>
+							<Badge variant={group.policy.visible ? 'success' : 'default'} class="shrink-0">
 								{group.policy.visible ? 'Visible' : 'Hidden'}
-							</span>
+							</Badge>
 						</div>
 						<p class="mt-3 text-[11px] text-white/40">{group.eggCount} eggs</p>
 						<p class="mt-1 text-[11px] text-white/30">{limits(group.policy)}</p>
@@ -88,9 +86,9 @@
 				{/each}
 			</div>
 		{/if}
-	</section>
+	</Card.Content></Card.Root>
 
-	<section class="border border-white/10 bg-[#1a1a1a] p-5">
+	<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-5">
 		<div class="flex items-center gap-2">
 			<IconPackage class="h-4 w-4 text-white/30" />
 			<div>
@@ -133,14 +131,9 @@
 									{egg.policy.editableVariables.length} editable
 								</Table.Cell>
 								<Table.Cell class="px-3 py-2">
-									<span
-										class="border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase
-											{egg.policy.visible
-											? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-											: 'border-white/10 bg-white/5 text-white/40'}"
-									>
+									<Badge variant={egg.policy.visible ? 'success' : 'default'}>
 										{egg.policy.visible ? 'Visible' : 'Hidden'}
-									</span>
+									</Badge>
 								</Table.Cell>
 								<Table.Cell class="px-3 py-2">
 									<div class="flex justify-end">
@@ -159,5 +152,5 @@
 				</Table.Root>
 			</div>
 		{/if}
-	</section>
+	</Card.Content></Card.Root>
 </div>

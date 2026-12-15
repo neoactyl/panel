@@ -26,47 +26,6 @@ export const registerSchema = z
     message: "Passwords do not match.",
   });
 
-export const setupSettingsSchema = z.object({
-  appName: z
-    .string()
-    .trim()
-    .min(2, "The app name must be at least 2 characters.")
-    .max(48, "The app name must be 48 characters or fewer."),
-  description: z.string().trim().max(160, "The description is too long."),
-  logo: z.string().trim(),
-  adapter: z.enum(PANEL_ADAPTER_IDS),
-  panelUrl: z.string().trim(),
-  panelToken: z.string().optional().default(""),
-  panelClientToken: z.string().optional().default(""),
-});
-
-export const setupCreateSchema = z
-  .object({
-    name: z
-      .string()
-      .trim()
-      .min(1, "Name, email, and password are required.")
-      .max(100, "Name is too long."),
-    email: z.email("Enter a valid email address."),
-    password: z.string().min(8, "Password must be at least 8 characters."),
-    confirmPassword: z.string().min(1, "Please confirm your password."),
-    appName: z
-      .string()
-      .trim()
-      .min(2, "The app name must be at least 2 characters.")
-      .max(48, "The app name must be 48 characters or fewer."),
-    description: z.string().trim().max(160, "The description is too long."),
-    logo: z.string().trim(),
-    adapter: z.enum(PANEL_ADAPTER_IDS),
-    panelUrl: z.string().trim(),
-    panelToken: z.string().optional().default(""),
-    panelClientToken: z.string().optional().default(""),
-  })
-  .refine((d) => d.password === d.confirmPassword, {
-    path: ["confirmPassword"],
-    message: "Passwords do not match.",
-  });
-
 export const profileSchema = z.object({
   name: z
     .string()
@@ -312,16 +271,4 @@ export const storefrontItemSchema = z.object({
 
 export type StorefrontItemFields = z.infer<typeof storefrontItemSchema>;
 
-export const storefrontClaimSchema = z.object({
-  itemId: z.string().trim().min(1, "Choose a storefront item."),
-  serverId: z.string().default(""),
-});
 
-export const storefrontRenewalSchema = z.object({
-  serverId: z.string().trim().min(1, "Choose a server."),
-  enabled: sfBool,
-});
-
-export const storefrontRenewSchema = z.object({
-  serverId: z.string().trim().min(1, "Choose a server."),
-});

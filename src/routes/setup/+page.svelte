@@ -1,13 +1,14 @@
 <script lang="ts">
 	import logo from '#lib/assets/logo.svg';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	const input =
-		'w-full border border-white/10 bg-[#121212] px-3 py-2.5 text-sm text-white placeholder:text-white/25 focus:border-indigo-500/60 focus:outline-none';
-	const label = 'mb-1.5 block text-[11px] font-semibold tracking-wider text-white/50 uppercase';
-	const errorText = 'mt-1 text-xs text-red-300';
 </script>
 
 <svelte:head>
@@ -15,7 +16,8 @@
 </svelte:head>
 
 <div class="flex min-h-screen items-center justify-center px-6 py-12">
-	<div class="w-full max-w-2xl border border-white/10 bg-[#1a1a1a] p-6 shadow-2xl shadow-black/60 sm:p-8">
+	<Card.Root class="w-full max-w-2xl border-white/10 bg-[#1a1a1a] shadow-2xl shadow-black/60 py-0 gap-0">
+		<Card.Content class="p-6 sm:p-8">
 		<div class="flex items-center gap-4 border-b border-white/10 pb-6">
 			<div class="flex h-14 w-14 shrink-0 items-center justify-center border border-white/10 bg-white/5">
 				<img src={logo} alt="" class="h-8 w-auto" />
@@ -28,28 +30,28 @@
 		</div>
 
 		{#if form?.error}
-			<div class="mt-5 border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+			<NoticeBanner tone="error" class="mt-5">
 				{form.error}
-			</div>
+			</NoticeBanner>
 		{/if}
 
 		<form method="POST" action="?/setup" class="mt-5 space-y-5">
 			<div class="grid gap-4 sm:grid-cols-2">
 				<div>
-					<label class={label} for="name">Name</label>
-					<input id="name" name="name" class={input} autocomplete="name" required />
+					<Label for="name" class="mb-1.5 text-[11px] tracking-wider text-white/50">Name</Label>
+					<Input id="name" name="name" class="py-2.5" autocomplete="name" required />
 				</div>
 				<div>
-					<label class={label} for="email">Email</label>
-					<input id="email" name="email" type="email" class={input} autocomplete="email" required />
+					<Label for="email" class="mb-1.5 text-[11px] tracking-wider text-white/50">Email</Label>
+					<Input id="email" name="email" type="email" class="py-2.5" autocomplete="email" required />
 				</div>
 				<div>
-					<label class={label} for="password">Password</label>
-					<input id="password" name="password" type="password" class={input} autocomplete="new-password" required />
+					<Label for="password" class="mb-1.5 text-[11px] tracking-wider text-white/50">Password</Label>
+					<Input id="password" name="password" type="password" class="py-2.5" autocomplete="new-password" required />
 				</div>
 				<div>
-					<label class={label} for="confirmPassword">Confirm password</label>
-					<input id="confirmPassword" name="confirmPassword" type="password" class={input} autocomplete="new-password" required />
+					<Label for="confirmPassword" class="mb-1.5 text-[11px] tracking-wider text-white/50">Confirm password</Label>
+					<Input id="confirmPassword" name="confirmPassword" type="password" class="py-2.5" autocomplete="new-password" required />
 				</div>
 			</div>
 
@@ -59,25 +61,26 @@
 				</p>
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div>
-						<label class={label} for="appName">App name</label>
-						<input id="appName" name="appName" class={input} value={data.form?.appName ?? ''} />
+						<Label for="appName" class="mb-1.5 text-[11px] tracking-wider text-white/50">App name</Label>
+						<Input id="appName" name="appName" class="py-2.5" value={data.form?.appName ?? ''} />
 					</div>
 					<div>
-						<label class={label} for="description">Description</label>
-						<input id="description" name="description" class={input} value={data.form?.description ?? ''} />
+						<Label for="description" class="mb-1.5 text-[11px] tracking-wider text-white/50">Description</Label>
+						<Input id="description" name="description" class="py-2.5" value={data.form?.description ?? ''} />
 					</div>
 				</div>
 				<div class="mt-4">
-					<label class={label} for="logo">Logo URL</label>
+					<Label for="logo" class="mb-1.5 text-[11px] tracking-wider text-white/50">Logo URL</Label>
 					<div class="relative">
-						<input id="logo" name="logo" class="{input} pl-9" value={data.form?.logo ?? ''} placeholder="https://example.com/logo.png" />
+						<Input id="logo" name="logo" class="py-2.5 pl-9" value={data.form?.logo ?? ''} placeholder="https://example.com/logo.png" />
 					</div>
 				</div>
 			</div>
 
-			<button type="submit" class="flex w-full items-center justify-center gap-2 bg-white px-4 py-2.5 text-sm font-semibold text-black transition hover:bg-white/90">
+			<Button type="submit" variant="default" class="flex w-full items-center justify-center gap-2 bg-white px-4 py-2.5 text-sm font-semibold text-black normal-case tracking-normal transition hover:bg-white/90">
 				Create administrator
-			</button>
+			</Button>
 		</form>
-	</div>
+		</Card.Content>
+	</Card.Root>
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '#lib/components/app/PageHeader.svelte';
   import logo from '#lib/assets/logo.svg';
 	import { superForm, fieldProxy } from 'sveltekit-superforms';
 	import { untrack } from 'svelte';
@@ -7,7 +8,11 @@
 	import { cubicOut } from 'svelte/easing';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { formatDate, initials as getInitials } from '#lib/format.ts';
-	import { softInputClass } from '#lib/styles.ts';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
 	import IconUser from '@tabler/icons-svelte/icons/user';
 	import IconShieldLock from '@tabler/icons-svelte/icons/shield-lock';
 	import IconDevices from '@tabler/icons-svelte/icons/devices';
@@ -103,10 +108,11 @@
 </svelte:head>
 
 <div in:fly={{ y: 16, duration: 350, easing: cubicOut }} class="mx-auto max-w-4xl">
-	<header class="mb-6">
-		<h1 class="text-xl font-extrabold tracking-tight text-white">Settings</h1>
-		<p class="mt-1 text-sm text-white/60">Manage your account, security and sessions</p>
-	</header>
+	<PageHeader
+		class="mb-6"
+		title="Settings"
+		description="Manage your account, security and sessions"
+	/>
 
 	<Tabs.Root value="account">
 		<Tabs.List
@@ -144,7 +150,7 @@
 		</Tabs.List>
 
 		<Tabs.Content value="account" class="flex flex-col gap-4">
-			<section class="border border-white/10 bg-[#1a1a1a] p-6">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
 				<div class="mb-5 flex items-center gap-2 text-white/50">
 					<IconUser class="h-4 w-4" />
 					<span class="text-xs font-semibold tracking-widest uppercase">Profile</span>
@@ -163,30 +169,30 @@
 						use:enhanceProfile
 						class="flex-1 min-w-64"
 					>
-						<label class="flex flex-col gap-1.5">
-							<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">
-								Display name
-							</span>
-							<input
+						<div class="flex flex-col gap-1.5">
+							<Label class="tracking-widest text-white/40">Display name</Label>
+							<Input
 								name="name"
-								maxlength="64"
+								maxlength={64}
 								placeholder="Your name"
-								class={softInputClass}
+								class="focus:ring-1 focus:ring-indigo-500"
 								bind:value={$displayName}
 							/>
 							{#if $profileErrors.name}
 								<span class="text-xs font-medium text-red-300">{$profileErrors.name.join(' ')}</span>
 							{/if}
-						</label>
+						</div>
 
 						<div class="mt-4 flex items-center gap-3">
-							<button
+							<Button
 								type="submit"
+								variant="outline"
+								size="sm"
 								disabled={$savingProfile}
-								class="border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition duration-150 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
+								class="border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition duration-150 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 normal-case tracking-normal"
 							>
 								{$savingProfile ? 'Saving...' : 'Save changes'}
-							</button>
+							</Button>
 
 							{#if $profileMessage && typeof $profileMessage !== 'string'}
 								<span
@@ -199,9 +205,9 @@
 						</div>
 					</form>
 				</div>
-			</section>
+			</Card.Content></Card.Root>
 
-			<section class="border border-white/10 bg-[#1a1a1a] p-6">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
 				<div class="mb-5 flex items-center gap-2 text-white/50">
 					<IconShieldCheck class="h-4 w-4" />
 					<span class="text-xs font-semibold tracking-widest uppercase">Account</span>
@@ -215,14 +221,12 @@
 					<div>
 						<dt class="text-xs text-white/40">Verification</dt>
 						<dd class="mt-1">
-							<span
-								class="border px-2 py-0.5 text-xs font-semibold
-									{user.emailVerified
-									? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-									: 'border-amber-500/30 bg-amber-500/10 text-amber-300'}"
+							<Badge
+								variant={user.emailVerified ? 'success' : 'warning'}
+								class="font-sans text-xs font-semibold normal-case tracking-normal"
 							>
 								{user.emailVerified ? 'Verified' : 'Unverified'}
-							</span>
+							</Badge>
 						</dd>
 					</div>
 					<div class="sm:col-span-2">
@@ -235,10 +239,10 @@
 					<IconClock class="h-4 w-4" />
 					Member since {memberSince}
 				</div>
-			</section>
+			</Card.Content></Card.Root>
 
 			{#if data.panelLinkAvailable}
-			<section class="border border-white/10 bg-[#1a1a1a] p-6">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
 				<div class="mb-5 flex items-center gap-2 text-white/50">
 					<IconLink class="h-4 w-4" />
 					<span class="text-xs font-semibold tracking-widest uppercase">Panel account</span>
@@ -250,9 +254,9 @@
 							<p class="text-sm font-medium text-white">{data.panelEmail}</p>
 							<p class="mt-0.5 text-xs text-white/40">Linked and verified with the panel.</p>
 						</div>
-						<span class="border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-300">
+						<Badge variant="success" class="font-sans text-xs font-semibold normal-case tracking-normal">
 							Linked
-						</span>
+						</Badge>
 					</div>
 				{:else}
 					<p class="mb-4 text-xs text-white/40">
@@ -264,46 +268,44 @@
 						use:enhancePanel
 						class="grid max-w-lg gap-4 sm:grid-cols-2"
 					>
-						<label class="flex flex-col gap-1.5">
-							<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">
-								Panel email
-							</span>
-							<input
+						<div class="flex flex-col gap-1.5">
+							<Label class="tracking-widest text-white/40">Panel email</Label>
+							<Input
 								type="email"
 								name="email"
 								autocomplete="username"
 								required
-								class={softInputClass}
+								class="focus:ring-1 focus:ring-indigo-500"
 								bind:value={$panelEmail}
 							/>
 							{#if $panelErrors.email}
 								<span class="text-xs font-medium text-red-300">{$panelErrors.email.join(' ')}</span>
 							{/if}
-						</label>
-						<label class="flex flex-col gap-1.5">
-							<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">
-								Panel password
-							</span>
-							<input
+						</div>
+						<div class="flex flex-col gap-1.5">
+							<Label class="tracking-widest text-white/40">Panel password</Label>
+							<Input
 								type="password"
 								name="password"
 								autocomplete="current-password"
 								required
-								class={softInputClass}
+								class="focus:ring-1 focus:ring-indigo-500"
 								bind:value={$panelPassword}
 							/>
 							{#if $panelErrors.password}
 								<span class="text-xs font-medium text-red-300">{$panelErrors.password.join(' ')}</span>
 							{/if}
-						</label>
+						</div>
 						<div class="flex items-center gap-3 sm:col-span-2">
-							<button
+							<Button
 								type="submit"
+								variant="outline"
+								size="sm"
 								disabled={$linkingPanel}
-								class="border border-indigo-500/40 bg-indigo-500/15 px-4 py-2 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/25 disabled:opacity-50"
+								class="border border-indigo-500/40 bg-indigo-500/15 px-4 py-2 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/25 disabled:opacity-50 normal-case tracking-normal"
 							>
 								{$linkingPanel ? 'Verifying...' : 'Link panel account'}
-							</button>
+							</Button>
 							{#if $panelMessage && typeof $panelMessage !== 'string'}
 								<span
 									class="text-xs font-medium
@@ -315,12 +317,12 @@
 						</div>
 					</form>
 				{/if}
-			</section>
+			</Card.Content></Card.Root>
 			{/if}
 		</Tabs.Content>
 
 		<Tabs.Content value="security" class="flex flex-col gap-4">
-			<section class="border border-white/10 bg-[#1a1a1a] p-6">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
 				<div class="mb-5 flex items-center gap-2 text-white/50">
 					<IconShieldLock class="h-4 w-4" />
 					<span class="text-xs font-semibold tracking-widest uppercase">Change password</span>
@@ -332,70 +334,66 @@
 					use:enhancePassword
 					class="flex max-w-md flex-col gap-4"
 				>
-					<label class="flex flex-col gap-1.5">
-						<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">
-							Current password
-						</span>
-						<input
+					<div class="flex flex-col gap-1.5">
+						<Label class="tracking-widest text-white/40">Current password</Label>
+						<Input
 							type="password"
 							name="currentPassword"
 							autocomplete="current-password"
 							required
-							class={softInputClass}
+							class="focus:ring-1 focus:ring-indigo-500"
 						/>
 						{#if $passwordErrors.currentPassword}
 							<span class="text-xs font-medium text-red-300">
 								{$passwordErrors.currentPassword.join(' ')}
 							</span>
 						{/if}
-					</label>
+					</div>
 
-					<label class="flex flex-col gap-1.5">
-						<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">
-							New password
-						</span>
-						<input
+					<div class="flex flex-col gap-1.5">
+						<Label class="tracking-widest text-white/40">New password</Label>
+						<Input
 							type="password"
 							name="newPassword"
 							autocomplete="new-password"
 							required
-							minlength="8"
-							class={softInputClass}
+							minlength={8}
+							class="focus:ring-1 focus:ring-indigo-500"
 						/>
 						{#if $passwordErrors.newPassword}
 							<span class="text-xs font-medium text-red-300">
 								{$passwordErrors.newPassword.join(' ')}
 							</span>
 						{/if}
-					</label>
+					</div>
 
-					<label class="flex flex-col gap-1.5">
-						<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">
-							Confirm new password
-						</span>
-						<input
+					<div class="flex flex-col gap-1.5">
+						<Label class="tracking-widest text-white/40">Confirm new password</Label>
+						<Input
 							type="password"
 							name="confirmPassword"
 							autocomplete="new-password"
 							required
-							minlength="8"
-							class={softInputClass}
+							minlength={8}
+							class="focus:ring-1 focus:ring-indigo-500"
 						/>
 						{#if $passwordErrors.confirmPassword}
 							<span class="text-xs font-medium text-red-300">
 								{$passwordErrors.confirmPassword.join(' ')}
 							</span>
 						{/if}
-					</label>
+					</div>
 
 					<div class="flex items-center gap-3">
-						<button
+						<Button
 							type="submit"
+							variant="outline"
+							size="sm"
 							disabled={$savingPassword}
-							class="border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition duration-150 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
+							class="border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition duration-150 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 normal-case tracking-normal"
 						>
 							{$savingPassword ? 'Updating...' : 'Update password'}
-						</button>
+						</Button>
 
 						{#if $passwordMessage && typeof $passwordMessage !== 'string'}
 							<span
@@ -411,11 +409,11 @@
 				<p class="mt-4 border-t border-white/10 pt-4 text-xs text-white/40">
 					Changing your password signs out all other devices.
 				</p>
-			</section>
+			</Card.Content></Card.Root>
 		</Tabs.Content>
 
 		<Tabs.Content value="sessions" class="flex flex-col gap-4">
-			<section class="border border-white/10 bg-[#1a1a1a] p-6">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
 				<div class="mb-5 flex items-center justify-between gap-4">
 					<div class="flex items-center gap-2 text-white/50">
 						<IconDevices class="h-4 w-4" />
@@ -426,13 +424,15 @@
 
 					{#if data.sessions.length > 1}
 						<form method="POST" action="?/revokeOtherSessions" use:enhanceRevoke>
-							<button
+							<Button
 								type="submit"
+								variant="outline"
+								size="xs"
 								disabled={$revoking}
-								class="border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10 disabled:opacity-50"
+								class="border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10 disabled:opacity-50 normal-case tracking-normal"
 							>
 								{$revoking ? 'Revoking...' : 'Sign out other devices'}
-							</button>
+							</Button>
 						</form>
 					{/if}
 				</div>
@@ -462,11 +462,9 @@
 								<div class="flex items-center gap-2">
 									<p class="truncate text-sm font-semibold text-white">{device.label}</p>
 									{#if session.current}
-										<span
-											class="border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-indigo-300 uppercase"
-										>
+										<Badge variant="primary" class="font-sans font-semibold">
 											This device
-										</span>
+										</Badge>
 									{/if}
 								</div>
 								<p class="mt-0.5 text-xs text-white/40">
@@ -477,9 +475,9 @@
 						</div>
 					{/each}
 				</div>
-			</section>
+			</Card.Content></Card.Root>
 
-			<section class="border border-white/10 bg-[#1a1a1a] p-6">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
 				<div class="mb-5 flex items-center gap-2 text-white/50">
 					<IconLogout class="h-4 w-4" />
 					<span class="text-xs font-semibold tracking-widest uppercase">Session</span>
@@ -488,23 +486,25 @@
 				<div class="flex flex-wrap items-center justify-between gap-4">
 					<p class="text-sm text-white/60">Sign out of your account on this device.</p>
 					<form method="POST" action="?/signout" use:enhanceSignout>
-						<button
+						<Button
 							type="submit"
+							variant="destructive"
+							size="sm"
 							disabled={$signingOut}
-							class="flex items-center gap-2 border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-300 transition duration-150 hover:bg-red-500/20 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50"
+							class="flex items-center gap-2 border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-300 transition duration-150 hover:bg-red-500/20 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50 normal-case tracking-normal"
 						>
 							<IconLogout class="h-4 w-4" />
 							{$signingOut ? 'Signing out...' : 'Sign out'}
-						</button>
+						</Button>
 					</form>
 				</div>
-			</section>
+			</Card.Content></Card.Root>
 		</Tabs.Content>
 
 
 
 		<Tabs.Content value="about">
-			<section class="mx-auto w-full max-w-md border border-white/10 bg-[#1a1a1a] p-6">
+			<Card.Root class="mx-auto w-full max-w-md border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
 				<div class="flex flex-col items-center text-center">
 					<img
 						src={logo}
@@ -566,7 +566,7 @@
 						Attribution is required. Do not remove this notice.
 					</p>
 				</div>
-			</section>
+			</Card.Content></Card.Root>
 		</Tabs.Content>
 	</Tabs.Root>
 </div>

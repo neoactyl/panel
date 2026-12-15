@@ -7,6 +7,10 @@
 	import { softwarePolicySchema } from '#lib/schemas.ts';
 	import IconRefresh from '@tabler/icons-svelte/icons/refresh';
 	import type { PageProps } from './$types';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 
 	let { data }: PageProps = $props();
 
@@ -39,9 +43,9 @@
 		</p>
 
 		{#if data.variablesError}
-			<p class="mt-3 border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+			<NoticeBanner tone="error" class="mt-3">
 				{data.variablesError}
-			</p>
+			</NoticeBanner>
 		{:else if data.variables.length === 0}
 			<p class="mt-3 border border-dashed border-white/10 px-3 py-6 text-center text-xs text-white/35">
 				This egg has no variables.
@@ -49,10 +53,10 @@
 		{:else}
 			<div class="mt-3 divide-y divide-white/5 border border-white/10">
 				{#each data.variables as variable (variable.key)}
-					<label
+					<Label
 						class="flex items-start gap-3 px-3 py-3 {variable.editable
 							? 'cursor-pointer hover:bg-white/[0.02]'
-							: 'opacity-60'}"
+							: 'opacity-60'} font-normal normal-case tracking-normal"
 					>
 						<div class="mt-0.5">
 							<Checkbox
@@ -69,11 +73,7 @@
 									{variable.key}
 								</code>
 								{#if !variable.editable}
-									<span
-										class="border border-amber-500/20 bg-amber-500/5 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300/80 uppercase"
-									>
-										Panel-managed
-									</span>
+									<Badge variant="warning">Panel-managed</Badge>
 								{/if}
 							</span>
 							<span class="mt-1 block text-xs text-white/40">
@@ -83,7 +83,7 @@
 								Default: {variable.defaultValue || '(empty)'}
 							</span>
 						</span>
-					</label>
+					</Label>
 				{/each}
 			</div>
 		{/if}
@@ -99,12 +99,14 @@
 		if (!confirm('Reset this egg to the nest defaults?')) event.preventDefault();
 	}}
 >
-	<button
+	<Button
+		variant="outline"
+		size="sm"
 		type="submit"
 		disabled={$resetting}
 		class="flex items-center gap-1 border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-white/50 transition hover:bg-white/10"
 	>
 		<IconRefresh class="h-3.5 w-3.5" />
 		Reset egg settings
-	</button>
+	</Button>
 </form>

@@ -6,6 +6,7 @@
 	import IconPlugConnected from '@tabler/icons-svelte/icons/plug-connected';
 	import IconAlertTriangle from '@tabler/icons-svelte/icons/alert-triangle';
 	import type { PageProps } from './$types';
+	import * as Card from '#lib/components/ui/card/index.js';
 
 	let { data }: PageProps = $props();
 
@@ -39,7 +40,7 @@
 	</div>
 
 	<div class="grid gap-3 lg:grid-cols-2">
-		<div class="border border-white/10 bg-[#1a1a1a] p-5">
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-5">
 			<div class="flex items-center justify-between">
 				<h2 class="text-sm font-bold text-white">Panel connection</h2>
 				<IconPlugConnected class="h-4 w-4 text-white/30" />
@@ -69,9 +70,9 @@
 			<a href="/admin/settings" class="mt-4 inline-block text-xs font-semibold text-indigo-300 hover:text-indigo-200">
 				Edit panel settings
 			</a>
-		</div>
+		</Card.Content></Card.Root>
 
-		<div class="border border-white/10 bg-[#1a1a1a] p-5">
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-5">
 			<h2 class="text-sm font-bold text-white">Default user quota</h2>
 			<dl class="mt-4 space-y-2 text-sm">
 				<div class="flex justify-between gap-4">
@@ -90,6 +91,6 @@
 			<a href="/admin/settings" class="mt-4 inline-block text-xs font-semibold text-indigo-300 hover:text-indigo-200">
 				Edit resource limits
 			</a>
-		</div>
+		</Card.Content></Card.Root>
 	</div>
 </div>

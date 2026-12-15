@@ -5,6 +5,7 @@
 	import IconCheck from '@tabler/icons-svelte/icons/check';
 	import { adapter } from '#lib/adapter/client.ts';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
 	import { getServerPanel } from '#lib/panel/state.svelte.ts';
 	import { panelPrompts } from '#lib/panel/prompts.svelte.ts';
 	import { usageColor } from '#lib/client/usage-color.ts';
@@ -404,7 +405,7 @@
 	};
 </script>
 
-<section class="border border-white/10 bg-[#1a1a1a]">
+<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-0">
 	<div class="flex items-center justify-between border-b border-white/10 px-4 py-2">
 		<span class="flex items-center gap-2 text-xs font-semibold tracking-widest text-white/40 uppercase">
 			<IconTerminal class="h-4 w-4" />
@@ -448,12 +449,14 @@
 				>
 					{#each visibleSuggestions as suggestion, index (suggestion.value)}
 						<li>
-							<button
+							<Button
 								type="button"
+								variant="ghost"
+								size="sm"
 								onmouseenter={() => (suggestionIndex = index)}
 								onclick={() => complete(suggestion)}
-								class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left font-mono text-xs transition
-									{index === activeIndex
+								class="h-auto w-full justify-between gap-3 px-3 py-2 text-left font-mono normal-case tracking-normal hover:bg-transparent {index ===
+								activeIndex
 									? 'bg-white/10 text-white'
 									: 'text-white/50 hover:bg-white/5'}"
 							>
@@ -463,7 +466,7 @@
 								<span class="truncate text-[10px] text-white/30">
 									{suggestion.hint}
 								</span>
-							</button>
+							</Button>
 						</li>
 					{/each}
 				</ul>
@@ -489,11 +492,11 @@
 			Send
 		</Button>
 	</form>
-</section>
+</Card.Content></Card.Root>
 
 <section class="mt-4 grid gap-4 sm:grid-cols-3">
 	{#each usage as resource (resource.label)}
-		<div class="border border-white/10 bg-[#1a1a1a] p-4">
+		<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4">
 			<div class="flex items-baseline justify-between">
 				<p class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">
 					{resource.label}
@@ -511,12 +514,12 @@
 					)}"
 				></div>
 			</div>
-		</div>
+		</Card.Content></Card.Root>
 	{/each}
 </section>
 
-<section
-	class="mt-4 flex flex-wrap items-center justify-between gap-4 border border-white/10 bg-[#1a1a1a] px-4 py-3"
+<Card.Root class="mt-4 border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content
+	class="flex flex-wrap items-center justify-between gap-4 px-4 py-3"
 >
 	<div class="min-w-0">
 		<p class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">
@@ -541,5 +544,5 @@
 			Copy
 		{/if}
 	</Button>
-</section>
+</Card.Content></Card.Root>
 

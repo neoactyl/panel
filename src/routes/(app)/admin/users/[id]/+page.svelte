@@ -5,11 +5,16 @@
 	import { grantSchema, userQuotaSchema } from '#lib/schemas.ts';
 	import { formatDateOrDash, formatMegabytes } from '#lib/format.ts';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import { adminInputClass } from '#lib/styles.ts';
 	import IconArrowLeft from '@tabler/icons-svelte/icons/arrow-left';
 	import IconChartBar from '@tabler/icons-svelte/icons/chart-bar';
 	import IconCoins from '@tabler/icons-svelte/icons/coins';
 	import type { PageProps } from './$types';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
+	import * as Card from '#lib/components/ui/card/index.js';
 
 	let { data }: PageProps = $props();
 
@@ -49,25 +54,17 @@
 	</a>
 
 	{#if $quotaMessage && typeof $quotaMessage !== 'string'}
-		<div
-			class="border px-3 py-2 text-sm {$quotaMessage.status === 'error'
-				? 'border-red-500/30 bg-red-500/10 text-red-200'
-				: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'}"
-		>
+		<NoticeBanner tone={$quotaMessage.status === 'error' ? 'error' : 'success'}>
 			{$quotaMessage.text}
-		</div>
+		</NoticeBanner>
 	{/if}
 	{#if $grantMessage && typeof $grantMessage !== 'string'}
-		<div
-			class="border px-3 py-2 text-sm {$grantMessage.status === 'error'
-				? 'border-red-500/30 bg-red-500/10 text-red-200'
-				: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'}"
-		>
+		<NoticeBanner tone={$grantMessage.status === 'error' ? 'error' : 'success'}>
 			{$grantMessage.text}
-		</div>
+		</NoticeBanner>
 	{/if}
 
-	<section class="border border-white/10 bg-[#1a1a1a] p-5">
+	<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-5">
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			<div>
 				<h2 class="text-sm font-bold text-white">{data.target.name ?? data.target.email}</h2>
@@ -80,14 +77,9 @@
 					<p class="mt-1 text-[11px] text-white/30">No linked panel account.</p>
 				{/if}
 			</div>
-			<span
-				class="border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase
-					{data.effective.overridden
-					? 'border-indigo-500/30 bg-indigo-500/10 text-indigo-300'
-					: 'border-white/10 bg-white/5 text-white/50'}"
-			>
+			<Badge variant={data.effective.overridden ? 'primary' : 'default'}>
 				{data.effective.overridden ? 'Custom limits' : 'Global defaults'}
-			</span>
+			</Badge>
 		</div>
 
 		<div class="mt-5 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -130,10 +122,10 @@
 				</p>
 			</div>
 		</div>
-	</section>
+	</Card.Content></Card.Root>
 
 	{#if data.credits.enabled}
-		<section class="border border-white/10 bg-[#1a1a1a] p-5">
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-5">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div class="flex items-center gap-2">
 					<IconCoins class="h-4 w-4 text-amber-300/80" />
@@ -146,37 +138,39 @@
 			</div>
 
 			<form method="POST" action="?/grant" use:enhanceGrant class="mt-4 grid gap-3 sm:grid-cols-[160px_1fr_auto]">
-				<label class="block">
-					<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Amount</span>
-					<input
+				<div class="block">
+					<Label class="text-white/40">Amount</Label>
+					<Input
 						name="amount"
 						type="number"
-						min="1"
+						min={1}
 						required
 						bind:value={$grantAmount}
-						class="mt-1 {adminInputClass}"
+						class="mt-1"
 					/>
 					{#if $grantErrors.amount}
 						<span class="mt-1 block text-xs text-red-300">{$grantErrors.amount.join(' ')}</span>
 					{/if}
-				</label>
-				<label class="block">
-					<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Note</span>
-					<input
+				</div>
+				<div class="block">
+					<Label class="text-white/40">Note</Label>
+					<Input
 						name="description"
-						maxlength="200"
+						maxlength={200}
 						placeholder="Optional"
 						bind:value={$grantDescription}
-						class="mt-1 {adminInputClass}"
+						class="mt-1"
 					/>
-				</label>
-				<button
+				</div>
+				<Button
+					variant="outline"
+					size="sm"
 					type="submit"
 					disabled={$granting}
 					class="mt-5 self-start border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-amber-200 transition hover:bg-amber-500/20"
 				>
 					Grant credits
-				</button>
+				</Button>
 			</form>
 
 			{#if data.credits.transactions.length > 0}
@@ -205,10 +199,11 @@
 					</Table.Root>
 				</div>
 			{/if}
-		</section>
+		</Card.Content></Card.Root>
 	{/if}
 
-	<form method="POST" action="?/save" use:enhanceQuota class="border border-white/10 bg-[#1a1a1a] p-5">
+	<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-5">
+	<form method="POST" action="?/save" use:enhanceQuota>
 		<div class="flex items-center gap-2">
 			<IconChartBar class="h-4 w-4 text-white/30" />
 			<h2 class="text-sm font-bold text-white">Resource overrides</h2>
@@ -219,112 +214,116 @@
 		</p>
 
 		<div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">CPU %</span>
-				<input
+			<div class="block">
+				<Label class="text-white/40">CPU %</Label>
+				<Input
 					name="cpu"
 					type="number"
-					min="1"
-					step="1"
+					min={1}
+					step={1}
 					bind:value={$quotaCpu}
 					placeholder={String(data.defaults.cpu)}
-					class="mt-1 {adminInputClass}"
+					class="mt-1"
 				/>
 				{#if $quotaErrors.cpu}
 					<span class="mt-1 block text-xs text-red-300">{$quotaErrors.cpu.join(' ')}</span>
 				{/if}
-			</label>
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Memory MB</span>
-				<input
+			</div>
+			<div class="block">
+				<Label class="text-white/40">Memory MB</Label>
+				<Input
 					name="memory"
 					type="number"
-					min="1"
-					step="1"
+					min={1}
+					step={1}
 					bind:value={$quotaMemory}
 					placeholder={String(data.defaults.memory)}
-					class="mt-1 {adminInputClass}"
+					class="mt-1"
 				/>
 				{#if $quotaErrors.memory}
 					<span class="mt-1 block text-xs text-red-300">{$quotaErrors.memory.join(' ')}</span>
 				{/if}
-			</label>
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Disk MB</span>
-				<input
+			</div>
+			<div class="block">
+				<Label class="text-white/40">Disk MB</Label>
+				<Input
 					name="disk"
 					type="number"
-					min="1"
-					step="1"
+					min={1}
+					step={1}
 					bind:value={$quotaDisk}
 					placeholder={String(data.defaults.disk)}
-					class="mt-1 {adminInputClass}"
+					class="mt-1"
 				/>
 				{#if $quotaErrors.disk}
 					<span class="mt-1 block text-xs text-red-300">{$quotaErrors.disk.join(' ')}</span>
 				{/if}
-			</label>
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Server slots</span>
-				<input
+			</div>
+			<div class="block">
+				<Label class="text-white/40">Server slots</Label>
+				<Input
 					name="maxServers"
 					type="number"
-					min="0"
-					step="1"
+					min={0}
+					step={1}
 					bind:value={$quotaMaxServers}
 					placeholder={String(data.defaults.maxServers)}
-					class="mt-1 {adminInputClass}"
+					class="mt-1"
 				/>
 				{#if $quotaErrors.maxServers}
 					<span class="mt-1 block text-xs text-red-300">{$quotaErrors.maxServers.join(' ')}</span>
 				{/if}
-			</label>
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Databases / server</span>
-				<input
+			</div>
+			<div class="block">
+				<Label class="text-white/40">Databases / server</Label>
+				<Input
 					name="maxDatabases"
 					type="number"
-					min="0"
-					step="1"
+					min={0}
+					step={1}
 					bind:value={$quotaMaxDatabases}
 					placeholder={String(data.defaults.maxDatabases)}
-					class="mt-1 {adminInputClass}"
+					class="mt-1"
 				/>
 				{#if $quotaErrors.maxDatabases}
 					<span class="mt-1 block text-xs text-red-300">{$quotaErrors.maxDatabases.join(' ')}</span>
 				{/if}
-			</label>
-			<label class="block">
-				<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Extra allocations / server</span>
-				<input
+			</div>
+			<div class="block">
+				<Label class="text-white/40">Extra allocations / server</Label>
+				<Input
 					name="maxAllocations"
 					type="number"
-					min="0"
-					step="1"
+					min={0}
+					step={1}
 					bind:value={$quotaMaxAllocations}
 					placeholder={String(data.defaults.maxAllocations)}
-					class="mt-1 {adminInputClass}"
+					class="mt-1"
 				/>
 				{#if $quotaErrors.maxAllocations}
 					<span class="mt-1 block text-xs text-red-300">{$quotaErrors.maxAllocations.join(' ')}</span>
 				{/if}
-			</label>
+			</div>
 		</div>
 
 		<div class="mt-5 flex flex-wrap gap-2">
-			<button
+			<Button
+				variant="outline"
+				size="sm"
 				type="submit"
 				class="border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/20"
 			>
 				Save limits
-			</button>
-			<button
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
 				type="submit"
 				formaction="?/reset"
 				class="border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white/60 transition hover:bg-white/10"
 			>
 				Reset to defaults
-			</button>
+			</Button>
 		</div>
-	</form>
+	</form></Card.Content></Card.Root>
 </div>

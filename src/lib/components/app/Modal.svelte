@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import IconX from '@tabler/icons-svelte/icons/x';
+	import { Button } from '#lib/components/ui/button/index.js';
 
 	let {
 		open,
@@ -96,14 +97,16 @@
 						<p class="mt-1 text-xs text-white/40">{description}</p>
 					{/if}
 				</div>
-				<button
+				<Button
+					variant="ghost"
+					size="icon-xs"
 					type="button"
 					onclick={onclose}
 					aria-label="Close dialog"
 					class="flex h-7 w-7 shrink-0 items-center justify-center text-white/40 transition hover:bg-white/5 hover:text-white"
 				>
 					<IconX class="h-4 w-4" />
-				</button>
+				</Button>
 			</div>
 
 			<div class="px-5 py-4">

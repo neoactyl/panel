@@ -148,7 +148,6 @@ export const SETTING_DEFAULTS = {
   "discord.inviteRequireStillMember": "true",
   "discord.inviteTiers":
     '[{"invites":1,"coins":10},{"invites":5,"coins":30},{"invites":10,"coins":75}]',
-  "discord.roleRewardCoins": "0",
   "security.blockVpn": "false",
   "security.maxAccountsPerIp": "3",
   "security.registrationWindowHours": "24",

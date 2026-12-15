@@ -5,6 +5,10 @@
 	import IconServer from '@tabler/icons-svelte/icons/server';
 	import IconLock from '@tabler/icons-svelte/icons/lock';
 	import type { PageProps } from './$types';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 
 	let { data, form }: PageProps = $props();
 
@@ -32,33 +36,29 @@
 	</div>
 
 	{#if form?.error}
-		<div class="border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
-			{form.error}
-		</div>
+		<NoticeBanner tone="error">{form.error}</NoticeBanner>
 	{/if}
 	{#if form && 'success' in form}
-		<div class="border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
+		<NoticeBanner tone="success">
 			{form.success}
 			{#if form.serverId}
-				<a href="/server/{form.serverId}" class="ml-2 font-semibold underline">
-					Open server
-				</a>
+				<a href="/server/{form.serverId}" class="ml-2 font-semibold underline">Open server</a>
 			{/if}
-		</div>
+		</NoticeBanner>
 	{/if}
 
 	{#if !data.available}
-		<div class="flex items-center gap-3 border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+		<NoticeBanner tone="warning" class="flex items-center gap-3 px-4 py-3">
 			<IconLock class="h-4 w-4 shrink-0" />
 			<span>
 				Link your panel account before claiming servers.
 				<a href="/settings" class="font-semibold underline">Go to settings</a>
 			</span>
-		</div>
+		</NoticeBanner>
 	{/if}
 
 	{#if data.quota && data.used && data.remaining}
-		<div class="border border-white/10 bg-[#1a1a1a] px-4 py-3 text-sm text-white/60">
+		<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="px-4 py-3 text-sm text-white/60">
 			Your allocation: {data.used.cpu} / {data.quota.cpu}% CPU -
 			{formatMegabytes(data.used.memory)} / {formatMegabytes(data.quota.memory)} memory -
 			{formatMegabytes(data.used.disk)} / {formatMegabytes(data.quota.disk)} disk
@@ -66,18 +66,18 @@
 				Remaining: {data.remaining.cpu}% CPU - {formatMegabytes(data.remaining.memory)} memory -
 				{formatMegabytes(data.remaining.disk)} disk
 			</p>
-		</div>
+		</Card.Content></Card.Root>
 	{/if}
 
 	{#if data.items.length === 0}
-		<div class="border border-dashed border-white/10 bg-[#1a1a1a] px-4 py-12 text-center">
+		<Card.Root class="border border-dashed border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="px-4 py-12 text-center">
 			<IconShoppingBag class="mx-auto h-6 w-6 text-white/20" />
 			<p class="mt-2 text-sm text-white/40">No storefront items are available right now.</p>
-		</div>
+		</Card.Content></Card.Root>
 	{:else}
 		<div class="grid gap-3 sm:grid-cols-2">
 			{#each data.items as item (item.id)}
-				<div class="flex flex-col border border-white/10 bg-[#1a1a1a] p-5">
+				<Card.Root class="flex flex-col border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="flex flex-1 flex-col p-5">
 					<div class="flex items-start justify-between gap-3">
 						<div>
 							<p class="text-[10px] font-semibold tracking-widest text-indigo-300/70 uppercase">
@@ -139,17 +139,19 @@
 						</p>
 					{:else}
 						<form method="POST" action="?/claim" use:enhance class="space-y-2">
-							<input type="hidden" name="itemId" value={item.id} />
-							<button
+							<Input type="hidden" name="itemId" value={item.id} />
+							<Button
 								type="submit"
+								variant="outline"
+								size="sm"
 								disabled={!data.available || (item.kind === 'server' && !data.canCreate)}
-								class="w-full border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+								class="w-full border-indigo-500/40 bg-indigo-500/10 px-3 text-sm text-indigo-200 normal-case tracking-normal hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-40"
 							>
 								{item.kind === 'resource' ? 'Buy resource quota' : 'Buy server'}
-							</button>
+							</Button>
 						</form>
 					{/if}
-				</div>
+				</Card.Content></Card.Root>
 			{/each}
 		</div>
 	{/if}

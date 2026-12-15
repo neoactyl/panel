@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '#lib/components/app/PageHeader.svelte';
 	import { safeExternalUrl } from '#lib/client/url-policy.ts';
 	import { page } from '$app/state';
 	import { enhance } from '$app/forms';
@@ -7,6 +8,11 @@
 	import IconCheck from '@tabler/icons-svelte/icons/check';
 	import IconBrandDiscord from '@tabler/icons-svelte/icons/brand-discord';
 	import IconExternalLink from '@tabler/icons-svelte/icons/external-link';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -52,23 +58,19 @@
 </svelte:head>
 
 <div class="space-y-6">
-	<div>
-		<h1 class="text-xl font-semibold tracking-tight text-white">Invite rewards</h1>
-		<p class="mt-1 text-sm text-white/50">
-			Invite people to our Discord server or share your website referral link to earn rewards.
-		</p>
-	</div>
+	<PageHeader
+		title="Invite rewards"
+		description="Invite people to our Discord server or share your website referral link to earn rewards."
+	/>
 
 	{#if form?.error}
-		<div class="border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+		<NoticeBanner tone="error" class="px-4 py-3 text-red-300">
 			{form.error}
-		</div>
+		</NoticeBanner>
 	{/if}
 
 	{#if claimed !== null}
-		<div
-			class="border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300"
-		>
+		<NoticeBanner tone="success" class="px-4 py-3 text-emerald-300">
 			<IconCheck class="mr-2 inline size-4" />
 			{claimed > 0
 				? `Discord invite reward claimed: ${claimed} credits.`
@@ -76,10 +78,11 @@
 			{#if claimedInvites !== null}
 				<span class="ml-1 text-emerald-200/60">({claimedInvites} invites)</span>
 			{/if}
-		</div>
+		</NoticeBanner>
 	{/if}
 
-	<section class="space-y-4 border border-white/10 bg-[#1a1a1a] p-5">
+	<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+		<Card.Content class="space-y-4 p-5">
 		<div class="flex items-center gap-2">
 			<IconBrandDiscord class="size-5 text-indigo-400" />
 			<div>
@@ -91,9 +94,9 @@
 		</div>
 
 		{#if !data.discord.enabled}
-			<div class="border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+			<NoticeBanner tone="warning" class="px-4 py-3">
 				Discord invite rewards are currently disabled.
-			</div>
+			</NoticeBanner>
 		{/if}
 
 		{#if !data.discord.linked}
@@ -102,12 +105,14 @@
 					Connect your Discord account to track the people you invite.
 				</p>
 				<form method="POST" action="?/linkDiscord" use:enhance>
-					<button
+					<Button
 						type="submit"
+						variant="outline"
+						size="xs"
 						class="inline-flex items-center gap-2 border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20"
 					>
 						<IconBrandDiscord class="size-4" /> Link Discord account
-					</button>
+					</Button>
 				</form>
 			</div>
 		{:else}
@@ -146,13 +151,14 @@
 
 			<div class="flex flex-wrap gap-2">
 				{#each data.discord.tiers as tier (tier.invites)}
-					<span
-						class="border px-2 py-1 text-[10px] font-semibold tracking-widest uppercase {data.discord.current >= tier.invites
-							? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-							: 'border-white/10 text-white/40'}"
+					<Badge
+						variant={data.discord.current >= tier.invites ? 'success' : 'default'}
+						class={data.discord.current >= tier.invites
+							? 'py-1 font-sans text-[10px] font-semibold tracking-widest'
+							: 'border-white/10 bg-transparent py-1 font-sans text-[10px] font-semibold tracking-widest text-white/40'}
 					>
 						{tier.invites} invites = {tier.coins} credits
-					</span>
+					</Badge>
 				{/each}
 			</div>
 
@@ -168,21 +174,25 @@
 					</a>
 				{/if}
 				<form method="POST" action="?/claimDiscord" use:enhance class="flex-1">
-					<button
+					<Button
 						type="submit"
+						variant="outline"
+						size="xs"
 						disabled={!data.discord.enabled || !data.discord.tier || data.discord.current < 1}
 						class="flex w-full items-center justify-center gap-2 border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-emerald-200 uppercase transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
 					>
 						<IconCheck class="size-4" /> Claim invite rewards
-					</button>
+					</Button>
 				</form>
 				<form method="POST" action="?/linkDiscord" use:enhance>
-					<button
+					<Button
 						type="submit"
+						variant="outline"
+						size="xs"
 						class="flex w-full items-center justify-center gap-2 border border-white/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-white/60 uppercase transition hover:border-white/20 hover:text-white"
 					>
 						<IconBrandDiscord class="size-4" /> Re-link Discord
-					</button>
+					</Button>
 				</form>
 			</div>
 
@@ -193,7 +203,7 @@
 					: 'Invites remain counted after the member leaves.'}
 			</p>
 		{/if}
-	</section>
+	</Card.Content></Card.Root>
 
 	<section class="space-y-4">
 		<div>
@@ -204,38 +214,44 @@
 		</div>
 
 		{#if !data.enabled}
-			<div class="border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+			<NoticeBanner tone="warning" class="px-4 py-3">
 				The referral program is currently disabled.
-			</div>
+			</NoticeBanner>
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<div class="border border-white/10 bg-[#1a1a1a] p-5">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+				<Card.Content class="p-5">
 				<div class="text-[10px] tracking-widest text-white/40 uppercase">Your code</div>
 				<div class="mt-2 font-mono text-2xl font-semibold tracking-[0.2em] text-white">
 					{data.stats.code}
 				</div>
-			</div>
-			<div class="border border-white/10 bg-[#1a1a1a] p-5">
+			</Card.Content></Card.Root>
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+				<Card.Content class="p-5">
 				<div class="text-[10px] tracking-widest text-white/40 uppercase">Successful invites</div>
 				<div class="mt-2 text-2xl font-semibold text-white">{data.stats.total}</div>
-			</div>
-			<div class="border border-white/10 bg-[#1a1a1a] p-5">
+			</Card.Content></Card.Root>
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+				<Card.Content class="p-5">
 				<div class="text-[10px] tracking-widest text-white/40 uppercase">Credits earned</div>
 				<div class="mt-2 text-2xl font-semibold text-white">{data.stats.rewardCoins}</div>
-			</div>
+			</Card.Content></Card.Root>
 		</div>
 
-		<div class="border border-white/10 bg-[#1a1a1a] p-5">
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+			<Card.Content class="p-5">
 			<div class="text-[10px] tracking-widest text-white/40 uppercase">Your invite link</div>
 			<div class="mt-2 flex flex-col gap-2 sm:flex-row">
-				<input
+				<Input
 					readonly
 					value={link}
-					class="min-w-0 flex-1 border border-white/10 bg-black/30 px-3 py-2 font-mono text-xs text-white/70 focus:outline-none"
+					class="w-auto min-w-0 flex-1 bg-black/30 font-mono text-xs text-white/70"
 				/>
-				<button
+				<Button
 					type="button"
+					variant="outline"
+					size="xs"
 					onclick={copy}
 					class="flex items-center justify-center gap-2 border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-[10px] font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20"
 				>
@@ -244,7 +260,7 @@
 					{:else}
 						<IconCopy class="size-3.5" /> Copy
 					{/if}
-				</button>
+				</Button>
 			</div>
 			{#if rewardParts.length > 0}
 				<p class="mt-3 text-xs text-white/40">
@@ -255,7 +271,7 @@
 					The administrator has not configured a referral reward yet.
 				</p>
 			{/if}
-		</div>
+		</Card.Content></Card.Root>
 
 		<div class="flex items-center gap-2">
 			<IconUsers class="size-4 text-white/50" />
@@ -265,11 +281,14 @@
 		</div>
 
 		{#if data.stats.referrals.length === 0}
-			<div class="border border-white/10 bg-[#1a1a1a] p-4 text-sm text-white/40">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+				<Card.Content class="p-4 text-sm text-white/40">
 				No one has joined with your link yet.
-			</div>
+			</Card.Content></Card.Root>
 		{:else}
-			<div class="divide-y divide-white/5 border border-white/10 bg-[#1a1a1a]">
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
+				<Card.Content class="p-0">
+					<div class="divide-y divide-white/5">
 				{#each data.stats.referrals as referral (referral.id)}
 					<div class="flex items-center justify-between gap-3 px-4 py-3">
 						<div class="min-w-0">
@@ -282,6 +301,7 @@
 					</div>
 				{/each}
 			</div>
+			</Card.Content></Card.Root>
 		{/if}
 	</section>
 </div>

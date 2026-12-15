@@ -18,7 +18,7 @@
 
 	export type CodeBlockLineVariant = VariantProps<typeof codeBlockLineVariants>["variant"];
 
-	// One highlighted token, such as one returned by `useHighlightedCode`.
+	// One highlighted token.
 	export type CodeBlockLineToken = {
 		content: string;
 		style?: string;

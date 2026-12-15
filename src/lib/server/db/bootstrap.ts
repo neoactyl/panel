@@ -14,11 +14,7 @@ const statements = [
 		max_allocations INTEGER,
 		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE TABLE IF NOT EXISTS user_settings (
-		user_id TEXT PRIMARY KEY NOT NULL REFERENCES user(id) ON DELETE CASCADE,
-		sound_enabled INTEGER NOT NULL DEFAULT 1,
-		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
-	)`,
+
   sql`CREATE TABLE IF NOT EXISTS activity_log (
 		id TEXT PRIMARY KEY NOT NULL,
 		user_id TEXT REFERENCES user(id) ON DELETE SET NULL,
@@ -153,21 +149,6 @@ const statements = [
   sql`CREATE INDEX IF NOT EXISTS server_billing_renewal_idx ON server_billing (next_renewal_at)`,
   sql`CREATE INDEX IF NOT EXISTS server_billing_user_idx ON server_billing (user_id)`,
   sql`CREATE INDEX IF NOT EXISTS server_billing_status_idx ON server_billing (status)`,
-  sql`CREATE TABLE IF NOT EXISTS server_entitlement (
-		id TEXT PRIMARY KEY NOT NULL,
-		server_id TEXT NOT NULL,
-		user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
-		storefront_item_id TEXT REFERENCES storefront_item(id) ON DELETE SET NULL,
-		cpu INTEGER NOT NULL DEFAULT 0,
-		memory INTEGER NOT NULL DEFAULT 0,
-		disk INTEGER NOT NULL DEFAULT 0,
-		renewal_price INTEGER NOT NULL DEFAULT 0,
-		active INTEGER NOT NULL DEFAULT 1,
-		removed_at INTEGER,
-		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
-	)`,
-  sql`CREATE INDEX IF NOT EXISTS server_entitlement_server_idx ON server_entitlement (server_id)`,
-  sql`CREATE INDEX IF NOT EXISTS server_entitlement_user_idx ON server_entitlement (user_id)`,
   sql`CREATE TABLE IF NOT EXISTS server_ownership (
 		server_id TEXT PRIMARY KEY NOT NULL,
 		user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
@@ -369,7 +350,6 @@ const lookupIndexes: Array<{ table: string; statement: SQL }> = [
   { table: "error_log", statement: sql`CREATE INDEX IF NOT EXISTS error_log_user_idx ON error_log (user_id)` },
   { table: "server_billing", statement: sql`CREATE INDEX IF NOT EXISTS server_billing_item_idx ON server_billing (storefront_item_id)` },
   { table: "server_billing", statement: sql`CREATE INDEX IF NOT EXISTS server_billing_status_renewal_idx ON server_billing (status, next_renewal_at)` },
-  { table: "server_entitlement", statement: sql`CREATE INDEX IF NOT EXISTS server_entitlement_item_idx ON server_entitlement (storefront_item_id)` },
   { table: "earn_task_completion", statement: sql`CREATE INDEX IF NOT EXISTS earn_task_completion_task_idx ON earn_task_completion (task_id, user_id)` },
 ];
 
@@ -575,8 +555,8 @@ const migrateServerBilling = async () => {
 
 /**
  * Backfill ownership for servers that existed before ownership was tracked.
- * Billing is the most reliable source, followed by storefront redemptions and
- * resource entitlements. The first row for a server wins.
+ * Billing is the most reliable source, followed by storefront redemptions.
+ * The first row for a server wins.
  */
 const migrateServerOwnership = async () => {
   await db.run(sql`
@@ -586,10 +566,6 @@ const migrateServerOwnership = async () => {
   await db.run(sql`
 		INSERT OR IGNORE INTO server_ownership (server_id, user_id)
 		SELECT server_id, user_id FROM storefront_redemption WHERE server_id IS NOT NULL
-	`);
-  await db.run(sql`
-		INSERT OR IGNORE INTO server_ownership (server_id, user_id)
-		SELECT server_id, user_id FROM server_entitlement WHERE server_id IS NOT NULL
 	`);
 };
 

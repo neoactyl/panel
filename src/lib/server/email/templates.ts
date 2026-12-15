@@ -319,7 +319,6 @@ ${fallbackLink('actionUrl')}`,
 	}
 ];
 
-export const EMAIL_TEMPLATE_KEYS = DEFAULT_EMAIL_TEMPLATES.map((template) => template.key);
 
 export const findEmailTemplate = (key: string) =>
 	DEFAULT_EMAIL_TEMPLATES.find((template) => template.key === key);

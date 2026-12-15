@@ -6,10 +6,15 @@
 	import IconCoins from '@tabler/icons-svelte/icons/coins';
 	import IconAlertTriangle from '@tabler/icons-svelte/icons/alert-triangle';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Select } from '#lib/components/ui/select/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import { adapter } from '#lib/adapter/client.ts';
 	import { getServerPanel } from '#lib/panel/state.svelte.ts';
 	import { formatDate } from '#lib/format.ts';
-	import { borderInputClass } from '#lib/styles.ts';
 	import { formatTimeRemaining, getRenewalWindow } from '#lib/renewal-window.ts';
 	import type { PageProps } from './$types';
 
@@ -93,79 +98,52 @@
 </div>
 
 {#if form?.message || form?.success}
-	<div
-		class="mb-4 border px-3 py-2 text-sm {form?.message
-			? 'border-red-500/30 bg-red-500/10 text-red-200'
-			: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'}"
-	>
-		{form?.message ?? form?.success}
-	</div>
+	<NoticeBanner tone={form?.message ? 'error' : 'success'} class="mb-4">{form?.message ?? form?.success}</NoticeBanner>
 {/if}
 
 {#if !restricted}
-<section class="border border-white/10 bg-[#1a1a1a] p-6">
+<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
 	<div class="mb-5 flex items-center gap-2 text-white/50">
 		<IconSettings class="h-4 w-4" />
 		<span class="text-xs font-semibold tracking-widest uppercase">Configuration</span>
 	</div>
 	<form onsubmit={saveSettings} class="flex max-w-lg flex-col gap-4">
-		<label class="flex flex-col gap-1.5">
-			<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">Name</span>
-			<input
-				bind:value={serverName}
-				class="border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white transition focus:border-indigo-500/60 focus:outline-none"
-			/>
-		</label>
+		<Label class="flex flex-col items-start gap-1.5 tracking-widest text-white/40">
+			Name
+			<Input bind:value={serverName}  id="name" />
+		</Label>
 
-		<label class="flex flex-col gap-1.5">
-			<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">
-				Description
-			</span>
-			<input
-				bind:value={serverDescription}
-				class="border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white transition focus:border-indigo-500/60 focus:outline-none"
-			/>
-		</label>
+		<Label class="flex flex-col items-start gap-1.5 tracking-widest text-white/40">
+			Description
+			<Input bind:value={serverDescription}  id="description" />
+		</Label>
 
 		{#if supportsServerSettings}
-			<label class="flex flex-col gap-1.5">
-				<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">Auto-start behavior</span>
-				<select
-					bind:value={autoStart}
-					class="border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white transition focus:border-indigo-500/60 focus:outline-none"
-				>
+			<div class="flex flex-col gap-1.5">
+				<Label class="tracking-widest text-white/40">Auto-start behavior</Label>
+				<Select bind:value={autoStart}>
 					<option value="always">Always</option>
 					<option value="unless-stopped">Unless stopped</option>
 					<option value="never">Never</option>
-				</select>
-			</label>
+				</Select>
+			</div>
 
-			<label class="flex items-center gap-2 text-sm text-white/70">
+			<Label class="flex items-center gap-2 text-sm font-normal tracking-normal text-white/70 normal-case">
 				<Checkbox bind:checked={autoKillEnabled} />
 				<span>Kill server if it does not stop within</span>
-			</label>
+			</Label>
 
 			{#if autoKillEnabled}
-				<label class="flex flex-col gap-1.5">
-					<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">Auto-kill seconds</span>
-					<input
-						bind:value={autoKillSeconds}
-						type="number"
-						min="1"
-						max="3600"
-						class="border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white transition focus:border-indigo-500/60 focus:outline-none"
-					/>
-				</label>
+				<Label class="flex flex-col items-start gap-1.5 tracking-widest text-white/40">
+					Auto-kill seconds
+					<Input bind:value={autoKillSeconds} type="number" min={1} max={3600}  id="auto-kill-seconds" />
+				</Label>
 			{/if}
 
-			<label class="flex flex-col gap-1.5">
-				<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">Timezone</span>
-				<input
-					bind:value={serverTimezone}
-					placeholder="System default"
-					class="border border-white/10 bg-[#121212] px-3 py-2 text-sm text-white transition focus:border-indigo-500/60 focus:outline-none"
-				/>
-			</label>
+			<Label class="flex flex-col items-start gap-1.5 tracking-widest text-white/40">
+				Timezone
+				<Input bind:value={serverTimezone} placeholder="System default"  id="timezone" />
+			</Label>
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-2">
@@ -180,18 +158,20 @@
 		</div>
 
 		<div class="flex items-center gap-3">
-			<button
+			<Button
 				type="submit"
+				variant="outline"
+				size="sm"
 				disabled={savingSettings}
-				class="border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
+				class="border-white/10 bg-white/5 text-sm text-white normal-case tracking-normal hover:bg-white/10"
 			>
 				{savingSettings ? 'Saving...' : 'Save changes'}
-			</button>
+			</Button>
 		</div>
 	</form>
-</section>
+</Card.Content></Card.Root>
 
-<section class="mt-4 border border-white/10 bg-[#1a1a1a] p-6">
+<Card.Root class="mt-4 border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
 	<div class="mb-4 flex items-center gap-2 text-white/50">
 		<IconSettings class="h-4 w-4" />
 		<span class="text-xs font-semibold tracking-widest uppercase">Resources</span>
@@ -218,93 +198,86 @@
 			}}
 		class="mt-4 grid gap-4 sm:grid-cols-3"
 	>
-		<label class="flex flex-col gap-1.5">
-			<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">CPU %</span>
-			<input
+		<Label class="flex flex-col items-start gap-1.5 tracking-widest text-white/40">
+			CPU %
+			<Input
 				name="cpu"
 				type="number"
-				min="1"
+				min={1}
 				max={data.remaining?.cpu}
-				step="1"
+				step={1}
 				required
 				value={server.cpu.limit}
-				class={borderInputClass}
-			/>
-		</label>
-		<label class="flex flex-col gap-1.5">
-			<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">Memory MB</span>
-			<input
+			 id="cpu" />
+		</Label>
+		<Label class="flex flex-col items-start gap-1.5 tracking-widest text-white/40">
+			Memory MB
+			<Input
 				name="ram"
 				type="number"
-				min="1"
+				min={1}
 				max={data.remaining?.memory}
-				step="1"
+				step={1}
 				required
 				value={server.memory.limit}
-				class={borderInputClass}
-			/>
-		</label>
-		<label class="flex flex-col gap-1.5">
-			<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">Disk MB</span>
-			<input
+			 id="memory-mb" />
+		</Label>
+		<Label class="flex flex-col items-start gap-1.5 tracking-widest text-white/40">
+			Disk MB
+			<Input
 				name="disk"
 				type="number"
-				min="1"
+				min={1}
 				max={data.remaining?.disk}
-				step="1"
+				step={1}
 				required
 				value={server.disk.limit}
-				class={borderInputClass}
-			/>
-		</label>
-		<label class="flex flex-col gap-1.5">
-			<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">
-				Database limit
-			</span>
-			<input
+			 id="disk-mb" />
+		</Label>
+		<div class="flex flex-col gap-1.5">
+			<Label class="tracking-widest text-white/40">Database limit</Label>
+			<Input
 				name="databases"
 				type="number"
-				min="0"
+				min={0}
 				max={data.quota && data.quota.maxDatabases > 0 ? data.quota.maxDatabases : undefined}
 				step="1"
 				required
 				value={server.databaseLimit ?? 0}
-				class={borderInputClass}
 			/>
 			<span class="text-[11px] text-white/30">0 disables databases</span>
-		</label>
-		<label class="flex flex-col gap-1.5">
-			<span class="text-xs font-semibold tracking-widest text-white/40 uppercase">
-				Allocation limit
-			</span>
-			<input
+		</div>
+		<div class="flex flex-col gap-1.5">
+			<Label class="tracking-widest text-white/40">Allocation limit</Label>
+			<Input
 				name="allocations"
 				type="number"
-				min="0"
+				min={0}
 				max={data.quota && data.quota.maxAllocations > 0
 					? data.quota.maxAllocations + 1
 					: undefined}
 				step="1"
 				required
 				value={server.allocationLimit ?? 0}
-				class={borderInputClass}
 			/>
 			<span class="text-[11px] text-white/30">Total ports, including the primary</span>
-		</label>
+		</div>
 		<div class="sm:col-span-3">
-			<button
+			<Button
 				type="submit"
-				class="border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/20"
+				variant="outline"
+				size="sm"
+				class="border-indigo-500/40 bg-indigo-500/10 text-sm text-indigo-200 normal-case tracking-normal hover:bg-indigo-500/20"
 			>
 				Save resources
-			</button>
+			</Button>
 		</div>
 	</form>
-</section>
+</Card.Content></Card.Root>
 {/if}
 
 {#if data.renewal.enabled && data.billing && data.billing.status !== 'deleted'}
-	<section class="mt-4 border border-white/10 bg-[#1a1a1a] p-6">
+	<Card.Root class="mt-4 border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
 		<div class="mb-4 flex items-center gap-2 text-white/50">
 			<IconCoins class="h-4 w-4" />
 			<span class="text-xs font-semibold tracking-widest uppercase">Billing</span>
@@ -334,23 +307,27 @@
 		<form method="POST" action="?/autoRenew" use:enhance class="mt-5 flex items-center gap-3">
 			<Checkbox name="enabled" checked={data.billing.autoRenew} />
 			<span class="text-sm text-white/60">Renew this server automatically</span>
-			<button
+			<Button
 				type="submit"
-				class="border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10"
+				variant="outline"
+				size="xs"
+				class="border-white/10 bg-white/5 text-white/80 normal-case tracking-normal hover:bg-white/10"
 			>
 				Save
-			</button>
+			</Button>
 		</form>
 
 		{#if data.billing.status !== 'deleted' && data.billing.renewalPrice > 0 && renewalWindow}
 			<form method="POST" action="?/renew" use:enhance class="mt-3">
-				<button
+				<Button
 					type="submit"
+					variant="outline"
+					size="sm"
 					disabled={!renewalWindow.canRenew}
 					title={renewalWindow.canRenew
 						? `Renew for ${data.billing.renewalPrice.toLocaleString()} ${data.renewal.currency}`
 						: 'Renewals open during the last 2% of the billing period.'}
-					class="border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+					class="border-indigo-500/40 bg-indigo-500/10 text-sm text-indigo-200 normal-case tracking-normal hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-40"
 				>
 					{#if renewalWindow.canRenew}
 						Renew now · {data.billing.renewalPrice.toLocaleString()}
@@ -358,13 +335,13 @@
 					{:else}
 						Renew in {formatTimeRemaining(renewalWindow.remainingMs)}
 					{/if}
-				</button>
+				</Button>
 			</form>
 		{/if}
-	</section>
+	</Card.Content></Card.Root>
 {/if}
 
-<section class="mt-4 border border-red-500/20 bg-[#1a1a1a] p-6">
+<Card.Root class="mt-4 border border-red-500/20 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
 	<div class="mb-4 flex items-center gap-2 text-red-300/80">
 		<IconAlertTriangle class="h-4 w-4" />
 		<span class="text-xs font-semibold tracking-widest uppercase">Danger zone</span>
@@ -375,38 +352,46 @@
 
 	<div class="mt-4 flex flex-wrap items-center gap-2">
 		{#if !restricted}
-			<button
+			<Button
 				type="button"
+				variant="outline"
+				size="sm"
 				onclick={reinstall}
-				class="border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-white/80 transition hover:bg-white/10"
+				class="h-8 border-white/10 bg-white/5 px-3 py-2 text-white/80 normal-case tracking-normal hover:bg-white/10"
 			>
 				Reinstall server
-			</button>
+			</Button>
 		{/if}
 
 		{#if confirmingDelete}
-			<button
+			<Button
 				type="button"
+				variant="outline"
+				size="sm"
 				onclick={deleteServer}
-				class="border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/20"
+				class="h-8 border-red-500/40 bg-red-500/10 px-3 py-2 text-red-300 normal-case tracking-normal hover:bg-red-500/20"
 			>
 				Yes, delete permanently
-			</button>
-			<button
+			</Button>
+			<Button
 				type="button"
+				variant="ghost"
+				size="sm"
 				onclick={() => (confirmingDelete = false)}
-				class="px-2 py-2 text-xs font-semibold text-white/50 transition hover:text-white"
+				class="h-8 px-2 py-2 text-white/50 normal-case tracking-normal hover:bg-transparent hover:text-white"
 			>
 				Cancel
-			</button>
+			</Button>
 		{:else}
-			<button
+			<Button
 				type="button"
+				variant="outline"
+				size="sm"
 				onclick={() => (confirmingDelete = true)}
-				class="border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/20"
+				class="h-8 border-red-500/40 bg-red-500/10 px-3 py-2 text-red-300 normal-case tracking-normal hover:bg-red-500/20"
 			>
 				Delete server
-			</button>
+			</Button>
 		{/if}
 	</div>
-</section>
+</Card.Content></Card.Root>

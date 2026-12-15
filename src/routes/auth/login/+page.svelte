@@ -8,6 +8,9 @@
 	import IconLock from '@tabler/icons-svelte/icons/lock';
 	import logo from '#lib/assets/logo.svg';
 	import { loginSchema } from '#lib/schemas.ts';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -25,7 +28,7 @@
 	const { enhance: enhanceDiscord, message: discordMessage, submitting: discordSubmitting } = discord;
 
 	const inputCls =
-		'appearance-none rounded-none peer relative block w-full pl-11 pr-3 pt-5 pb-1.5 border border-white/10 bg-transparent text-white focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition duration-150';
+		'appearance-none peer relative block pl-11 pt-5 pb-1.5 bg-transparent focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition duration-150';
 	const iconCls =
 		'absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40 peer-focus:text-white/60 pointer-events-none transition-all duration-150';
 	const labelCls =
@@ -51,7 +54,7 @@
 			<div class="space-y-4">
 				<div class="relative">
 					<IconMail class={iconCls} />
-					<input
+					<Input
 						id="email"
 						name="email"
 						type="email"
@@ -61,14 +64,14 @@
 						class={inputCls}
 						bind:value={$email}
 					/>
-					<label for="email" class={labelCls}>Email address</label>
+					<Label for="email" class={`${labelCls} font-normal normal-case tracking-normal leading-normal`}>Email address</Label>
 				</div>
 				{#if $loginErrors.email}
 					<p class={fieldErrorCls} role="alert">{$loginErrors.email.join(' ')}</p>
 				{/if}
 				<div class="relative">
 					<IconLock class={iconCls} />
-					<input
+					<Input
 						id="password"
 						name="password"
 						type="password"
@@ -78,7 +81,7 @@
 						class={inputCls}
 						bind:value={$password}
 					/>
-					<label for="password" class={labelCls}>Password</label>
+					<Label for="password" class={`${labelCls} font-normal normal-case tracking-normal leading-normal`}>Password</Label>
 				</div>
 				{#if $loginErrors.password}
 					<p class={fieldErrorCls} role="alert">{$loginErrors.password.join(' ')}</p>
@@ -94,13 +97,14 @@
 			{/if}
 
 			<div>
-				<button
+				<Button
 					type="submit"
 					disabled={$loginSubmitting || $discordSubmitting}
-					class="group relative w-full flex justify-center py-2.5 px-4 border border-transparent text-sm font-semibold rounded-none text-white bg-indigo-600 hover:bg-indigo-500 hover:scale-[1.02] active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1a1a1a] focus:ring-indigo-500 transition duration-150 ease-in-out disabled:pointer-events-none disabled:opacity-50"
+					variant="default"
+					class="group relative w-full flex justify-center py-2.5 px-4 border border-transparent text-sm font-semibold rounded-none text-white bg-indigo-600 hover:bg-indigo-500 hover:scale-[1.02] active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1a1a1a] focus:ring-indigo-500 transition duration-150 ease-in-out disabled:pointer-events-none disabled:opacity-50 normal-case tracking-normal"
 				>
 					{$loginSubmitting ? 'Signing in...' : 'Sign in'}
-				</button>
+				</Button>
 			</div>
 		</form>
 		<div class="mt-4">
@@ -117,14 +121,15 @@
 					<div class="text-red-400 text-sm mb-2 text-center" role="alert">{$discordMessage}</div>
 				{/if}
 				<form method="POST" action="?/discord" use:enhanceDiscord>
-					<button
+					<Button
 						type="submit"
 						disabled={$loginSubmitting || $discordSubmitting}
-						class="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-none shadow-sm text-sm font-semibold text-white bg-[#5865f2] hover:bg-[#4752c4] hover:scale-[1.02] active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1a1a1a] focus:ring-indigo-500 transition duration-150 ease-in-out disabled:pointer-events-none disabled:opacity-50"
+						variant="default"
+						class="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-none shadow-sm text-sm font-semibold text-white bg-[#5865f2] hover:bg-[#4752c4] hover:scale-[1.02] active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1a1a1a] focus:ring-indigo-500 transition duration-150 ease-in-out disabled:pointer-events-none disabled:opacity-50 normal-case tracking-normal"
 					>
 						<IconBrandDiscord class="w-5 h-5 mr-2" />
 						{$discordSubmitting ? 'Redirecting...' : 'Sign in with Discord'}
-					</button>
+					</Button>
 				</form>
 			</div>
 		</div>

@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.js';
 	import type { PanelField } from '#lib/adapter/sdk.ts';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { Select } from '#lib/components/ui/select/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
 
 	let {
 		actionId,
@@ -47,30 +51,26 @@
 		event.preventDefault();
 		onsubmit(values);
 	};
-
-	const inputClass =
-		'h-10 w-full border border-white/10 bg-[#121212] px-3 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-indigo-500/50';
 </script>
 
 <form class="space-y-3" onsubmit={submit}>
 	{#each fields as field (field.name)}
-		<label class="block space-y-1.5">
-			<span class="text-[11px] font-semibold tracking-wider text-white/50 uppercase">
+		<div class="block space-y-1.5">
+			<Label class="text-white/50">
 				{field.label}
-			</span>
+			</Label>
 
 			{#if field.type === 'textarea'}
-				<textarea
-					class="{inputClass} h-24 py-2"
+				<Textarea
+					class="h-24"
 					name={field.name}
 					placeholder={field.placeholder}
 					required={field.required}
 					value={String(values[field.name] ?? '')}
 					oninput={(event) => (values[field.name] = event.currentTarget.value)}
-				></textarea>
+				/>
 			{:else if field.type === 'select'}
-				<select
-					class={inputClass}
+				<Select
 					name={field.name}
 					required={field.required}
 					value={String(values[field.name] ?? '')}
@@ -79,21 +79,20 @@
 					{#each field.options ?? [] as option (option.value)}
 						<option value={option.value}>{option.label}</option>
 					{/each}
-				</select>
+				</Select>
 			{:else if field.type === 'checkbox'}
 				<span class="flex items-center gap-2 border border-white/10 bg-[#121212] px-3 py-2">
-					<input
+					<Input
 						type="checkbox"
 						name={field.name}
 						checked={Boolean(values[field.name])}
 						onchange={(event) => (values[field.name] = event.currentTarget.checked)}
-						class="size-3.5 accent-indigo-500"
+						class="size-3.5 accent-indigo-500 border-0 bg-transparent p-0"
 					/>
 					<span class="text-sm text-white/70">{field.placeholder ?? field.label}</span>
 				</span>
 			{:else}
-				<input
-					class={inputClass}
+				<Input
 					type={field.type}
 					name={field.name}
 					placeholder={field.placeholder}
@@ -110,7 +109,7 @@
 			{#if field.help}
 				<span class="block text-[11px] text-white/35">{field.help}</span>
 			{/if}
-		</label>
+		</div>
 	{/each}
 
 	<Button type="submit" disabled={busy} class="bg-indigo-500 text-white hover:bg-indigo-400">

@@ -6,6 +6,9 @@
 	import IconRefresh from '@tabler/icons-svelte/icons/refresh';
 	import { formatBytes, formatDuration } from '#lib/format.ts';
 	import type { PageProps } from './$types';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
+	import * as Card from '#lib/components/ui/card/index.js';
 
 	let { data }: PageProps = $props();
 
@@ -29,42 +32,40 @@
 			</p>
 		</div>
 		<form method="POST" action="?/reset" use:resetEnhance>
-			<button
+			<Button
+				variant="outline"
+				size="sm"
 				type="submit"
 				disabled={$resetting}
 				class="flex items-center gap-2 border border-white/10 px-3 py-2 text-[10px] font-semibold tracking-widest text-white/60 uppercase transition hover:border-white/20 hover:text-white"
 			>
 				<IconRefresh class="size-3.5" /> Reset counters
-			</button>
+			</Button>
 		</form>
 	</div>
 
 	{#if $resetMessage && typeof $resetMessage !== 'string'}
-		<div
-			class="border px-4 py-3 text-sm {$resetMessage.status === 'error'
-				? 'border-red-500/30 bg-red-500/10 text-red-300'
-				: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'}"
-		>
+		<NoticeBanner tone={$resetMessage.status === 'error' ? 'error' : 'success'} class="px-4 py-3">
 			{$resetMessage.text}
-		</div>
+		</NoticeBanner>
 	{/if}
 
 	<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-		<div class="border border-white/10 bg-[#1a1a1a] p-4">
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4">
 			<div class="text-[10px] tracking-widest text-white/40 uppercase">Requests</div>
 			<div class="mt-2 text-2xl font-semibold text-white">{data.metrics.requests}</div>
 			<div class="mt-1 text-xs text-white/40">
 				{data.metrics.averageMs.toFixed(0)} ms average · {data.metrics.maxMs.toFixed(0)} ms max
 			</div>
-		</div>
-		<div class="border border-white/10 bg-[#1a1a1a] p-4">
+		</Card.Content></Card.Root>
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4">
 			<div class="text-[10px] tracking-widest text-white/40 uppercase">Error rate</div>
 			<div class="mt-2 text-2xl font-semibold text-white">
 				{data.metrics.errorRate.toFixed(2)}%
 			</div>
 			<div class="mt-1 text-xs text-white/40">{data.metrics.errors} server errors</div>
-		</div>
-		<div class="border border-white/10 bg-[#1a1a1a] p-4">
+		</Card.Content></Card.Root>
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4">
 			<div class="text-[10px] tracking-widest text-white/40 uppercase">Settings cache</div>
 			<div class="mt-2 text-2xl font-semibold text-white">
 				{data.metrics.cache.hitRate.toFixed(1)}%
@@ -72,8 +73,8 @@
 			<div class="mt-1 text-xs text-white/40">
 				{data.metrics.cache.hits} hits · {data.metrics.cache.misses} misses
 			</div>
-		</div>
-		<div class="border border-white/10 bg-[#1a1a1a] p-4">
+		</Card.Content></Card.Root>
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-4">
 			<div class="text-[10px] tracking-widest text-white/40 uppercase">Uptime</div>
 			<div class="mt-2 text-2xl font-semibold text-white">
 				{formatDuration(data.metrics.uptimeSeconds)}
@@ -81,11 +82,11 @@
 			<div class="mt-1 text-xs text-white/40">
 				Since {new Date(data.metrics.startedAt).toLocaleString()}
 			</div>
-		</div>
+		</Card.Content></Card.Root>
 	</div>
 
 	<div class="grid gap-4 lg:grid-cols-2">
-		<div class="border border-white/10 bg-[#1a1a1a] p-5">
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-5">
 			<div class="flex items-center gap-2">
 				<IconDatabase class="size-4 text-white/50" />
 				<h2 class="text-[10px] font-semibold tracking-widest text-white/50 uppercase">
@@ -133,9 +134,9 @@
 					</div>
 				</div>
 			</div>
-		</div>
+		</Card.Content></Card.Root>
 
-		<div class="border border-white/10 bg-[#1a1a1a] p-5">
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-5">
 			<div class="flex items-center gap-2">
 				<IconActivity class="size-4 text-white/50" />
 				<h2 class="text-[10px] font-semibold tracking-widest text-white/50 uppercase">
@@ -170,7 +171,7 @@
 					<div class="text-white">{formatDuration(data.runtime.processUptime)}</div>
 				</div>
 			</div>
-		</div>
+		</Card.Content></Card.Root>
 	</div>
 
 	<div class="space-y-3">
@@ -182,7 +183,7 @@
 				{data.metrics.slowCalls.length} recorded
 			</span>
 		</div>
-		<div class="border border-white/10 bg-[#1a1a1a]">
+		<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-0">
 			{#if data.metrics.slowCalls.length === 0}
 				<div class="px-4 py-4 text-sm text-white/40">
 					No slow calls have been recorded since the last reset.
@@ -204,6 +205,6 @@
 					{/each}
 				</div>
 			{/if}
-		</div>
+		</Card.Content></Card.Root>
 	</div>
 </div>

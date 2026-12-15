@@ -1,6 +1,7 @@
 <script lang="ts">
 	import IconHistory from '@tabler/icons-svelte/icons/history';
 	import { formatDateTime } from '#lib/format.ts';
+	import * as Card from '#lib/components/ui/card/index.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -11,7 +12,7 @@
 	<p class="text-xs text-white/40">Audit log of actions performed on this server.</p>
 </div>
 
-<section class="border border-white/10 bg-[#1a1a1a]">
+<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-0">
 	{#each data.activities as activity (activity.id)}
 		<div class="flex gap-4 border-b border-white/5 px-4 py-3 last:border-0 hover:bg-white/[0.02]">
 			<div class="flex h-8 w-8 shrink-0 items-center justify-center border border-white/10 bg-white/5">
@@ -32,4 +33,4 @@
 	{:else}
 		<p class="px-4 py-8 text-center text-xs text-white/40">No activity recorded.</p>
 	{/each}
-</section>
+</Card.Content></Card.Root>

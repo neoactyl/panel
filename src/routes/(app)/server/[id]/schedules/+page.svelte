@@ -8,7 +8,10 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { formatDateTime } from '#lib/format.ts';
-	import { inputClass, monoInputClass } from '#lib/styles.ts';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import Modal from '#lib/components/app/Modal.svelte';
 	import type { Schedule } from '#lib/adapter/sdk.ts';
 	import type { PageProps } from './$types';
@@ -79,7 +82,7 @@
 		}
 	};
 
-	const formatDate = (value: string | null) => (value ? formatDateTime(value) : 'Never');
+	const formatRunDate = (value: string | null) => (value ? formatDateTime(value) : 'Never');
 </script>
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -89,6 +92,7 @@
 	</div>
 	{#if data.capabilities.schedules}
 		<Button
+			type="button"
 			variant="outline"
 			size="sm"
 			onclick={openCreate}
@@ -100,7 +104,7 @@
 	{/if}
 </div>
 
-<section class="border border-white/10 bg-[#1a1a1a]">
+<Card.Root class="border border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-0">
 	<Table.Root class="w-full text-left text-sm">
 		<Table.Header>
 			<Table.Row class="border-b border-white/10 text-[10px] tracking-widest text-white/40 uppercase">
@@ -123,18 +127,19 @@
 					</Table.Cell>
 					<Table.Cell class="px-4 py-2.5 font-mono text-xs text-white/40">{schedule.cron}</Table.Cell>
 					<Table.Cell class="px-4 py-2.5 font-mono text-xs text-white/40">{schedule.action}</Table.Cell>
-					<Table.Cell class="px-4 py-2.5 text-xs text-white/40">{formatDate(schedule.lastRun)}</Table.Cell>
-					<Table.Cell class="px-4 py-2.5 text-xs text-white/40">{formatDate(schedule.nextRun)}</Table.Cell>
+					<Table.Cell class="px-4 py-2.5 text-xs text-white/40">{formatRunDate(schedule.lastRun)}</Table.Cell>
+					<Table.Cell class="px-4 py-2.5 text-xs text-white/40">{formatRunDate(schedule.nextRun)}</Table.Cell>
 					<Table.Cell class="px-4 py-2.5">
 						<div class="flex items-center justify-end gap-2">
 							{#each schedule.actions ?? [] as action (action)}
 								{#if action === 'toggle'}
-									<button
+									<Button
 										type="button"
+										variant="ghost"
+										size="xs"
 										onclick={() => toggle(schedule)}
 										aria-label={schedule.enabled ? 'Disable schedule' : 'Enable schedule'}
-										class="relative h-5 w-9 border transition
-											{schedule.enabled
+										class="relative h-5 w-9 justify-start px-0 hover:bg-transparent active:translate-y-0 {schedule.enabled
 											? 'border-indigo-500/40 bg-indigo-500/20'
 											: 'border-white/10 bg-white/5'}"
 									>
@@ -142,16 +147,18 @@
 											class="absolute top-0.5 h-3.5 w-3.5 transition-all
 												{schedule.enabled ? 'left-[18px] bg-indigo-400' : 'left-0.5 bg-white/40'}"
 										></span>
-									</button>
+									</Button>
 								{:else if action === 'delete'}
-									<button
+									<Button
 										type="button"
+										variant="ghost"
+										size="icon-xs"
 										onclick={() => deleteSchedule(schedule)}
 										aria-label="Delete schedule"
-										class="flex h-7 w-7 items-center justify-center text-white/40 transition hover:bg-red-500/10 hover:text-red-300"
+										class="text-white/40 hover:bg-red-500/10 hover:text-red-300"
 									>
 										<IconTrash class="h-3.5 w-3.5" />
-									</button>
+									</Button>
 								{/if}
 							{/each}
 						</div>
@@ -160,7 +167,7 @@
 			{/each}
 		</Table.Body>
 	</Table.Root>
-</section>
+</Card.Content></Card.Root>
 
 <Modal
 	open={createOpen}
@@ -171,39 +178,26 @@
 	}}
 >
 	<form id="create-schedule" onsubmit={createSchedule} class="space-y-3">
-		<label class="block">
-			<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Name</span>
-			<input
-				bind:value={newName}
-				placeholder="Nightly restart"
-				class="mt-1 {inputClass}"
-			/>
-		</label>
-		<label class="block">
-			<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Cron</span>
-			<input
-				bind:value={newCron}
-				placeholder="0 4 * * *"
-				class="mt-1 {monoInputClass}"
-			/>
-		</label>
-		<label class="block">
-			<span class="text-[10px] font-semibold tracking-widest text-white/40 uppercase">Action</span>
-			<input
-				bind:value={newAction}
-				placeholder="restart"
-				class="mt-1 {monoInputClass}"
-			/>
-		</label>
+		<div class="block">
+			<Label class="text-[10px] tracking-widest text-white/40">Name</Label>
+			<Input bind:value={newName} placeholder="Nightly restart" class="mt-1" />
+		</div>
+		<div class="block">
+			<Label class="text-[10px] tracking-widest text-white/40">Cron</Label>
+			<Input bind:value={newCron} placeholder="0 4 * * *" class="mt-1 font-mono text-xs" />
+		</div>
+		<div class="block">
+			<Label class="text-[10px] tracking-widest text-white/40">Action</Label>
+			<Input bind:value={newAction} placeholder="restart" class="mt-1 font-mono text-xs" />
+		</div>
 		{#if createError}
-			<p class="border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-				{createError}
-			</p>
+			<NoticeBanner tone="error" class="text-xs">{createError}</NoticeBanner>
 		{/if}
 	</form>
 
 	{#snippet footer()}
 		<Button
+			type="button"
 			variant="outline"
 			onclick={() => (createOpen = false)}
 			disabled={creating}
