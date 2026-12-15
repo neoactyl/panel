@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import { error, json } from '@sveltejs/kit';
 import { AdapterError, CLIENT_ADAPTER_METHODS, type ClientAdapterMethod } from '#lib/adapter/sdk.ts';
 import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
+import type { Adapter } from '#lib/server/panel/base.ts';
 import { adapterErrorStatus } from '#lib/server/adapter-error.ts';
 import { serverEnv } from '#lib/server/config/env.ts';
 import { serverFeatureEnabled } from '#lib/server/config/settings.ts';
@@ -13,7 +14,19 @@ const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const RATE_LIMIT = 180;
 const RATE_WINDOW = 60_000;
 
-const ALLOWED = new Set<string>(CLIENT_ADAPTER_METHODS);
+const ALLOWED = new Set<ClientAdapterMethod>(CLIENT_ADAPTER_METHODS);
+
+const isClientAdapterMethod = (value: string): value is ClientAdapterMethod =>
+	ALLOWED.has(value as ClientAdapterMethod);
+
+const callAdapterMethod = (
+	adapter: Adapter,
+	method: ClientAdapterMethod,
+	args: unknown[],
+): Promise<unknown> => {
+	const handler = adapter[method] as (...handlerArgs: unknown[]) => unknown;
+	return handler.apply(adapter, args) as Promise<unknown>;
+};
 
 const buckets = new Map<string, { count: number; reset: number }>();
 
@@ -157,11 +170,13 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		args?: unknown[];
 	} | null;
 
-	const method = body?.method;
+	const rawMethod = body?.method;
 
-	if (!method || !ALLOWED.has(method)) {
+	if (!rawMethod || !isClientAdapterMethod(rawMethod)) {
 		error(400, 'Unknown adapter method');
 	}
+
+	const method = rawMethod;
 
 	if (body?.args !== undefined && !Array.isArray(body.args)) {
 		error(400, 'Invalid adapter arguments');
@@ -169,7 +184,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 	const admin = isAdmin(locals.user);
 
-	const feature = FEATURE_FOR_METHOD[method as ClientAdapterMethod];
+	const feature = FEATURE_FOR_METHOD[method];
 	if (feature && !serverFeatureEnabled(feature)) {
 		error(403, 'This feature is disabled.');
 	}
@@ -185,15 +200,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	}
 
 	const adapter = getUserAdapter(locals.user?.id, locals.panelUserId);
-	const target = adapter as unknown as Record<string, (...args: unknown[]) => unknown>;
-	const handler = target[method];
-
-	if (typeof handler !== 'function') {
-		error(400, 'Unknown adapter method');
-	}
 
 	try {
-		const result = await handler.apply(target, args);
+		const result = await callAdapterMethod(adapter, method, args);
 
 		if (!method.startsWith('get') && !method.startsWith('list')) {
 			logActivity({

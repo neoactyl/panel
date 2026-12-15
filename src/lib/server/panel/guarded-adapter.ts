@@ -142,7 +142,7 @@ export const getAdapter = (): Adapter => {
 	return guarded;
 };
 
-const SERVER_METHODS = new Set([
+const SERVER_METHODS = new Set<keyof Adapter>([
 	'getServer',
 	'updateServer',
 	'deleteServer',
@@ -209,7 +209,7 @@ type ScopedHooks = {
 	remove: (serverId: string) => Promise<void>;
 };
 
-const METHOD_CAPABILITY: Record<string, string> = {
+const METHOD_CAPABILITY: Partial<Record<keyof Adapter, string>> = {
 	startServer: 'servers.power',
 	stopServer: 'servers.power',
 	restartServer: 'servers.power',
@@ -278,7 +278,7 @@ const capabilityAllows = (target: Adapter, path: string | undefined): boolean =>
 	return current === true;
 };
 
-const FILE_PATH_ARGS: Record<string, number[]> = {
+const FILE_PATH_ARGS: Partial<Record<keyof Adapter, number[]>> = {
 	getFileDownloadUrl: [0],
 	listFiles: [0],
 	readFile: [0],
@@ -295,7 +295,7 @@ const FILE_PATH_ARGS: Record<string, number[]> = {
 	downloadToServer: [0]
 };
 
-const FILE_NAME_ARGS: Record<string, number[]> = {
+const FILE_NAME_ARGS: Partial<Record<keyof Adapter, number[]>> = {
 	createFile: [1],
 	createDirectory: [1],
 	compressFiles: [1],
@@ -396,19 +396,23 @@ const scopedAdapter = (target: Adapter, hooks: ScopedHooks): Adapter => {
 				};
 			}
 
-			if (typeof property === 'string' && SERVER_METHODS.has(property) && typeof value === 'function') {
+			if (
+				typeof property === 'string' &&
+				SERVER_METHODS.has(property as keyof Adapter) &&
+				typeof value === 'function'
+			) {
 				return async (serverId: string, ...args: unknown[]) => {
 					await hooks.ensureOwned(serverId);
 
-					if (!capabilityAllows(base, METHOD_CAPABILITY[property])) {
+					if (!capabilityAllows(base, METHOD_CAPABILITY[property as keyof Adapter])) {
 						throw new AdapterError('This operation is not supported by the connected panel.', 'UNSUPPORTED', 400);
 					}
 
-					const pathIndexes = FILE_PATH_ARGS[property] ?? [];
+					const pathIndexes = FILE_PATH_ARGS[property as keyof Adapter] ?? [];
 					for (const index of pathIndexes) {
 						if (index < args.length) args[index] = confinePath(args[index]);
 					}
-					for (const index of FILE_NAME_ARGS[property] ?? []) {
+					for (const index of FILE_NAME_ARGS[property as keyof Adapter] ?? []) {
 						if (index < args.length) args[index] = confineName(args[index]);
 					}
 
@@ -542,7 +546,7 @@ const getAdapterForPanelUser = (panelUserId: string): Adapter => {
 
 // Server methods that must keep working while a server is suspended: reading
 // it so the UI can show the suspension, and deleting it entirely.
-const BILLING_UNRESTRICTED_METHODS = new Set(['getServer', 'deleteServer']);
+const BILLING_UNRESTRICTED_METHODS = new Set<keyof Adapter>(['getServer', 'deleteServer']);
 
 const billingGuardedAdapters = new WeakMap<Adapter, Adapter>();
 
@@ -564,7 +568,10 @@ const billingGuardAdapter = (base: Adapter): Adapter => {
 
 			if (typeof value !== 'function' || typeof property !== 'string') return value;
 
-			if (!SERVER_METHODS.has(property) || BILLING_UNRESTRICTED_METHODS.has(property)) {
+			if (
+				!SERVER_METHODS.has(property as keyof Adapter) ||
+				BILLING_UNRESTRICTED_METHODS.has(property as keyof Adapter)
+			) {
 				return function passThrough(this: unknown, ...args: unknown[]) {
 					return value.apply(target, args);
 				};
