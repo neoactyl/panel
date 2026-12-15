@@ -1,6 +1,17 @@
-import type { Client, Guild, GuildMember, Invite } from 'discord.js';
-import type { DiscordInviteEvent } from '#lib/server/rewards/invites.ts';
+import {
+	ActivityType,
+	Client,
+	Events,
+	GatewayIntentBits,
+	PermissionFlagsBits,
+	type Guild,
+	type GuildMember,
+	type Invite,
+} from 'discord.js';
+import { recordInviteJoin, recordInviteLeave, type DiscordInviteEvent } from '#lib/server/rewards/invites.ts';
 import { recordBoostReward } from '#lib/server/rewards/boosts.ts';
+import { getBool, getNumber, getSetting, loadSettings } from '#lib/server/config/settings.ts';
+import { ensureOperationalSchema } from '#lib/server/db/bootstrap.ts';
 import { handleInteraction, registerCommands } from './commands.ts';
 
 type CachedInvite = {
@@ -229,7 +240,6 @@ const findInviter = (previous: InviteMap, current: Map<string, Invite>): string 
 /* -------------------------------------------------------------------------- */
 
 const deliverEvent = async (event: DiscordInviteEvent) => {
-	const { recordInviteJoin, recordInviteLeave } = await import('#lib/server/rewards/invites.ts');
 	let lastError: unknown;
 
 	for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -395,8 +405,7 @@ const destroyClient = async (client: Client | null) => {
 	}
 };
 
-const buildClient = async () => {
-	const { ActivityType, Client, Events, GatewayIntentBits, PermissionFlagsBits } = await import('discord.js');
+const buildClient = () => {
 	const manageGuild = PermissionFlagsBits.ManageGuild;
 
 	const client = new Client({
@@ -604,8 +613,6 @@ const connect = async (token: string): Promise<Client | null> => {
 };
 
 const start = async (): Promise<Client | null> => {
-	const { getBool, getNumber, getSetting, loadSettings } = await import('#lib/server/config/settings.ts');
-
 	const { ids, count } = readShardConfig(process.env.DISCORD_SHARD_IDS, process.env.DISCORD_SHARD_COUNT);
 
 	state.shardIds = ids;
@@ -637,7 +644,7 @@ const start = async (): Promise<Client | null> => {
 	state.warnedReason = null;
 	state.trackedGuildIds = new Set(trackedGuildIds);
 
-	await (await import('#lib/server/db/bootstrap.ts')).ensureOperationalSchema();
+	await ensureOperationalSchema();
 
 	console.info(
 		`[discord] Starting shard(s) ${ids.join(', ')} of ${count}; tracking ${
