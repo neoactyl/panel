@@ -1,5 +1,6 @@
 import { AdapterError } from './sdk';
 import type {
+	Adapter,
 	ClientAdapterMethod,
 	Activity,
 	Allocation,
@@ -56,7 +57,7 @@ const call = async <T>(method: string, ...args: unknown[]): Promise<T> => {
 	return (await response.json()) as T;
 };
 
-export const adapter = {
+export const adapter: Pick<Adapter, ClientAdapterMethod> = {
 	getServers: () => call<Server[]>('getServers'),
 	getServer: (id: string) => call<Server>('getServer', id),
 	getNodes: () => call<Node[]>('getNodes'),
@@ -147,4 +148,4 @@ export const adapter = {
 	decompressFile: (id: string, path: string) => call<void>('decompressFile', id, path),
 	uploadFiles: (id: string, directory: string, files: UploadFile[]) =>
 		call<FileEntry[]>('uploadFiles', id, directory, files)
-} satisfies Record<ClientAdapterMethod, unknown>;
+};
