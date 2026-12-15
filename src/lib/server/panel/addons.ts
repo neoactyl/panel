@@ -23,6 +23,26 @@ export type AddonHit = {
 
 export type AddonLoader = 'paper' | 'spigot' | 'purpur' | 'fabric' | 'forge' | 'neoforge' | 'quilt' | 'any';
 
+export const ADDON_LOADERS: readonly AddonLoader[] = [
+	'paper',
+	'spigot',
+	'purpur',
+	'fabric',
+	'forge',
+	'neoforge',
+	'quilt',
+	'any',
+];
+
+export const parseAddonSource = (value: string | null | undefined): AddonSource | null =>
+	value === 'modrinth' || value === 'curseforge' ? value : null;
+
+export const parseAddonLoader = (
+	value: string | null | undefined,
+	fallback: AddonLoader,
+): AddonLoader =>
+	ADDON_LOADERS.includes(value as AddonLoader) ? (value as AddonLoader) : fallback;
+
 export type AddonVersion = {
 	id: string;
 	name: string;
