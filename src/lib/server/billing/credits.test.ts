@@ -12,7 +12,7 @@ type CreditEntryInput = Parameters<CreditsModule["addCredits"]>[0];
 
 const entry = (overrides: Omit<CreditEntryInput, "userId" | "kind">): CreditEntryInput => ({
 	userId: "user-1",
-	kind: "test",
+	kind: "admin_grant",
 	...overrides
 });
 

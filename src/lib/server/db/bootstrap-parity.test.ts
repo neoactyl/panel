@@ -7,7 +7,7 @@ const bootstrapSource = readFileSync(new URL('./bootstrap.ts', import.meta.url),
 const bootstrapTables = [...bootstrapSource.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map(
 	(match) => match[1] as string,
 );
-const opsTables: string[] = Object.values(ops)
+const opsTables: string[] = (Object.values(ops) as unknown[])
 	.filter(isTable)
 	.map((table) => getTableName(table));
 

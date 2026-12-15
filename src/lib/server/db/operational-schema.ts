@@ -7,6 +7,47 @@ const timestamp = (name: string) =>
 		.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
 		.notNull();
 
+export const ACTIVITY_SEVERITIES = ['info', 'warning', 'error'] as const;
+export type ActivitySeverity = (typeof ACTIVITY_SEVERITIES)[number];
+
+export const CREDIT_TRANSACTION_KINDS = [
+	'admin_grant',
+	'renewal',
+	'refund',
+	'referral',
+	'topup',
+	'discord_boost',
+	'task',
+	'voucher',
+	'gift_sent',
+	'gift_received',
+	'server_create',
+	'storefront_purchase',
+	'discord_j4r',
+	'discord_invites',
+	'discord_grant',
+	'afk',
+] as const;
+export type CreditTransactionKind = (typeof CREDIT_TRANSACTION_KINDS)[number];
+
+export const SERVER_BILLING_STATUSES = ['active', 'suspended', 'deleted'] as const;
+export type ServerBillingStatus = (typeof SERVER_BILLING_STATUSES)[number];
+
+export const EARN_COMPLETION_STATUSES = ['pending', 'verified', 'completed', 'expired'] as const;
+export type EarnCompletionStatus = (typeof EARN_COMPLETION_STATUSES)[number];
+
+export const VOUCHER_KINDS = ['credits', 'resource'] as const;
+export type VoucherKind = (typeof VOUCHER_KINDS)[number];
+
+export const STOREFRONT_ITEM_KINDS = ['server', 'resource'] as const;
+export type StorefrontItemKind = (typeof STOREFRONT_ITEM_KINDS)[number];
+
+export const STOREFRONT_SUCCESS_MODES = ['console', 'redirect', 'message'] as const;
+export type StorefrontSuccessMode = (typeof STOREFRONT_SUCCESS_MODES)[number];
+
+export const STOREFRONT_REDEMPTION_STATUSES = ['pending', 'completed'] as const;
+export type StorefrontRedemptionStatus = (typeof STOREFRONT_REDEMPTION_STATUSES)[number];
+
 export const userQuota = sqliteTable('user_quota', {
 	userId: text('user_id')
 		.primaryKey()
@@ -28,7 +69,7 @@ export const activityLog = sqliteTable(
 			.$defaultFn(() => crypto.randomUUID()),
 		userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
 		action: text('action').notNull(),
-		severity: text('severity').notNull().default('info'),
+		severity: text('severity', { enum: ACTIVITY_SEVERITIES }).notNull().default('info'),
 		message: text('message').notNull(),
 		metadata: text('metadata'),
 		ip: text('ip'),
@@ -86,7 +127,7 @@ export const creditTransaction = sqliteTable(
 			.references(() => user.id, { onDelete: 'cascade' }),
 		amount: integer('amount').notNull(),
 		balanceAfter: integer('balance_after').notNull(),
-		kind: text('kind').notNull(),
+		kind: text('kind', { enum: CREDIT_TRANSACTION_KINDS }).notNull(),
 		reference: text('reference').notNull().unique(),
 		description: text('description').notNull().default(''),
 		metadata: text('metadata'),
@@ -140,7 +181,7 @@ export const serverBilling = sqliteTable(
 			mode: 'timestamp_ms',
 		}).notNull(),
 		autoRenew: integer('auto_renew', { mode: 'boolean' }).notNull().default(true),
-		status: text('status').notNull().default('active'),
+		status: text('status', { enum: SERVER_BILLING_STATUSES }).notNull().default('active'),
 		suspendedAt: integer('suspended_at', { mode: 'timestamp_ms' }),
 		deleteAt: integer('delete_at', { mode: 'timestamp_ms' }),
 		lastRenewedAt: integer('last_renewed_at', { mode: 'timestamp_ms' }),
@@ -250,7 +291,7 @@ export const earnTaskCompletion = sqliteTable(
 		userId: text('user_id')
 			.notNull()
 			.references(() => user.id, { onDelete: 'cascade' }),
-		status: text('status').notNull().default('pending'),
+		status: text('status', { enum: EARN_COMPLETION_STATUSES }).notNull().default('pending'),
 		token: text('token'),
 		verifiedAt: integer('verified_at', { mode: 'timestamp_ms' }),
 		startedAt: timestamp('started_at'),
@@ -298,7 +339,7 @@ export const voucher = sqliteTable(
 			.$defaultFn(() => crypto.randomUUID()),
 		code: text('code').notNull().unique(),
 		description: text('description').notNull().default(''),
-		kind: text('kind').notNull().default('credits'),
+		kind: text('kind', { enum: VOUCHER_KINDS }).notNull().default('credits'),
 		credits: integer('credits').notNull().default(0),
 		cpu: integer('cpu').notNull().default(0),
 		memory: integer('memory').notNull().default(0),
@@ -500,7 +541,7 @@ export const storefrontItem = sqliteTable(
 		name: text('name').notNull(),
 		description: text('description').notNull().default(''),
 		icon: text('icon').notNull().default('package'),
-		kind: text('kind').notNull().default('server'),
+		kind: text('kind', { enum: STOREFRONT_ITEM_KINDS }).notNull().default('server'),
 		enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
 		oncePerUser: integer('once_per_user', { mode: 'boolean' }).notNull().default(true),
 		price: integer('price').notNull().default(0),
@@ -515,7 +556,7 @@ export const storefrontItem = sqliteTable(
 		node: text('node').notNull().default(''),
 		softwareGroup: integer('software_group'),
 		software: integer('software'),
-		successMode: text('success_mode').notNull().default('console'),
+		successMode: text('success_mode', { enum: STOREFRONT_SUCCESS_MODES }).notNull().default('console'),
 		successUrl: text('success_url').notNull().default(''),
 		successMessage: text('success_message').notNull().default(''),
 		sortOrder: integer('sort_order').notNull().default(0),
@@ -569,7 +610,7 @@ export const storefrontRedemption = sqliteTable(
 			.notNull()
 			.references(() => user.id, { onDelete: 'cascade' }),
 		serverId: text('server_id'),
-		status: text('status').notNull().default('completed'),
+		status: text('status', { enum: STOREFRONT_REDEMPTION_STATUSES }).notNull().default('completed'),
 		message: text('message').notNull().default(''),
 		/**
 		 * Set to `<itemId>:<userId>` for once-per-user / non-stackable items so the

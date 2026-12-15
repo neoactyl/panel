@@ -318,7 +318,7 @@
 				</Button>
 			</form>
 
-			{#if data.billing.status !== 'deleted' && data.billing.renewalPrice > 0 && renewalWindow}
+			{#if data.billing.renewalPrice > 0 && renewalWindow}
 				<form method="POST" action="?/renew" use:enhance class="mt-3">
 					<Button
 						type="submit"

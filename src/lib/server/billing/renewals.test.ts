@@ -103,7 +103,7 @@ beforeAll(async () => {
 	const credits = await import('./credits.ts');
 	await credits.addCredits({
 		userId: 'user-1',
-		kind: 'test-grant',
+		kind: 'admin_grant',
 		amount: 100,
 		reference: 'renewals-test-grant',
 	});

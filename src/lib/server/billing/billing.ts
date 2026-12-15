@@ -120,7 +120,7 @@ export const ensureServerBillings = async (userId: string, serverIds: string[]) 
 					renewalPrice: settings.defaultRenewalPrice,
 					nextRenewalAt: addDays(now, settings.intervalDays),
 					autoRenew: false,
-					status: 'active',
+					status: 'active' as const,
 				})),
 			)
 			.onConflictDoNothing()

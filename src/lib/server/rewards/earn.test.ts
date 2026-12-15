@@ -76,7 +76,7 @@ describe('giftCredits', () => {
 		await insertUser('gift-to');
 		await credits.addCredits({
 			userId: 'gift-from',
-			kind: 'test-grant',
+			kind: 'admin_grant',
 			amount: 100,
 			reference: 'earn-test-gift-grant',
 		});

@@ -64,7 +64,7 @@ beforeAll(async () => {
 
 	await credits.addCredits({
 		userId: 'user-1',
-		kind: 'test-grant',
+		kind: 'admin_grant',
 		amount: 100,
 		reference: 'provision-test-grant',
 	});

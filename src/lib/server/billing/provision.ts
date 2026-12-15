@@ -2,6 +2,7 @@ import type { CreateServer, Server } from '#lib/adapter/sdk.ts';
 import type { Adapter } from '#lib/server/panel/base.ts';
 import { createServerBilling } from '#lib/server/billing/billing.ts';
 import { addCredits, spendCredits } from '#lib/server/billing/credits.ts';
+import type { CreditTransactionKind } from '#lib/server/db/operational-schema.ts';
 import { assertWithinQuota, quotaIsEnforced, withUserQuotaLock } from '#lib/server/quota/resources.ts';
 import { addUserQuota, getEffectiveQuota } from '#lib/server/quota/user.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
@@ -47,7 +48,7 @@ export type ProvisionServerParams = {
 	userId: string;
 	server: CreateServer;
 	cost: number;
-	chargeKind: string;
+	chargeKind: CreditTransactionKind;
 	reference: string;
 	chargeDescription: string;
 	chargeMetadata?: Record<string, unknown>;
