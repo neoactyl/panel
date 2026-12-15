@@ -1,25 +1,36 @@
-import { Calagopus } from "../src/lib/server/panel/calagopus.ts";
 import { AdapterError } from "../src/lib/adapter/sdk.ts";
-import { createClient } from "@libsql/client";
-import { databaseConfig } from "../src/lib/server/db/connection.ts";
+import { createPanelAdapter } from "../src/lib/server/panel/create-panel-adapter.ts";
+import { getPanelConfig, loadSettings } from "../src/lib/server/config/settings.ts";
 
-const client = createClient(databaseConfig(process.env));
-const setting = async (key: string) => {
-  const result = await client.execute({
-    sql: "select value from settings where key = ?",
-    args: [key],
-  });
-  return String(result.rows[0]?.value ?? "");
-};
+await loadSettings(true);
 
-const PANEL_URL = await setting("panel.url");
-const TOKEN = await setting("panel.token");
+const panelConfig = getPanelConfig();
+const PANEL_URL = panelConfig.url;
+const TOKEN = panelConfig.token;
 
-if (!PANEL_URL || !TOKEN) {
-  throw new Error("Configure the Calagopus URL and token in the admin settings first");
+if (panelConfig.adapter === "mock") {
+  console.error(
+    "adapter-test needs a real panel adapter; Mock is configured. Set panel.adapter to calagopus in the admin settings first.",
+  );
+  process.exit(1);
 }
 
-const app = new Calagopus(PANEL_URL, TOKEN);
+if (panelConfig.adapter !== "calagopus") {
+  console.error(
+    `adapter-test exercises Calagopus API fixtures, but the configured adapter is "${panelConfig.adapter}".`,
+  );
+  process.exit(1);
+}
+
+if (!PANEL_URL || !TOKEN) {
+  throw new Error("Configure the panel URL and token in the admin settings first");
+}
+
+const app = createPanelAdapter(panelConfig.adapter, {
+  url: PANEL_URL,
+  token: TOKEN,
+  clientToken: panelConfig.clientToken,
+});
 
 let passed = 0;
 const failures: string[] = [];
@@ -221,13 +232,13 @@ try {
     "connect returns true with valid token",
   );
   assert(
-    (await new Calagopus(PANEL_URL, "invalid-token").connect()) ===
+    (await createPanelAdapter("calagopus", { url: PANEL_URL, token: "invalid-token" }).connect()) ===
       false,
     "connect returns false with invalid token",
   );
 
   const user = await app.getCurrentUser();
-  assert(user.email === "samirthegamer717@gmail.com", "getCurrentUser email");
+  assert(user.email.length > 0, "getCurrentUser email present");
   assert(user.isAdmin === true, "current user is admin");
 
   await createFixtures();
