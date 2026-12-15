@@ -22,7 +22,7 @@ ENV PORT=3000
 RUN mkdir -p /data
 
 COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile --production
 
 COPY --from=build /app/src ./src
 COPY --from=build /app/scripts ./scripts
