@@ -4,8 +4,7 @@ import { getAuth } from '#lib/server/auth/auth.ts';
 import {
 	DiscordError,
 	claimJ4R,
-	getDiscordState,
-	syncDiscordMembership
+		syncDiscordMembership
 } from '#lib/server/integrations/discord.ts';
 import { getNumber, getSetting } from '#lib/server/config/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -14,7 +13,7 @@ const message = (cause: unknown) =>
 	cause instanceof DiscordError ? cause.message : 'Discord verification failed. Please try again.';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	const state = await getDiscordState(requireUser(locals).id);
+	const state = await syncDiscordMembership(requireUser(locals).id);
 
 	return {
 		state,

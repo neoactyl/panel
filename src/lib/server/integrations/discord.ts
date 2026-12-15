@@ -457,8 +457,6 @@ export const syncDiscordMembership = async (
 	});
 };
 
-export const getDiscordState = async (userId: string, force = false): Promise<DiscordState> =>
-	syncDiscordMembership(userId, { force });
 
 export const claimJ4R = async (userId: string, guildId: string) => {
 	const settings = getDiscordRewardConfig();
