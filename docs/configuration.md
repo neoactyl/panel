@@ -124,18 +124,19 @@ Discord panel-management commands (`/invites-admin`, `/panel-stats`, `/panel-use
 
 ## Email and SMTP
 
-Outgoing email is configured from `/admin/email`. The SMTP password is stored as an encrypted secret, and the rest of the connection details live in the normal settings table.
+Outgoing email is configured from `/admin/email`. Credentials (SMTP password or Resend API key) are stored as encrypted secrets, and the rest of the connection details live in the normal settings table.
 
-- Enable **outgoing email** after entering the host, port, sender address and credentials.
-- Use **Test connection** (inside the SMTP form) to verify the handshake against the values as typed, saved or not, then **Save SMTP settings**, then **Send a test** to check delivery.
-- Password reset: the login page links to `/auth/forgot-password`, which emails a one-time link to `/auth/reset-password` (valid for one hour). It needs SMTP enabled here and the **Password reset** event turned on; otherwise the form says so instead of pretending mail was sent. `ORIGIN`/`BETTER_AUTH_URL` must be the public panel URL or the emailed link will point at the wrong host.
+- Pick a **delivery provider**: **SMTP server** (host, port, TLS, credentials) or **Resend (HTTP API)** via the Resend SDK — the HTTP option avoids outbound SMTP port/firewall problems entirely. Switching providers keeps the other provider's stored settings untouched, and the sender name/address and reply-to settings are shared.
+- Enable **outgoing email** after entering the selected provider's connection details and a sender address. For Resend, the sender must be on a domain verified in Resend (or `onboarding@resend.dev` when testing delivery to your own address).
+- Use **Test connection** (inside the form) to verify against the values as typed, saved or not — an SMTP handshake check, or a Resend API-key check via `domains.list` — then **Save email settings**, then **Send a test** to check delivery.
+- Password reset: the login page links to `/auth/forgot-password`, which emails a one-time link to `/auth/reset-password` (valid for one hour). It needs email delivery enabled here and the **Password reset** event turned on; otherwise the form says so instead of pretending mail was sent. `ORIGIN`/`BETTER_AUTH_URL` must be the public panel URL or the emailed link will point at the wrong host.
 - Pick which events send email: verification, password reset, server expiring, suspension, deletion warning, deletion, renewal failure, renewal, successful top-up, gifts, vouchers, referrals and Discord rewards. In-app notifications are always recorded even when the matching email is turned off.
 - **Require verified email** additionally blocks sign-in until the address is confirmed. Verification emails are always sent while this is enabled, even if the optional verification event is off.
 - Every message uses the editable **Base layout** plus a per-event subject and HTML body. Placeholders such as `{{userName}}`, `{{actionUrl}}` and `{{serverId}}` are listed in the editor; `{{content}}` in the layout is replaced with the message body. **Restore default** brings back the built-in template.
 
 Customised templates are stored as JSON on disk, never in the database. The file is written next to the SQLite database when `DATABASE_URL` uses a `file:` URL (for example `/data/email-templates.json` in the Docker setup), otherwise to `data/email-templates.json`. Set `EMAIL_TEMPLATES_FILE` to choose another path. Only templates that differ from the built-in defaults are stored, so back up that file if you want to keep your edits across container rebuilds. The process needs write access to the directory.
 
-Email is sent through `nodemailer`. The app supports implicit TLS (usually port 465), STARTTLS upgrade, and unauthenticated relays.
+Email is sent through `nodemailer` for SMTP (implicit TLS usually port 465, STARTTLS upgrade, and unauthenticated relays), or through the Resend SDK over HTTPS (`POST /emails`, `GET /domains`) when Resend is selected. The SDK honours `RESEND_BASE_URL` if you need a proxy or a compatible endpoint.
 
 ## Secrets
 

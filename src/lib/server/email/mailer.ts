@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createTransport, type Transporter } from 'nodemailer';
+import { Resend } from 'resend';
 import { getBool, getBranding, getNumber, getSetting, type SettingKey } from '#lib/server/config/settings.ts';
 import { readEmailTemplateFile, updateEmailTemplateFile } from '#lib/server/email/template-store.ts';
 import {
@@ -77,7 +78,45 @@ export const getSmtpConfig = (): SmtpConfig => {
 	};
 };
 
-export const isEmailReady = () => getSmtpConfig().configured;
+export type EmailProvider = 'smtp' | 'resend';
+
+export const resolveEmailProvider = (value: string): EmailProvider =>
+	value.trim().toLowerCase() === 'resend' ? 'resend' : 'smtp';
+
+export type MailConfig = {
+	provider: EmailProvider;
+	/** Master toggle shared by both providers (`smtp.enabled` setting). */
+	enabled: boolean;
+	smtp: SmtpConfig;
+	resendApiKey: string;
+	/** Sender address (shared `smtp.fromEmail`/`smtp.fromName`/`smtp.replyTo` settings). */
+	fromEmail: string;
+	fromName: string;
+	replyTo: string;
+	configured: boolean;
+};
+
+export const getMailConfig = (): MailConfig => {
+	const smtp = getSmtpConfig();
+	const provider = resolveEmailProvider(getSetting('email.provider'));
+	const resendApiKey = getSetting('resend.apiKey').trim();
+
+	return {
+		provider,
+		enabled: smtp.enabled,
+		smtp,
+		resendApiKey,
+		fromEmail: smtp.fromEmail,
+		fromName: smtp.fromName,
+		replyTo: smtp.replyTo,
+		configured:
+			provider === 'resend'
+				? smtp.enabled && Boolean(resendApiKey) && Boolean(smtp.fromEmail)
+				: smtp.configured
+	};
+};
+
+export const isEmailReady = () => getMailConfig().configured;
 
 let cachedTransport: { key: string; transporter: Transporter } | undefined;
 
@@ -144,9 +183,36 @@ const getTransport = () => {
 	return cachedTransport.transporter;
 };
 
+let cachedResend: { key: string; client: Resend } | undefined;
+
+const getResendClient = (apiKey: string): Resend | null => {
+	if (!apiKey) return null;
+
+	const key = createHash('sha256').update(apiKey).digest('hex');
+	if (cachedResend?.key !== key) {
+		// No baseUrl override: the SDK honours RESEND_BASE_URL from the
+		// environment, which is useful for proxies/testing.
+		cachedResend = { key, client: new Resend(apiKey) };
+	}
+
+	return cachedResend.client;
+};
+
+const describeResendError = (error: {
+	name?: string;
+	message?: string;
+	statusCode?: number | null;
+}): string => {
+	const code = error.name ? `${error.name}` : '';
+	const message = (error.message ?? '').replace(/[\r\n]+/g, ' ').trim();
+	const detail = [code, message].filter(Boolean).join(': ');
+	return detail ? ` (${detail.slice(0, 200)})` : '';
+};
+
 export const resetEmailTransport = () => {
 	closeTransport(cachedTransport);
 	cachedTransport = undefined;
+	cachedResend = undefined;
 };
 
 const SAMPLE_PANEL_URL = 'https://panel.example.com';
@@ -185,17 +251,19 @@ type SendRawInput = {
 };
 
 export const sendRawEmail = async ({ to, subject, html, text }: SendRawInput): Promise<EmailSendResult> => {
-	const config = getSmtpConfig();
+	const mail = getMailConfig();
+	const config = mail.smtp;
 
-	if (!config.configured) {
+	if (!mail.configured) {
 		return {
 			sent: false,
-			reason: config.enabled ? 'SMTP is enabled, but the host or sender address is missing.' : 'SMTP is disabled.',
+			reason: mail.enabled
+				? mail.provider === 'resend'
+					? 'Resend is enabled, but the API key or sender address is missing.'
+					: 'SMTP is enabled, but the host or sender address is missing.'
+				: 'Email is disabled.',
 		};
 	}
-
-	const transport = getTransport();
-	if (!transport) return { sent: false, reason: 'SMTP is disabled.' };
 
 	const recipient = sanitizeHeaderValue(to);
 	if (!recipient) return { sent: false, reason: 'No recipient address was provided.' };
@@ -205,13 +273,41 @@ export const sendRawEmail = async ({ to, subject, html, text }: SendRawInput): P
 
 	const replyTo = config.replyTo ? sanitizeHeaderValue(config.replyTo) : '';
 	const validReplyTo = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(replyTo) ? replyTo : undefined;
+	const cleanSubject = sanitizeHeaderValue(subject);
 
 	await acquireSendSlot();
 	try {
+		if (mail.provider === 'resend') {
+			const client = getResendClient(mail.resendApiKey);
+			if (!client) return { sent: false, reason: 'The Resend API key is missing.' };
+
+			const { data, error } = await client.emails.send({
+				from: fromHeader(config),
+				to: recipient,
+				subject: cleanSubject,
+				html,
+				text: text ?? htmlToText(html),
+				replyTo: validReplyTo
+			});
+
+			if (error) {
+				console.error(`Resend rejected email to ${to}.`, error);
+				return {
+					sent: false,
+					reason: 'Resend rejected the message' + describeResendError(error) + '.'
+				};
+			}
+
+			return { sent: true, messageId: data?.id };
+		}
+
+		const transport = getTransport();
+		if (!transport) return { sent: false, reason: 'SMTP is disabled.' };
+
 		const info = await transport.sendMail({
 			from: fromHeader(config),
 			to: recipient,
-			subject: sanitizeHeaderValue(subject),
+			subject: cleanSubject,
 			html,
 			text: text ?? htmlToText(html),
 			replyTo: validReplyTo,
@@ -223,7 +319,9 @@ export const sendRawEmail = async ({ to, subject, html, text }: SendRawInput): P
 		return {
 			sent: false,
 			reason:
-				'The SMTP server could not be reached or rejected the message' +
+				(mail.provider === 'resend'
+					? 'Resend could not be reached or rejected the message'
+					: 'The SMTP server could not be reached or rejected the message') +
 				describeSmtpError(cause) +
 				'.',
 		};
@@ -302,7 +400,7 @@ export const sendTemplateEmail = async (
 ): Promise<EmailSendResult> => {
 	if (!to.trim()) return { sent: false, reason: 'No recipient address was provided.' };
 	if (!isEmailReady()) {
-		return { sent: false, reason: 'SMTP is not configured or is disabled.' };
+		return { sent: false, reason: 'Email is not configured or is disabled.' };
 	}
 
 	const [layout, template] = await Promise.all([
@@ -362,9 +460,10 @@ export const sendTestEmail = async (to: string, templateKey?: string) => {
 		userName: 'there',
 		...getEmailBaseVariables(),
 	};
-	const subject = 'Your SMTP settings work';
+	const viaResend = getMailConfig().provider === 'resend';
+	const subject = viaResend ? 'Your Resend settings work' : 'Your SMTP settings work';
 	const content =
-		'<h1 style="margin:0 0 14px;font-size:20px;line-height:1.3;color:#ffffff;">SMTP is working</h1>' +
+		`<h1 style="margin:0 0 14px;font-size:20px;line-height:1.3;color:#ffffff;">${viaResend ? 'Resend' : 'SMTP'} is working</h1>` +
 		'<p style="margin:0 0 14px;">Hi {{userName}},</p>' +
 		'<p style="margin:0;">This is a test message sent by the admin email settings page. If you can read it, outgoing mail is configured correctly.</p>';
 	const html = renderTemplateString(
@@ -381,21 +480,74 @@ export const sendTestEmail = async (to: string, templateKey?: string) => {
 };
 
 const describeSmtpError = (cause: unknown): string => {
-	const code =
-		cause && typeof cause === 'object' && 'code' in cause
-			? String((cause as { code?: unknown }).code ?? '')
-			: '';
-	const message = cause instanceof Error ? cause.message.replace(/[\r\n]+/g, ' ').trim() : '';
+	const record = cause && typeof cause === 'object' ? (cause as Record<string, unknown>) : null;
+	const code = record
+		? String(record.code ?? record.name ?? record.statusCode ?? '')
+		: '';
+	const rawMessage =
+		cause instanceof Error
+			? cause.message
+			: record && typeof record.message === 'string'
+				? record.message
+				: '';
+	const message = rawMessage.replace(/[\r\n]+/g, ' ').trim();
 	const detail = (code ? `${code}: ` : '') + message;
 	return detail ? ` (${detail.slice(0, 200)})` : '';
 };
 
+export type VerifyMailInput = {
+	provider?: EmailProvider | string;
+	resendApiKey?: string;
+	smtp?: SmtpConfig;
+};
+
 /**
- * Verify the SMTP handshake. Pass a config built from the admin form to test
- * values that have not been saved yet; without one, the saved settings are
- * used and an explicit "disabled" reason is returned when email is off.
+ * Verify the configured email provider without sending. Pass values built
+ * from the admin form to test unsaved settings; without input, the saved
+ * settings are used and an explicit "disabled" reason is returned when
+ * email is off. For Resend this lists domains over the HTTPS API, which
+ * validates the API key (401/403 surface as the failure reason).
  */
-export const verifySmtpConnection = async (override?: SmtpConfig): Promise<EmailSendResult> => {
+export const verifyMailConnection = async (input?: VerifyMailInput): Promise<EmailSendResult> => {
+	const mail = getMailConfig();
+	const provider = input?.provider ? resolveEmailProvider(input.provider) : mail.provider;
+
+	if (provider === 'resend') {
+		const apiKey = (input?.resendApiKey ?? mail.resendApiKey).trim();
+		if (!apiKey) {
+			return { sent: false, reason: 'Add a Resend API key first.' };
+		}
+		if (!input && !mail.enabled) {
+			return {
+				sent: false,
+				reason:
+					'Email is disabled. Enter the Resend API key, enable outgoing email, and save — or use Test connection inside the form to check unsaved values.'
+			};
+		}
+
+		const client = getResendClient(apiKey);
+		if (!client) return { sent: false, reason: 'The Resend API key is missing.' };
+
+		try {
+			const { error } = await client.domains.list();
+			if (error) {
+				console.error('Resend verification failed.', error);
+				return {
+					sent: false,
+					reason: 'Resend rejected the API key or request' + describeResendError(error) + '.'
+				};
+			}
+			return { sent: true };
+		} catch (cause) {
+			console.error('Resend verification failed.', cause);
+			return {
+				sent: false,
+				reason: 'Resend could not be reached' + describeSmtpError(cause) + '.'
+			};
+		}
+	}
+
+	const override = input?.smtp;
 	const config = override ?? getSmtpConfig();
 	const configured =
 		Boolean(config.host) && Boolean(config.fromEmail) && (override ? true : config.enabled);
@@ -428,6 +580,10 @@ export const verifySmtpConnection = async (override?: SmtpConfig): Promise<Email
 		if (override) closeTransport({ transporter: transport });
 	}
 };
+
+/** Backwards-compatible SMTP-only wrapper around {@link verifyMailConnection}. */
+export const verifySmtpConnection = async (override?: SmtpConfig): Promise<EmailSendResult> =>
+	verifyMailConnection({ provider: 'smtp', smtp: override });
 
 /** Every event toggle paired with the setting key that controls it. */
 export const emailEventSettings = () =>

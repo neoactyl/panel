@@ -11,13 +11,14 @@ import {
 import { EMAIL_EVENTS, findEmailEvent } from '#lib/server/email/events.ts';
 import {
 	emailEventSettings,
+	getMailConfig,
 	getSmtpConfig,
 	listEmailTemplates,
 	resetEmailTemplate,
 	resetEmailTransport,
 	saveEmailTemplate,
 	sendTestEmail,
-	verifySmtpConnection,
+	verifyMailConnection,
 } from '#lib/server/email/mailer.ts';
 import { getEmailTemplateFilePath } from '#lib/server/email/template-store.ts';
 import { findEmailTemplate } from '#lib/server/email/templates.ts';
@@ -31,9 +32,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals);
 
 	const config = getSmtpConfig();
+	const mail = getMailConfig();
 
 	return {
 		branding: getBranding(),
+		provider: mail.provider,
+		configured: mail.configured,
+		resendApiKeySet: Boolean(getSetting('resend.apiKey')),
 		smtp: {
 			enabled: config.enabled,
 			host: config.host,
@@ -56,6 +61,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 type ParsedSmtpForm = {
+  provider: "smtp" | "resend";
   enabled: boolean;
   host: string;
   port: number;
@@ -65,6 +71,9 @@ type ParsedSmtpForm = {
   user: string;
   password: string;
   effectivePassword: string;
+  resendApiKey: string;
+  effectiveResendApiKey: string;
+  clearResendApiKey: boolean;
   fromEmail: string;
   effectiveSender: string;
   fromName: string;
@@ -96,7 +105,18 @@ const parseSmtpForm = (
   // STARTTLS is meaningless when we deliberately send in plaintext.
   const requireTls = formBoolean(data, "smtp.requireTls") && !ignoreTls;
   const secure = formBoolean(data, "smtp.secure");
-  const effectiveSender = fromEmail || user;
+  const provider =
+    formString(data, "email.provider") === "resend" ? "resend" : "smtp";
+  const clearResendApiKey = Boolean(data.get("clearResendApiKey"));
+  const resendApiKey = clearResendApiKey
+    ? ""
+    : String(data.get("resend.apiKey") ?? "").trim();
+  const effectiveResendApiKey = clearResendApiKey
+    ? ""
+    : resendApiKey || getSetting("resend.apiKey");
+  // Resend sends over HTTPS from a verified domain: the sender must be the
+  // explicit From address. SMTP may fall back to an email-shaped username.
+  const effectiveSender = fromEmail || (provider === "smtp" ? user : "");
   const clearPassword = Boolean(data.get("clearSmtpPassword"));
   const password = clearPassword
     ? ""
@@ -105,14 +125,21 @@ const parseSmtpForm = (
     ? ""
     : password || getSetting("smtp.password");
 
-  if (enabled && !host) {
-    return { error: "Enter the SMTP server hostname before enabling email." };
-  }
-  if (port === null || port > 65_535) {
-    return { error: "The SMTP port must be a whole number between 1 and 65535." };
-  }
-  if (mode === "verify" && !host) {
-    return { error: "Enter the SMTP server hostname first." };
+  if (provider === "smtp") {
+    if (enabled && !host) {
+      return { error: "Enter the SMTP server hostname before enabling email." };
+    }
+    if (port === null || port > 65_535) {
+      return { error: "The SMTP port must be a whole number between 1 and 65535." };
+    }
+    if (mode === "verify" && !host) {
+      return { error: "Enter the SMTP server hostname first." };
+    }
+  } else if (
+    (enabled || mode === "verify") &&
+    !effectiveResendApiKey
+  ) {
+    return { error: "Enter a Resend API key before enabling email." };
   }
   if (
     (enabled || mode === "verify") &&
@@ -120,13 +147,22 @@ const parseSmtpForm = (
   ) {
     return {
       error:
-        "Enter a valid sender email address, or an SMTP username that is an email address.",
+        provider === "resend"
+          ? "Enter a valid sender email address, on a domain verified in Resend (or onboarding@resend.dev for testing to your own address)."
+          : "Enter a valid sender email address, or an SMTP username that is an email address.",
     };
   }
-  if (requireVerification && !(enabled && host && effectiveSender)) {
+  if (
+    requireVerification &&
+    !(
+      enabled &&
+      effectiveSender &&
+      (provider === "resend" ? effectiveResendApiKey : host)
+    )
+  ) {
     return {
       error:
-        "Configure and enable SMTP before requiring email verification, otherwise new users cannot sign in.",
+        "Configure and enable email delivery before requiring email verification, otherwise new users cannot sign in.",
     };
   }
 
@@ -138,7 +174,13 @@ const parseSmtpForm = (
   const isLoopbackHost = ["localhost", "127.0.0.1", "::1"].includes(
     host.toLowerCase(),
   );
-  if (ignoreTls && !secure && effectivePassword && !isLoopbackHost) {
+  if (
+    provider === "smtp" &&
+    ignoreTls &&
+    !secure &&
+    effectivePassword &&
+    !isLoopbackHost
+  ) {
     return {
       error:
         "Refusing to save plaintext SMTP: a password is configured but TLS is ignored. Enable STARTTLS or implicit TLS, or clear the password for unauthenticated relays.",
@@ -147,15 +189,19 @@ const parseSmtpForm = (
 
   return {
     values: {
+      provider,
       enabled,
       host,
-      port,
+      port: port ?? 587,
       secure,
       requireTls,
       ignoreTls,
       user,
       password,
       effectivePassword,
+      resendApiKey,
+      effectiveResendApiKey,
+      clearResendApiKey,
       fromEmail,
       effectiveSender,
       fromName: formString(data, "smtp.fromName"),
@@ -174,14 +220,12 @@ export const actions: Actions = {
     if ("error" in parsed) return fail(400, { error: parsed.error });
     const form = parsed.values;
 
+    // Shared sender/enable settings always save. Provider-specific
+    // connection settings only save for the selected provider, so switching
+    // providers never wipes the other provider's stored configuration.
     const values: Partial<Record<SettingKey, string>> = {
+      "email.provider": form.provider,
       "smtp.enabled": form.enabled ? "true" : "false",
-      "smtp.host": form.host,
-      "smtp.port": String(form.port),
-      "smtp.secure": form.secure ? "true" : "false",
-      "smtp.requireTls": form.requireTls ? "true" : "false",
-      "smtp.ignoreTls": form.ignoreTls ? "true" : "false",
-      "smtp.user": form.user,
       "smtp.fromEmail": form.fromEmail,
       "smtp.fromName": form.fromName,
       "smtp.replyTo": form.replyTo,
@@ -190,10 +234,25 @@ export const actions: Actions = {
         : "false",
     };
 
-    if (form.clearPassword) {
-      values["smtp.password"] = "";
-    } else if (form.password) {
-      values["smtp.password"] = form.password;
+    if (form.provider === "smtp") {
+      values["smtp.host"] = form.host;
+      values["smtp.port"] = String(form.port);
+      values["smtp.secure"] = form.secure ? "true" : "false";
+      values["smtp.requireTls"] = form.requireTls ? "true" : "false";
+      values["smtp.ignoreTls"] = form.ignoreTls ? "true" : "false";
+      values["smtp.user"] = form.user;
+
+      if (form.clearPassword) {
+        values["smtp.password"] = "";
+      } else if (form.password) {
+        values["smtp.password"] = form.password;
+      }
+    } else {
+      if (form.clearResendApiKey) {
+        values["resend.apiKey"] = "";
+      } else if (form.resendApiKey) {
+        values["resend.apiKey"] = form.resendApiKey;
+      }
     }
 
 		await updateSettings(values);
@@ -203,11 +262,17 @@ export const actions: Actions = {
     logActivity({
       userId: locals.user?.id,
       action: "admin.email.smtp",
-      message: "Updated SMTP settings",
-      metadata: { enabled: form.enabled, host: form.host, port: form.port },
+      message: "Updated email settings",
+      metadata: {
+        enabled: form.enabled,
+        provider: form.provider,
+        ...(form.provider === "smtp"
+          ? { host: form.host, port: form.port }
+          : {}),
+      },
     });
 
-		return { success: 'SMTP settings saved.' };
+		return { success: 'Email settings saved.' };
 	},
 
 	saveEvents: async ({ locals, request }) => {
@@ -336,49 +401,58 @@ export const actions: Actions = {
     requireAdmin(locals);
     const data = await request.formData().catch(() => new FormData());
 
-    // Submitted from inside the SMTP form (the Test connection button lives
+    // Submitted from inside the email form (the Test connection button lives
     // there now): verify the values as typed, saved or not. A bare POST with
     // no form fields falls back to the saved settings.
-    if (data.has("smtp.host") || data.has("smtp.fromEmail")) {
+    if (data.has("smtp.host") || data.has("smtp.fromEmail") || data.has("email.provider")) {
       const parsed = parseSmtpForm(data, "verify");
       if ("error" in parsed) return fail(400, { error: parsed.error });
       const form = parsed.values;
 
-      const result = await verifySmtpConnection({
-        enabled: true,
-        host: form.host,
-        port: form.port,
-        secure: form.secure,
-        requireTls: form.requireTls,
-        ignoreTls: form.ignoreTls,
-        user: form.user,
-        password: form.effectivePassword,
-        fromEmail: form.effectiveSender,
-        fromName: form.fromName || getBranding().name,
-        replyTo: form.replyTo,
-        configured: true,
-      });
+      const result =
+        form.provider === "resend"
+          ? await verifyMailConnection({
+              provider: "resend",
+              resendApiKey: form.effectiveResendApiKey,
+            })
+          : await verifyMailConnection({
+              provider: "smtp",
+              smtp: {
+                enabled: true,
+                host: form.host,
+                port: form.port,
+                secure: form.secure,
+                requireTls: form.requireTls,
+                ignoreTls: form.ignoreTls,
+                user: form.user,
+                password: form.effectivePassword,
+                fromEmail: form.effectiveSender,
+                fromName: form.fromName || getBranding().name,
+                replyTo: form.replyTo,
+                configured: true,
+              },
+            });
 
       if (!result.sent) {
         return fail(400, {
-          error: result.reason ?? "The SMTP connection could not be verified.",
+          error: result.reason ?? "The email connection could not be verified.",
         });
       }
 
       return {
         success:
-          "SMTP connection verified successfully (unsaved values). Save these settings to use them for outgoing mail.",
+          "Email connection verified successfully (unsaved values). Save these settings to use them for outgoing mail.",
       };
     }
 
-		const result = await verifySmtpConnection();
+		const result = await verifyMailConnection();
 
 		if (!result.sent) {
 			return fail(400, {
-				error: result.reason ?? 'The SMTP connection could not be verified.',
+				error: result.reason ?? 'The email connection could not be verified.',
 			});
 		}
 
-		return { success: 'SMTP connection verified successfully.' };
+		return { success: 'Email connection verified successfully.' };
 	},
 };

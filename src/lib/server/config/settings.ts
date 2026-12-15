@@ -104,6 +104,8 @@ export const SETTING_DEFAULTS = {
 	'smtp.fromEmail': '',
 	'smtp.fromName': '',
 	'smtp.replyTo': '',
+	'email.provider': 'smtp',
+	'resend.apiKey': '',
 	'auth.requireEmailVerification': 'false',
 	'email.events.emailVerification': 'true',
 	'email.events.passwordReset': 'true',
@@ -192,6 +194,7 @@ export const SECRET_SETTINGS = [
 	'stripe.secretKey',
 	'stripe.webhookSecret',
 	'smtp.password',
+	'resend.apiKey',
 ] as const satisfies readonly SettingKey[];
 
 /**
@@ -211,6 +214,8 @@ export const EMAIL_SETTING_KEYS = [
 	'smtp.fromEmail',
 	'smtp.fromName',
 	'smtp.replyTo',
+	'email.provider',
+	'resend.apiKey',
 	'auth.requireEmailVerification',
 	'email.events.emailVerification',
 	'email.events.passwordReset',

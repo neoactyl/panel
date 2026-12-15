@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { enhance, type SubmitFunction } from '$app/forms';
 	import { untrack } from 'svelte';
 	import IconMail from '@tabler/icons-svelte/icons/mail';
 	import IconSend from '@tabler/icons-svelte/icons/send';
@@ -22,28 +22,40 @@
 
 	const feedback = $derived(form as { success?: string; error?: string } | null);
 
-	// Local editable copies of the SMTP/event settings. Binding straight to
-	// `data` meant a failed save re-rendered the inputs from the old load
-	// data and wiped everything the admin had just typed. The $effects only
-	// re-sync when the server actually sends new values (after a save).
+	// Local editable copies of the SMTP/event settings, initialized once from
+	// the load data. Binding straight to `data` meant a failed save wiped
+	// everything the admin had just typed; syncing back from `data` in an
+	// $effect is just as bad — a successful Test connection reloads the
+	// (still unsaved) server data and would reset the provider and fields
+	// before Save is clicked. Bound state already matches what was submitted
+	// after a save, so no resync is needed.
 	let smtp = $state(untrack(() => ({ ...data.smtp })));
 	let smtpPassword = $state('');
 	let clearSmtpPassword = $state(false);
+	let provider = $state(untrack(() => data.provider));
+	let resendApiKey = $state('');
+	let clearResendApiKey = $state(false);
 	let requireVerification = $state(untrack(() => data.requireEmailVerification));
 	let events = $state(untrack(() => data.events.map((event) => ({ ...event }))));
-
-	$effect(() => {
-		smtp = { ...data.smtp };
-		requireVerification = data.requireEmailVerification;
-	});
-	$effect(() => {
-		events = data.events.map((event) => ({ ...event }));
-	});
 
 	const label = 'mb-1.5 block text-[11px] font-semibold tracking-wider text-white/50 uppercase';
 	const sectionTitle = 'flex items-center gap-2 text-sm font-bold text-white';
 	const secondaryButton =
 		'flex items-center gap-2 border border-white/10 px-4 py-2 text-xs font-semibold text-white/70 transition hover:border-white/25 hover:text-white';
+
+	// SvelteKit's enhance resets the <form> after a successful action. With
+	// Test connection living in the same form, that wiped the typed values
+	// before Save could submit them. Keep the values (the secrets are then
+	// cleared explicitly after a successful save, but not after a verify).
+	const keepFormValues: SubmitFunction = ({ action }) => async ({ result, update }) => {
+		if (result.type === 'success' && action.search.includes('saveSmtp')) {
+			smtpPassword = '';
+			resendApiKey = '';
+			clearSmtpPassword = false;
+			clearResendApiKey = false;
+		}
+		await update({ reset: false });
+	};
 
 	const templateOptions = $derived(data.templates.filter((template) => template.key !== 'layout'));
 </script>
@@ -57,8 +69,9 @@
 		<p class="text-[10px] font-semibold tracking-[0.2em] text-indigo-300 uppercase">Configuration</p>
 		<h1 class="mt-1 text-xl font-extrabold tracking-tight text-white">Email &amp; SMTP</h1>
 		<p class="mt-1 max-w-2xl text-sm text-white/45">
-			Connect an SMTP server, choose which events trigger an email, and customise every message without touching the
-			code. In-app notifications are always stored regardless of these settings.
+			Send through an SMTP server or through Resend over HTTPS, choose which events trigger an email, and
+			customise every message without touching the code. In-app notifications are always stored regardless of
+			these settings.
 		</p>
 	</div>
 
@@ -79,14 +92,16 @@
 		<Card.Content class="p-5 sm:p-6">
 			<div class="flex flex-wrap items-start justify-between gap-3">
 				<div>
-					<h2 class={sectionTitle}><IconMail class="h-4 w-4 text-indigo-300" /> SMTP server</h2>
+					<h2 class={sectionTitle}><IconMail class="h-4 w-4 text-indigo-300" /> Email delivery</h2>
 					<p class="mt-1 text-xs text-white/40">
-						{data.smtp.configured ? `Connected as ${data.smtp.fromEmail}` : 'Email delivery is not configured yet.'}
+						{data.configured
+							? `Connected as ${data.smtp.fromEmail}`
+							: 'Email delivery is not configured yet.'}
 					</p>
 				</div>
 			</div>
 
-			<form method="POST" action="?/saveSmtp" use:enhance class="mt-5 space-y-4">
+			<form method="POST" action="?/saveSmtp" use:enhance={keepFormValues} class="mt-5 space-y-4">
 				<Label
 					class="flex items-center justify-between gap-4 border border-white/10 bg-[#121212] px-3 py-2.5 font-normal normal-case tracking-normal"
 				>
@@ -105,6 +120,20 @@
 					/>
 				</Label>
 
+
+				<div>
+					<Label class="mb-1.5 text-white/50" for="email.provider">Delivery provider</Label>
+					<Select id="email.provider" name="email.provider" bind:value={provider}>
+						<option value="smtp">SMTP server</option>
+						<option value="resend">Resend (HTTP API)</option>
+					</Select>
+					<p class="mt-1.5 text-xs text-white/40">
+						Resend sends over HTTPS — use it when outbound SMTP ports are blocked. The sender
+						settings below apply to both providers.
+					</p>
+				</div>
+
+				{#if provider === 'smtp'}
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div>
 						<Label class="mb-1.5 text-white/50" for="smtp.host">SMTP host</Label>
@@ -198,6 +227,37 @@
 					</div>
 				</div>
 
+
+				{:else}
+					<div>
+						<Label class="mb-1.5 text-white/50" for="resend.apiKey">Resend API key</Label>
+						<Input
+							id="resend.apiKey"
+							name="resend.apiKey"
+							type="password"
+							autocomplete="off"
+							bind:value={resendApiKey}
+							placeholder={data.resendApiKeySet ? 'Stored — leave blank to keep it' : 're_…'}
+						/>
+						{#if data.resendApiKeySet}
+							<Label class="mt-2 flex items-center gap-2 text-xs text-white/50 font-normal normal-case tracking-normal">
+								<Input
+									type="checkbox"
+									name="clearResendApiKey"
+									value="true"
+									class="h-4 w-4 accent-indigo-500 border-0 bg-transparent p-0"
+									bind:checked={clearResendApiKey}
+								/>
+								Remove the stored API key
+							</Label>
+						{/if}
+						<p class="mt-1.5 text-xs text-white/40">
+							Create a key under Resend → API Keys. The sender email below must be on a domain
+							verified in Resend (or use onboarding@resend.dev to test sending to your own address).
+						</p>
+					</div>
+				{/if}
+
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div>
 						<Label class="mb-1.5 text-white/50" for="smtp.fromEmail">Sender email</Label>
@@ -258,7 +318,7 @@
 						class="flex items-center gap-2 bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400"
 					>
 						<IconCheck class="h-4 w-4" />
-						Save SMTP settings
+						Save email settings
 					</Button>
 					<Button
 						variant="outline"
@@ -285,7 +345,7 @@
 				Choose which actions send an email. The address always comes from the account that owns the event.
 			</p>
 
-			<form method="POST" action="?/saveEvents" use:enhance class="mt-5 space-y-3">
+			<form method="POST" action="?/saveEvents" use:enhance={keepFormValues} class="mt-5 space-y-3">
 				<div class="grid gap-2 sm:grid-cols-2">
 					{#each events as event (event.key)}
 						<Label
