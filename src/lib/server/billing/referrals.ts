@@ -18,7 +18,7 @@ const makeCode = () => {
 	return code;
 };
 
-export const getReferralCode = async (userId: string): Promise<string> => {
+export const ensureReferralCode = async (userId: string): Promise<string> => {
 	const existing = await db
 		.select({ code: referralProfile.code })
 		.from(referralProfile)
@@ -211,7 +211,7 @@ export type ReferralStats = {
 
 export const getReferralStats = async (userId: string): Promise<ReferralStats> => {
 	const enabled = getBool('invites.enabled');
-	const code = await getReferralCode(userId);
+	const code = await ensureReferralCode(userId);
 
 	const [rows, countRow, totals] = await Promise.all([
 		db
