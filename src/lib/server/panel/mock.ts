@@ -918,7 +918,7 @@ export class MockAdapter extends Adapter {
 
 		const subuser: Subuser = {
 			id: crypto.randomUUID(),
-			username: email.split('@')[0] ?? email,
+			username: email.split('@')[0] || email,
 			email,
 			permissions: input.permissions ?? ['control.console', 'file.read'],
 			addedAt: now(),

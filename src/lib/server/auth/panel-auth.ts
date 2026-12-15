@@ -66,7 +66,7 @@ const identityFrom = (body: PanelUserResponse): PanelIdentity | null => {
 	return {
 		id: body.user.uuid,
 		email: body.user.email,
-		username: body.user.username ?? body.user.email.split('@')[0] ?? body.user.email
+		username: body.user.username ?? (body.user.email.split('@')[0] || body.user.email)
 	};
 };
 
@@ -120,7 +120,7 @@ const findPanelUser = async (email: string): Promise<PanelIdentity | null> => {
 	return {
 		id: match.uuid,
 		email: match.email,
-		username: match.username ?? match.email.split('@')[0] ?? match.email
+		username: match.username ?? (match.email.split('@')[0] || match.email)
 	};
 };
 
