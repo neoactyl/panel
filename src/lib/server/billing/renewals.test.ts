@@ -99,6 +99,14 @@ beforeAll(async () => {
 		.run();
 
 	billing = await import('./billing.ts');
+
+	const credits = await import('./credits.ts');
+	await credits.addCredits({
+		userId: 'user-1',
+		kind: 'test-grant',
+		amount: 100,
+		reference: 'renewals-test-grant',
+	});
 });
 
 describe('runRenewals', () => {
@@ -156,5 +164,70 @@ describe('runRenewals', () => {
 		const distant = await getRow('active-free-distant');
 		expect(distant?.lastRenewedAt).toBeNull();
 		expect(distant?.nextRenewalAt.getTime()).toBe(farFuture.getTime());
+	});
+
+	it('charges a paid auto-renew exactly once', async () => {
+		const credits = await import('./credits.ts');
+		await db
+			.insert(serverBilling)
+			.values({
+				serverId: 'active-paid-auto',
+				userId: 'user-1',
+				storefrontItemId: null,
+				intervalDays: 30,
+				baseRenewalPrice: 50,
+				renewalPrice: 50,
+				nextRenewalAt: new Date(Date.now() - DAY),
+				autoRenew: true,
+				status: 'active',
+			})
+			.run();
+
+		const first = await billing.runRenewals();
+		expect(first.renewed).toBe(1);
+		expect(await credits.getCreditBalance('user-1')).toBe(50);
+
+		const charged = await getRow('active-paid-auto');
+		expect(charged?.status).toBe('active');
+		expect(charged?.lastRenewedAt).not.toBeNull();
+		expect(charged && charged.nextRenewalAt.getTime()).toBeGreaterThan(Date.now());
+
+		const second = await billing.runRenewals();
+		expect(second.renewed).toBe(0);
+		expect(await credits.getCreditBalance('user-1')).toBe(50);
+	});
+
+	it('suspends then deletes a paid billing that cannot be charged', async () => {
+		await db
+			.insert(serverBilling)
+			.values({
+				serverId: 'active-paid-insufficient',
+				userId: 'user-1',
+				storefrontItemId: null,
+				intervalDays: 30,
+				baseRenewalPrice: 500,
+				renewalPrice: 500,
+				nextRenewalAt: new Date(Date.now() - DAY),
+				autoRenew: true,
+				status: 'active',
+			})
+			.run();
+
+		const suspendedRun = await billing.runRenewals();
+		expect(suspendedRun.suspended).toBe(1);
+
+		const suspended = await getRow('active-paid-insufficient');
+		expect(suspended?.status).toBe('suspended');
+		expect(suspended?.deleteAt).not.toBeNull();
+
+		await db
+			.update(serverBilling)
+			.set({ deleteAt: new Date(Date.now() - DAY) })
+			.where(eq(serverBilling.serverId, 'active-paid-insufficient'))
+			.run();
+
+		const deletedRun = await billing.runRenewals();
+		expect(deletedRun.deleted).toBe(1);
+		expect((await getRow('active-paid-insufficient'))?.status).toBe('deleted');
 	});
 });
