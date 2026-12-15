@@ -4,11 +4,14 @@ import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { getRequestEvent } from '$app/server';
 import { db } from '#lib/server/db/index.ts';
 import { serverEnv } from '#lib/server/config/env.ts';
-import { getBool, getSetting } from '#lib/server/config/settings.ts';
+import { getBool, getSetting, legalAgreementRequired } from '#lib/server/config/settings.ts';
 import { sendEventEmail, sendTemplateEmail } from '#lib/server/email/mailer.ts';
 import { admin } from 'better-auth/plugins';
 import { stripe as stripePlugin } from '@better-auth/stripe';
 import { getStripeClient, getStripeCredentials, handleStripeEvent } from '#lib/server/billing/topup.ts';
+import { APIError } from 'better-auth/api';
+import { hasLegalAgreementCookie } from '#lib/server/legal-agreement.ts';
+import { hasAdminUncached } from '#lib/server/auth/admin.ts';
 
 const baseUrl = () => serverEnv.BETTER_AUTH_URL || serverEnv.ORIGIN;
 
@@ -135,6 +138,33 @@ const buildAuth = (
 				sameSite: 'lax',
 				httpOnly: true,
 				secure: baseUrl().startsWith('https://'),
+			},
+		},
+		databaseHooks: {
+			user: {
+				create: {
+					before: async () => {
+						if (!legalAgreementRequired()) return;
+
+						// The first administrator bootstraps through /setup, which
+						// cannot present an agreement cookie yet.
+						if (!(await hasAdminUncached())) return;
+
+						let cookieHeader: string | null = null;
+						try {
+							cookieHeader = getRequestEvent().request.headers.get('cookie');
+						} catch {
+							cookieHeader = null;
+						}
+
+						if (!hasLegalAgreementCookie(cookieHeader, serverEnv.BETTER_AUTH_SECRET)) {
+							throw new APIError('FORBIDDEN', {
+								message:
+									'You must accept the Terms of Service and Privacy Policy to create an account.',
+							});
+						}
+					},
+				},
 			},
 		},
 		socialProviders: discord

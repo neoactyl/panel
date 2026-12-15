@@ -16,6 +16,8 @@ export const SETTING_DEFAULTS = {
 	'panel.linkAccounts': 'true',
 	'panel.createAccounts': 'true',
 	'auth.registration': 'true',
+	'legal.termsUrl': '',
+	'legal.privacyUrl': '',
 	'quota.cpu': '400',
 	'quota.memory': '8192',
 	'quota.disk': '51200',
@@ -359,6 +361,16 @@ export const getNumber = (key: SettingKey): number => {
 
 export const getBool = (key: SettingKey): boolean =>
 	['true', '1', 'yes', 'on'].includes(getSetting(key).trim().toLowerCase());
+
+export const getLegalLinks = () => ({
+	termsUrl: getSetting('legal.termsUrl').trim(),
+	privacyUrl: getSetting('legal.privacyUrl').trim(),
+});
+
+export const legalAgreementRequired = (): boolean => {
+	const { termsUrl, privacyUrl } = getLegalLinks();
+	return Boolean(termsUrl || privacyUrl);
+};
 
 export const getPanelConfig = () => ({
 	adapter: getSetting('panel.adapter').trim().toLowerCase() || 'mock',

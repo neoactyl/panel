@@ -3,7 +3,6 @@
 	import IconMoon from '@tabler/icons-svelte/icons/moon';
 	import IconCoin from '@tabler/icons-svelte/icons/coin';
 	import IconBolt from '@tabler/icons-svelte/icons/bolt';
-	import IconShieldCheck from '@tabler/icons-svelte/icons/shield-check';
 	import IconPlayerPause from '@tabler/icons-svelte/icons/player-pause';
 	import IconPlayerPlay from '@tabler/icons-svelte/icons/player-play';
 	import IconPlugConnected from '@tabler/icons-svelte/icons/plug-connected';
@@ -897,13 +896,4 @@
 			</Card.Content></Card.Root>
 		</div>
 	</div>
-
-	<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
-		<Card.Content class="flex items-start gap-3 p-4 text-xs text-white/40">
-		<IconMoon class="mt-0.5 size-4 shrink-0" />
-		<p>
-			AFK is intentionally interactive. Leaving a headless browser or an auto-clicker running
-			will fail the presence checks, so keep the tab visible and respond when the panel asks.
-		</p>
-	</Card.Content></Card.Root>
 </div>

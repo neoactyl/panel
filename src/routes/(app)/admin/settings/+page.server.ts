@@ -426,6 +426,15 @@ for (const key of PANEL_SETTING_KEYS) {
 			.max(48, 'The app name must be 48 characters or fewer.');
 	} else if (key === 'brand.description') {
 		settingsShape[key] = z.string().trim().max(160, 'The description is too long.');
+	} else if (key === 'legal.termsUrl' || key === 'legal.privacyUrl') {
+		settingsShape[key] = z
+			.string()
+			.trim()
+			.refine(
+				(value) =>
+					!value || value.startsWith('/') || /^https?:\/\//i.test(value),
+				{ message: 'Enter a valid http(s) URL or site-relative path, or leave blank.' },
+			);
 	} else if (key === 'panel.adapter') {
 		settingsShape[key] = z.enum(PANEL_ADAPTER_IDS, {
 			message: 'Choose a valid panel adapter.',

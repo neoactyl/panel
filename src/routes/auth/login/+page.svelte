@@ -11,6 +11,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -26,6 +27,12 @@
 	const password = fieldProxy(login, 'password');
 	const { enhance: enhanceLogin, errors: loginErrors, message: loginMessage, submitting: loginSubmitting } = login;
 	const { enhance: enhanceDiscord, message: discordMessage, submitting: discordSubmitting } = discord;
+
+	let legalAccepted = $state(false);
+	const agreeToLegal = async () => {
+		if (!legalAccepted) return;
+		await fetch('?/agreeLegal', { method: 'POST', body: new FormData() }).catch(() => undefined);
+	};
 
 	const inputCls =
 		'appearance-none peer relative block pl-11 pt-5 pb-1.5 bg-transparent focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition duration-150';
@@ -117,13 +124,40 @@
 				</div>
 			</div>
 			<div class="mt-4">
+				{#if data.legalRequired}
+					<Label class="mb-3 flex items-start gap-2 text-sm text-white/60 font-normal normal-case tracking-normal">
+						<Checkbox bind:checked={legalAccepted} onchange={agreeToLegal} class="mt-0.5" />
+						<span>
+							I agree to the
+							{#if data.legal.termsUrl}
+								<a
+									href={data.legal.termsUrl}
+									target="_blank"
+									rel="noopener noreferrer"
+									class="text-indigo-300 hover:text-indigo-200 underline"
+								>Terms of Service</a>
+							{/if}
+							{#if data.legal.termsUrl && data.legal.privacyUrl}
+								and the
+							{/if}
+							{#if data.legal.privacyUrl}
+								<a
+									href={data.legal.privacyUrl}
+									target="_blank"
+									rel="noopener noreferrer"
+									class="text-indigo-300 hover:text-indigo-200 underline"
+								>Privacy Policy</a>
+							{/if}
+						</span>
+					</Label>
+				{/if}
 				{#if $discordMessage}
 					<div class="text-red-400 text-sm mb-2 text-center" role="alert">{$discordMessage}</div>
 				{/if}
 				<form method="POST" action="?/discord" use:enhanceDiscord>
 					<Button
 						type="submit"
-						disabled={$loginSubmitting || $discordSubmitting}
+						disabled={$loginSubmitting || $discordSubmitting || (data.legalRequired && !legalAccepted)}
 						variant="default"
 						class="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-none shadow-sm text-sm font-semibold text-white bg-[#5865f2] hover:bg-[#4752c4] hover:scale-[1.02] active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1a1a1a] focus:ring-indigo-500 transition duration-150 ease-in-out disabled:pointer-events-none disabled:opacity-50 normal-case tracking-normal"
 					>

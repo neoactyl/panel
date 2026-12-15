@@ -16,6 +16,7 @@ export const registerSchema = z
 		password: z.string().min(8, 'Password must be at least 8 characters.'),
 		confirmPassword: z.string(),
 		ref: z.string().optional(),
+		acceptLegal: z.preprocess((v) => v === true || v === 'on' || v === 'true', z.boolean()).default(false),
 	})
 	.refine((d) => d.password === d.confirmPassword, {
 		path: ['confirmPassword'],
@@ -52,6 +53,16 @@ export const profileSchema = z.object({
 		.min(2, 'Name must be at least 2 characters long.')
 		.max(64, 'Name must be 64 characters or fewer.'),
 });
+
+export const panelPasswordResetSchema = z
+	.object({
+		password: z.string().min(8, 'Panel password must be at least 8 characters.'),
+		confirmPassword: z.string().min(1, 'All fields are required.'),
+	})
+	.refine((d) => d.password === d.confirmPassword, {
+		path: ['confirmPassword'],
+		message: 'Panel passwords do not match.',
+	});
 
 export const passwordSchema = z
 	.object({

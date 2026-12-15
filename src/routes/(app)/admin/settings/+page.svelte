@@ -162,6 +162,33 @@
 				<Checkbox name="nav.storefront" checked={checked('nav.storefront')} />
 			</Label>
 		</div>
+
+		<div class="mt-5 grid gap-4 sm:grid-cols-2">
+			<div>
+				<Label class="mb-1.5 text-white/50" for="legal.termsUrl">Terms of Service URL</Label>
+				<Input
+					id="legal.termsUrl"
+					name="legal.termsUrl"
+					value={data.current['legal.termsUrl']}
+					placeholder="/terms or https://example.com/terms"
+				/>
+				<p class="mt-1.5 text-xs text-white/40">
+					When set, new accounts must accept the Terms of Service before registering (email or Discord).
+				</p>
+			</div>
+			<div>
+				<Label class="mb-1.5 text-white/50" for="legal.privacyUrl">Privacy Policy URL</Label>
+				<Input
+					id="legal.privacyUrl"
+					name="legal.privacyUrl"
+					value={data.current['legal.privacyUrl']}
+					placeholder="/privacy or https://example.com/privacy"
+				/>
+				<p class="mt-1.5 text-xs text-white/40">
+					When set, new accounts must accept the Privacy Policy before registering (email or Discord).
+				</p>
+			</div>
+		</div>
 	</Card.Content></Card.Root>
 	</div>
 
