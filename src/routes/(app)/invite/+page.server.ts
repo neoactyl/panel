@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { getAuth } from '#lib/server/auth/auth.ts';
+import { requireUser } from '#lib/server/auth/admin.ts';
 import { getReferralStats } from '#lib/server/billing/referrals.ts';
 import { getBool, getNumber, getSetting } from '#lib/server/config/settings.ts';
 import {
@@ -15,9 +16,10 @@ const message = (cause: unknown) =>
 		: 'Discord invite rewards could not be claimed. Please try again.';
 
 export const load: PageServerLoad = async ({ locals }) => {
+	const user = requireUser(locals);
 	const [stats, discord] = await Promise.all([
-		getReferralStats(locals.user!.id),
-		getDiscordInviteState(locals.user!.id)
+		getReferralStats(user.id),
+		getDiscordInviteState(user.id)
 	]);
 
 	return {
@@ -37,6 +39,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
 	linkDiscord: async (event) => {
+		requireUser(event.locals);
+
 		let url: string | undefined;
 
 		try {
@@ -63,7 +67,7 @@ export const actions: Actions = {
 
 	claimDiscord: async ({ locals }) => {
 		try {
-			const result = await claimDiscordInvites(locals.user!.id);
+			const result = await claimDiscordInvites(requireUser(locals).id);
 			return { claimed: result.reward, invites: result.inviteCount };
 		} catch (cause) {
 			return fail(400, { error: message(cause) });

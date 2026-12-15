@@ -1,3 +1,4 @@
+import { requireUser } from '#lib/server/auth/admin.ts';
 import { fail } from '@sveltejs/kit';
 import { AdapterError, FILES_ROOT } from '#lib/adapter/sdk.ts';
 import { formString } from '#lib/server/forms.ts';
@@ -40,6 +41,8 @@ export const load: PageServerLoad = async ({ params, locals }) => ({
 
 export const actions: Actions = {
 	upload: async ({ locals, params, request }) => {
+		requireUser(locals);
+
 		const adapter = getUserAdapter(locals.user?.id, locals.panelUserId);
 
 		if (!adapter.capabilities.files.upload) {
@@ -84,6 +87,8 @@ export const actions: Actions = {
 	},
 
 	createDirectory: async ({ locals, params, request }) => {
+		requireUser(locals);
+
 		const adapter = getUserAdapter(locals.user?.id, locals.panelUserId);
 
 		if (!adapter.capabilities.files.write) {

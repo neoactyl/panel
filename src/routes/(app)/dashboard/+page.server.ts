@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { getAuth } from '#lib/server/auth/auth.ts';
+import { requireUser } from '#lib/server/auth/admin.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
 import { panelAuthEnabled } from '#lib/server/auth/panel-auth.ts';
 import { getEffectiveQuota } from '#lib/server/quota/user.ts';
@@ -38,14 +39,12 @@ export const actions: Actions = {
 		redirect(302, '/auth/login');
 	},
 	saveSettings: async ({ locals, request }) => {
-		if (!locals.user) {
-			return { error: 'Not authenticated.' };
-		}
+		const user = requireUser(locals);
 
 		const data = await request.formData();
 		const soundEnabled = String(data.get('soundEnabled') ?? '') === 'on';
 
-		await setUserSetting(locals.user.id, 'soundEnabled', soundEnabled);
+		await setUserSetting(user.id, 'soundEnabled', soundEnabled);
 
 		return { success: 'Settings saved.' };
 	}

@@ -1,3 +1,4 @@
+import { requireUser } from '#lib/server/auth/admin.ts';
 import { fail, isRedirect, redirect } from "@sveltejs/kit";
 import { and, asc, desc, eq } from "drizzle-orm";
 import {
@@ -47,7 +48,7 @@ export const load: PageServerLoad = async ({ locals }) => {
       createdAt: storefrontRedemption.createdAt,
     })
     .from(storefrontRedemption)
-    .where(eq(storefrontRedemption.userId, locals.user!.id))
+    .where(eq(storefrontRedemption.userId, requireUser(locals).id))
     .orderBy(desc(storefrontRedemption.createdAt))
     .limit(200);
 

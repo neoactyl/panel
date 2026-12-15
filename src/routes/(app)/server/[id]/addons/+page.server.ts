@@ -1,3 +1,4 @@
+import { requireUser } from '#lib/server/auth/admin.ts';
 import { error, fail } from '@sveltejs/kit';
 import { AdapterError } from '#lib/adapter/sdk.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
@@ -58,6 +59,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 
 export const actions: Actions = {
 	install: async ({ locals, params, request }) => {
+		requireUser(locals);
+
 		if (!getBool('addons.enabled')) {
 			return fail(400, { error: 'The addon installer is disabled.' });
 		}

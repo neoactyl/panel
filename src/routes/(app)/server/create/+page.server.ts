@@ -1,3 +1,4 @@
+import { requireUser } from '#lib/server/auth/admin.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { AdapterError, type CreateServer } from '#lib/adapter/sdk.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
@@ -78,6 +79,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
 	create: async ({ locals, request }) => {
+		const user = requireUser(locals);
+
 		const data = await request.formData();
 		const name = String(data.get('name') ?? '').trim();
 		const description = String(data.get('description') ?? '').trim();
@@ -114,7 +117,7 @@ export const actions: Actions = {
 			return fail(400, { message: 'Choose a nest, egg, and node.' });
 		}
 
-		const adapter = getUserAdapter(locals.user?.id, locals.panelUserId);
+		const adapter = getUserAdapter(user.id, locals.panelUserId);
 
 		if (!getBool('server.allowCreate')) {
 			return fail(403, { message: 'Server creation is disabled.' });
@@ -166,8 +169,8 @@ export const actions: Actions = {
 		}
 
 		const defaults = getDefaultServerLimits();
-		const quotaEnforced = quotaIsEnforced() && Boolean(locals.user?.id);
-		const effectiveQuota = quotaEnforced ? await getEffectiveQuota(locals.user?.id) : null;
+		const quotaEnforced = quotaIsEnforced();
+		const effectiveQuota = quotaEnforced ? await getEffectiveQuota(user.id) : null;
 		const requestedDatabases = databases ?? 0;
 		const requestedAllocations = allocations ?? 0;
 
@@ -275,13 +278,9 @@ export const actions: Actions = {
 		let charged = 0;
 
 		if (cost > 0) {
-			if (!locals.user) {
-				return fail(401, { message: 'You need to be signed in to create a server.' });
-			}
-
 			try {
 				await spendCredits({
-					userId: locals.user.id,
+					userId: user.id,
 					amount: cost,
 					kind: 'server_create',
 					reference,
@@ -308,18 +307,18 @@ export const actions: Actions = {
 		let serverId: string;
 
 		try {
-			const server = await withUserQuotaLock(locals.user?.id ?? 'anonymous', async () => {
+			const server = await withUserQuotaLock(user.id, async () => {
 				const freshQuota = quotaIsEnforced()
-					? await getEffectiveQuota(locals.user?.id)
+					? await getEffectiveQuota(user.id)
 					: null;
 				await assertWithinQuota(adapter, input, freshQuota ?? undefined);
 				return adapter.createServer(input);
 			});
 			serverId = server.id;
 		} catch (cause) {
-			if (charged > 0 && locals.user) {
+			if (charged > 0) {
 				await addCredits({
-					userId: locals.user.id,
+					userId: user.id,
 					amount: charged,
 					kind: 'refund',
 					reference: `refund:${reference}`,
@@ -334,11 +333,11 @@ export const actions: Actions = {
 			throw cause;
 		}
 
-		if (renewal.enabled && locals.user) {
+		if (renewal.enabled) {
 			try {
 				await createServerBilling({
 					serverId,
-					userId: locals.user.id,
+					userId: user.id,
 					baseRenewalPrice: renewal.defaultRenewalPrice,
 					renewalPrice: renewal.defaultRenewalPrice,
 					intervalDays: renewal.intervalDays,

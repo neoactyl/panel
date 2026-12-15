@@ -1,3 +1,4 @@
+import { requireUser } from '#lib/server/auth/admin.ts';
 import { fail, redirect } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 import { getCreditBalance } from "#lib/server/billing/credits.ts";
@@ -26,7 +27,7 @@ const earnMessage = (cause: unknown) =>
     : "Something went wrong. Please try again.";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-  const userId = locals.user!.id;
+  const userId = requireUser(locals).id;
   const checkout = url.searchParams.get("checkout");
   const sessionId = url.searchParams.get("session_id");
   const settings = getTopupSettings();

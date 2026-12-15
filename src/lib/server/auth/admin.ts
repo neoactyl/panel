@@ -25,6 +25,15 @@ export const requireAdmin = (locals: App.Locals): User => {
   return locals.user;
 };
 
+/** Throw a 401 unless the request belongs to a signed-in user. */
+export const requireUser = (locals: App.Locals): User => {
+  if (!locals.user) {
+    error(401, { message: "You must be signed in." });
+  }
+
+  return locals.user;
+};
+
 /** Return a 403 form failure unless the request belongs to an administrator. */
 export const adminFailure = (locals: App.Locals) =>
   isAdmin(locals.user)
