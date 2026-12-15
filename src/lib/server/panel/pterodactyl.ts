@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { WebSocket } from "ws";
 import { FetchTimeoutError, fetchWithTimeout } from "#lib/http.ts";
+import { basenamePath, errorForStatus, fetchBytesCapped, parentPath } from "./helpers.ts";
 import {
   Adapter,
   AdapterError,
@@ -293,24 +294,7 @@ const isClientServer = (
   server: PteroAppServer | PteroClientServer,
 ): server is PteroClientServer => "is_suspended" in server;
 
-function errorForStatus(status: number): PanelErrorCode {
-  if (status === 401 || status === 403) return "UNAUTHORIZED";
-  if (status === 404) return "NOT_FOUND";
-  if (status === 400 || status === 422) return "VALIDATION";
-  if (status === 429) return "RATE_LIMITED";
-  return "UNKNOWN";
-}
-
 const encode = (value: string) => encodeURIComponent(value);
-
-const parentOf = (path: string): string => {
-  const trimmed = path.replace(/\/+$/, "");
-  const index = trimmed.lastIndexOf("/");
-  return index <= 0 ? "/" : trimmed.slice(0, index);
-};
-
-const basenameOf = (path: string): string =>
-  path.replace(/\/+$/, "").split("/").pop() ?? path;
 
 
 export class Pterodactyl extends Adapter {
@@ -1513,9 +1497,9 @@ export class Pterodactyl extends Adapter {
     const groups = new Map<string, string[]>();
 
     for (const path of paths) {
-      const root = parentOf(path);
+      const root = parentPath(path);
       const files = groups.get(root) ?? [];
-      files.push(basenameOf(path));
+      files.push(basenamePath(path));
       groups.set(root, files);
     }
 
@@ -1544,8 +1528,8 @@ export class Pterodactyl extends Adapter {
       "client",
       `/api/client/servers/${encode(identifier)}/files/rename`,
       this.#jsonInit("POST", {
-        root: this.#panelPath(parentOf(from)),
-        files: [{ from: basenameOf(from), to: basenameOf(to) }],
+        root: this.#panelPath(parentPath(from)),
+        files: [{ from: basenamePath(from), to: basenamePath(to) }],
       }),
     );
   }
@@ -1557,8 +1541,8 @@ export class Pterodactyl extends Adapter {
       "client",
       `/api/client/servers/${encode(identifier)}/files/copy`,
       this.#jsonInit("POST", {
-        location: this.#panelPath(parentOf(to)),
-        files: [basenameOf(from)],
+        location: this.#panelPath(parentPath(to)),
+        files: [basenamePath(from)],
       }),
     );
   }
@@ -1575,13 +1559,13 @@ export class Pterodactyl extends Adapter {
       "client",
       `/api/client/servers/${encode(identifier)}/files/compress`,
       this.#jsonInit("POST", {
-        root: this.#panelPath(parentOf(first)),
-        files: paths.map((path) => basenameOf(path)),
+        root: this.#panelPath(parentPath(first)),
+        files: paths.map((path) => basenamePath(path)),
       }),
     );
 
     return {
-      name: name || `${basenameOf(first)}.tar.gz`,
+      name: name || `${basenamePath(first)}.tar.gz`,
       type: "file",
       size: null,
       modified: new Date().toISOString(),
@@ -1596,8 +1580,8 @@ export class Pterodactyl extends Adapter {
       "client",
       `/api/client/servers/${encode(identifier)}/files/decompress`,
       this.#jsonInit("POST", {
-        root: this.#panelPath(parentOf(path)),
-        file: basenameOf(path),
+        root: this.#panelPath(parentPath(path)),
+        file: basenamePath(path),
       }),
     );
   }
@@ -1625,9 +1609,9 @@ export class Pterodactyl extends Adapter {
     const groups = new Map<string, Array<{ file: string; mode: string; recursive: boolean }>>();
 
     for (const path of paths) {
-      const root = parentOf(path);
+      const root = parentPath(path);
       const files = groups.get(root) ?? [];
-      files.push({ file: basenameOf(path), mode, recursive });
+      files.push({ file: basenamePath(path), mode, recursive });
       groups.set(root, files);
     }
 
@@ -1709,65 +1693,13 @@ export class Pterodactyl extends Adapter {
     filename: string,
     url: string,
   ): Promise<FileEntry> {
-    let download: Response;
-
-    try {
-      download = await fetchWithTimeout(url, {}, 60_000);
-    } catch {
-      throw new AdapterError("Unable to download the addon file", "NETWORK");
-    }
-
-    if (!download.ok) {
-      throw new AdapterError(
-        `The addon source returned ${download.status}`,
-        errorForStatus(download.status),
-        download.status,
-      );
-    }
-
-    const MAX_ADDON_BYTES = 100 * 1024 * 1024;
-    const declaredLength = Number(download.headers.get("content-length") ?? 0);
-    if (declaredLength > MAX_ADDON_BYTES) {
-      throw new AdapterError(
-        "Addon files larger than 100 MB are not supported",
-        "VALIDATION",
-      );
-    }
-
-    const reader = download.body?.getReader();
-    let body: ArrayBuffer;
-    if (!reader) {
-      body = await download.arrayBuffer();
-      if (body.byteLength > MAX_ADDON_BYTES) {
-        throw new AdapterError(
-          "Addon files larger than 100 MB are not supported",
-          "VALIDATION",
-        );
-      }
-    } else {
-      const chunks: Uint8Array[] = [];
-      let total = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        total += value.byteLength;
-        if (total > MAX_ADDON_BYTES) {
-          await reader.cancel().catch(() => undefined);
-          throw new AdapterError(
-            "Addon files larger than 100 MB are not supported",
-            "VALIDATION",
-          );
-        }
-        chunks.push(value);
-      }
-      body = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).buffer;
-    }
+    const content = await fetchBytesCapped(url, 100 * 1024 * 1024, "addon");
 
     const [entry] = await this.uploadFiles(id, directory, [
       {
         name: filename,
-        size: body.byteLength,
-        content: new Uint8Array(body),
+        size: content.byteLength,
+        content,
       },
     ]);
 

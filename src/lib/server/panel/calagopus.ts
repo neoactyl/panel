@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { FetchTimeoutError, fetchWithTimeout } from "#lib/http.ts";
+import { basenamePath, errorForStatus, fetchBytesCapped, parentPath } from "./helpers.ts";
 import {
   Adapter,
   AdapterError,
@@ -270,14 +271,6 @@ const STATUS_MAP: Record<string, Server["state"]> = {
   installing: "installing",
   suspended: "suspended",
 };
-
-function errorForStatus(status: number): PanelErrorCode {
-  if (status === 401 || status === 403) return "UNAUTHORIZED";
-  if (status === 404) return "NOT_FOUND";
-  if (status === 400 || status === 422) return "VALIDATION";
-  if (status === 429) return "RATE_LIMITED";
-  return "UNKNOWN";
-}
 
 
 export class Calagopus extends Adapter {
@@ -1586,9 +1579,9 @@ export class Calagopus extends Adapter {
     const groups = new Map<string, string[]>();
 
     for (const path of paths) {
-      const root = this.#parent(path);
+      const root = parentPath(path);
       const files = groups.get(root) ?? [];
-      files.push(this.#basename(path));
+      files.push(basenamePath(path));
       groups.set(root, files);
     }
 
@@ -1608,15 +1601,15 @@ export class Calagopus extends Adapter {
     to: string,
   ): Promise<void> {
     await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/rename`, "POST", {
-      root: this.#panelPath(this.#parent(from)),
-      files: [{ from: this.#basename(from), to: this.#basename(to) }],
+      root: this.#panelPath(parentPath(from)),
+      files: [{ from: basenamePath(from), to: basenamePath(to) }],
     });
   }
 
   override async copyFile(id: string, from: string, to: string): Promise<void> {
     await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/copy`, "POST", {
-      location: this.#panelPath(this.#parent(to)),
-      files: [this.#basename(from)],
+      location: this.#panelPath(parentPath(to)),
+      files: [basenamePath(from)],
     });
   }
 
@@ -1630,15 +1623,15 @@ export class Calagopus extends Adapter {
         `/api/client/servers/${encodeURIComponent(id)}/files/compress`,
         "POST",
         {
-          root: this.#panelPath(this.#parent(paths[0] ?? FILES_ROOT)),
-          files: paths.map((path) => this.#basename(path)),
+          root: this.#panelPath(parentPath(paths[0] ?? FILES_ROOT)),
+          files: paths.map((path) => basenamePath(path)),
         },
       )
     ).json()) as { file?: { name: string; size: number } };
 
     const file = response.file;
     return {
-      name: file?.name ?? `${this.#basename(paths[0] ?? "archive")}.tar.gz`,
+      name: file?.name ?? `${basenamePath(paths[0] ?? "archive")}.tar.gz`,
       type: "file",
       size: file?.size ?? null,
       modified: new Date().toISOString(),
@@ -1650,7 +1643,7 @@ export class Calagopus extends Adapter {
     await this.#jsonRequest(
       `/api/client/servers/${encodeURIComponent(id)}/files/decompress`,
       "POST",
-      { root: this.#panelPath(this.#parent(path)), file: this.#basename(path) },
+      { root: this.#panelPath(parentPath(path)), file: basenamePath(path) },
     );
   }
 
@@ -1663,9 +1656,9 @@ export class Calagopus extends Adapter {
     const groups = new Map<string, Array<{ file: string; mode: string; recursive: boolean }>>();
 
     for (const path of paths) {
-      const root = this.#parent(path);
+      const root = parentPath(path);
       const files = groups.get(root) ?? [];
-      files.push({ file: this.#basename(path), mode, recursive });
+      files.push({ file: basenamePath(path), mode, recursive });
       groups.set(root, files);
     }
 
@@ -1745,15 +1738,7 @@ export class Calagopus extends Adapter {
     return response.attributes?.url ?? response.url ?? null;
   }
 
-  #parent(path: string): string {
-    const trimmed = path.replace(/\/+$/, "");
-    const index = trimmed.lastIndexOf("/");
-    return index <= 0 ? "/" : trimmed.slice(0, index);
-  }
 
-  #basename(path: string): string {
-    return path.replace(/\/+$/, "").split("/").pop() ?? path;
-  }
 
   override async readFile(id: string, path: string): Promise<string> {
     return this.#requestText(
@@ -1782,59 +1767,7 @@ export class Calagopus extends Adapter {
     filename: string,
     url: string,
   ): Promise<FileEntry> {
-    let download: Response;
-
-    try {
-      download = await fetchWithTimeout(url, {}, 60_000);
-    } catch {
-      throw new AdapterError("Unable to download the addon file", "NETWORK");
-    }
-
-    if (!download.ok) {
-      throw new AdapterError(
-        `The addon source returned ${download.status}`,
-        errorForStatus(download.status),
-        download.status,
-      );
-    }
-
-    const MAX_ADDON_BYTES = 100 * 1024 * 1024;
-    const declaredLength = Number(download.headers.get("content-length") ?? 0);
-    if (declaredLength > MAX_ADDON_BYTES) {
-      throw new AdapterError(
-        "Addon files larger than 100 MB are not supported",
-        "VALIDATION",
-      );
-    }
-
-    const reader = download.body?.getReader();
-    let body: ArrayBuffer;
-    if (!reader) {
-      body = await download.arrayBuffer();
-      if (body.byteLength > MAX_ADDON_BYTES) {
-        throw new AdapterError(
-          "Addon files larger than 100 MB are not supported",
-          "VALIDATION",
-        );
-      }
-    } else {
-      const chunks: Uint8Array[] = [];
-      let total = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        total += value.byteLength;
-        if (total > MAX_ADDON_BYTES) {
-          await reader.cancel().catch(() => undefined);
-          throw new AdapterError(
-            "Addon files larger than 100 MB are not supported",
-            "VALIDATION",
-          );
-        }
-        chunks.push(value);
-      }
-      body = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).buffer;
-    }
+    const content = await fetchBytesCapped(url, 100 * 1024 * 1024, "addon");
 
     // Use the multipart upload endpoint instead of `files/write`. The write
     // endpoint is limited by the panel's text editor size and can truncate
@@ -1842,8 +1775,8 @@ export class Calagopus extends Adapter {
     const [entry] = await this.uploadFiles(id, directory, [
       {
         name: filename,
-        size: body.byteLength,
-        content: new Uint8Array(body),
+        size: content.byteLength,
+        content,
       },
     ]);
 
