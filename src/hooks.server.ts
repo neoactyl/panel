@@ -1,4 +1,4 @@
-import { redirect } from "@sveltejs/kit";
+import { redirect, type RequestEvent } from "@sveltejs/kit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { building } from "$app/env";
 import { RetryAfterRateLimiter } from "sveltekit-rate-limiter/server";
@@ -136,103 +136,121 @@ const withSecurityHeaders = (response: Response, pathname = "") => {
   return response;
 };
 
-const handleBetterAuth: Handle = async ({ event, resolve }) => {
+const textResponse = (
+  body: string,
+  status: number,
+  headers?: Record<string, string>,
+) =>
+  new Response(body, {
+    status,
+    headers: { "Content-Type": "text/plain; charset=utf-8", ...headers },
+  });
+
+const rateLimitStage = async (event: RequestEvent): Promise<Response | null> => {
   const limiter = limiterFor(event.request.method, event.url.pathname);
+  if (!limiter) return null;
 
-  if (limiter) {
-    const status = await limiter.check(event);
+  const status = await limiter.check(event);
+  if (!status.limited) return null;
 
-    if (status.limited) {
-      logActivity({
-        action: "request.rate_limited",
-        severity: "warning",
-        message: `Rate limit exceeded for ${event.url.pathname}`,
-        ip: event.getClientAddress(),
-        path: event.url.pathname,
-        metadata: { retryAfter: status.retryAfter, reason: status.reason },
-      });
+  logActivity({
+    action: "request.rate_limited",
+    severity: "warning",
+    message: `Rate limit exceeded for ${event.url.pathname}`,
+    ip: event.getClientAddress(),
+    path: event.url.pathname,
+    metadata: { retryAfter: status.retryAfter, reason: status.reason },
+  });
 
-      return withSecurityHeaders(
-        new Response("Too many requests. Please try again shortly.", {
-          status: 429,
-          headers: {
-            "Content-Type": "text/plain; charset=utf-8",
-            "Retry-After": String(status.retryAfter),
-          },
-        }),
-      );
-    }
-  }
+  return withSecurityHeaders(
+    textResponse("Too many requests. Please try again shortly.", 429, {
+      "Retry-After": String(status.retryAfter),
+    }),
+  );
+};
 
+const bodySizeStage = (event: RequestEvent): Response | null => {
   const isUploadPath =
     (event.url.pathname.startsWith("/api/servers/") &&
       event.url.pathname.endsWith("/files/upload")) ||
     event.url.pathname.includes("/filemanager");
+
   if (
-    !isUploadPath &&
-    ["POST", "PUT", "PATCH"].includes(event.request.method)
+    isUploadPath ||
+    !["POST", "PUT", "PATCH"].includes(event.request.method)
   ) {
-    const declared = Number(event.request.headers.get("content-length") ?? "");
-    if (Number.isFinite(declared) && declared > 10 * 1024 * 1024) {
-      return withSecurityHeaders(
-        new Response("Request body is too large.", {
-          status: 413,
-          headers: { "Content-Type": "text/plain; charset=utf-8" },
-        }),
-      );
-    }
+    return null;
   }
 
-  await ensureOperationalSchema();
-  await loadSettings();
+  const declared = Number(event.request.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > 10 * 1024 * 1024) {
+    return withSecurityHeaders(textResponse("Request body is too large.", 413));
+  }
 
+  return null;
+};
+
+const blockedPathsStage = (event: RequestEvent): Response | null => {
   if (
     event.request.method === "POST" &&
     event.url.pathname === "/api/auth/sign-up/email"
   ) {
     return withSecurityHeaders(
-      new Response("Registration must go through the registration page.", {
-        status: 403,
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
-      }),
+      textResponse("Registration must go through the registration page.", 403),
     );
   }
 
   if (event.url.pathname.startsWith("/api/auth/admin/")) {
-    return withSecurityHeaders(
-      new Response("Not available.", {
-        status: 403,
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
-      }),
-    );
+    return withSecurityHeaders(textResponse("Not available.", 403));
   }
 
+  return null;
+};
+
+type SignInAttempt = { isSignIn: boolean; ip: string; email: string };
+
+const resolveSignInAttempt = async (
+  event: RequestEvent,
+): Promise<Response | SignInAttempt> => {
   const isSignInRequest =
     event.request.method === "POST" &&
     event.url.pathname === "/api/auth/sign-in/email";
-  const signInIp = isSignInRequest ? getClientIp(event) : "";
-  let signInEmail = "";
 
-  if (isSignInRequest) {
-    try {
-      await assertLoginAllowed(signInIp);
-      signInEmail = await event.request
-        .clone()
-        .json()
-        .then((body) => String((body as { email?: unknown })?.email ?? ""))
-        .catch(() => "");
-    } catch (cause) {
-      if (cause instanceof SecurityError) {
-        return withSecurityHeaders(
-          new Response(cause.message, {
-            status: 429,
-            headers: { "Content-Type": "text/plain; charset=utf-8" },
-          }),
-        );
-      }
-      throw cause;
+  if (!isSignInRequest) return { isSignIn: false, ip: "", email: "" };
+
+  const ip = getClientIp(event);
+
+  try {
+    await assertLoginAllowed(ip);
+    const email = await event.request
+      .clone()
+      .json()
+      .then((body) => String((body as { email?: unknown })?.email ?? ""))
+      .catch(() => "");
+    return { isSignIn: true, ip, email };
+  } catch (cause) {
+    if (cause instanceof SecurityError) {
+      return withSecurityHeaders(textResponse(cause.message, 429));
     }
+    throw cause;
   }
+};
+
+const handleBetterAuth: Handle = async ({ event, resolve }) => {
+  const rateLimited = await rateLimitStage(event);
+  if (rateLimited) return rateLimited;
+
+  const oversized = bodySizeStage(event);
+  if (oversized) return oversized;
+
+  await ensureOperationalSchema();
+  await loadSettings();
+
+  const blocked = blockedPathsStage(event);
+  if (blocked) return blocked;
+
+  const signIn = await resolveSignInAttempt(event);
+  if (signIn instanceof Response) return signIn;
 
   const auth = getAuth();
   const session = await auth.api.getSession({ headers: event.request.headers });
@@ -251,26 +269,25 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
     }
   }
 
-  const response = await (async () => {
-    const started = performance.now();
-    let result: Response | undefined;
+  const started = performance.now();
+  let result: Response | undefined;
 
-    try {
-      result = await svelteKitHandler({ event, resolve, auth, building });
-      return withSecurityHeaders(result, event.url.pathname);
-    } finally {
-      recordRequest(
-        event.request.method,
-        event.url.pathname,
-        result?.status ?? 0,
-        performance.now() - started,
-        getNumber("monitor.slowMs"),
-      );
-    }
-  })();
+  try {
+    result = await svelteKitHandler({ event, resolve, auth, building });
+  } finally {
+    recordRequest(
+      event.request.method,
+      event.url.pathname,
+      result?.status ?? 0,
+      performance.now() - started,
+      getNumber("monitor.slowMs"),
+    );
+  }
 
-  if (isSignInRequest && response.status >= 400) {
-    recordLoginFailure(signInIp, signInEmail);
+  const response = withSecurityHeaders(result as Response, event.url.pathname);
+
+  if (signIn.isSignIn && response.status >= 400) {
+    recordLoginFailure(signIn.ip, signIn.email);
   }
 
   return response;
