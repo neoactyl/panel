@@ -1,6 +1,6 @@
 import { Adapter } from './base.ts';
 import { Buffer } from 'node:buffer';
-import { FetchTimeoutError, fetchWithTimeout } from '#lib/http.ts';
+import { fetchWithTimeout } from '#lib/http.ts';
 import { basenamePath, fetchBytesCapped, parentPath } from './helpers.ts';
 import {
 	AdapterError,
@@ -272,6 +272,19 @@ const STATUS_MAP: Record<string, Server['state']> = {
 	suspended: 'suspended',
 };
 
+const calagopusErrorDetail = (body: unknown): string | undefined => {
+	const errors = (body as { errors?: unknown } | null)?.errors;
+	if (!Array.isArray(errors)) return undefined;
+	const detail = errors.filter((entry): entry is string => typeof entry === 'string').join(', ');
+	return detail || undefined;
+};
+
+const CALAGOPUS_REQUEST_OPTIONS = {
+	detailFromBody: calagopusErrorDetail,
+	fallbackMessage: (status: number) => `Request failed with status ${status}`,
+	unreachableMessage: 'Network request failed'
+};
+
 export class Calagopus extends Adapter {
 	private static readonly PER_PAGE = 100;
 	private static readonly METADATA_TTL = 60_000;
@@ -309,52 +322,11 @@ export class Calagopus extends Adapter {
 	}
 
 	protected override async request<T>(path: string, init: RequestInit = {}): Promise<T> {
-		const response = await this.#http(path, init);
-
-		if (response.status === 204) {
-			return undefined as T;
-		}
-
-		try {
-			return (await response.json()) as T;
-		} catch (cause) {
-			throw new AdapterError('Malformed JSON response', 'UNKNOWN', response.status, cause);
-		}
+		return super.request(path, init, CALAGOPUS_REQUEST_OPTIONS);
 	}
 
 	async #http(path: string, init: RequestInit = {}): Promise<Response> {
-		const endpoint = new URL(path, this.url);
-
-		let response: Response;
-		try {
-			response = await fetchWithTimeout(endpoint, {
-				...init,
-				headers: {
-					...init.headers,
-					Authorization: `Bearer ${this.token}`,
-				},
-			});
-		} catch (cause) {
-			if (cause instanceof FetchTimeoutError) {
-				throw new AdapterError(cause.message, 'NETWORK', undefined, cause);
-			}
-
-			throw new AdapterError('Network request failed', 'NETWORK', undefined, cause);
-		}
-
-		if (!response.ok) {
-			const details = await response
-				.json()
-				.then((body: { errors?: string[] }) => body?.errors?.join(', '))
-				.catch(() => null);
-			throw new AdapterError(
-				details ?? `Request failed with status ${response.status}`,
-				errorForStatus(response.status),
-				response.status,
-			);
-		}
-
-		return response;
+		return this.fetchPanel(path, init, CALAGOPUS_REQUEST_OPTIONS);
 	}
 
 	async #requestText(path: string, init: RequestInit = {}): Promise<string> {

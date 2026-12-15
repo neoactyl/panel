@@ -1,7 +1,7 @@
 import { Adapter } from './base.ts';
 import { Buffer } from 'node:buffer';
 import { WebSocket } from 'ws';
-import { FetchTimeoutError, fetchWithTimeout } from '#lib/http.ts';
+import { fetchWithTimeout } from '#lib/http.ts';
 import { basenamePath, fetchBytesCapped, parentPath } from './helpers.ts';
 import {
 	AdapterError,
@@ -295,6 +295,9 @@ const isClientServer = (server: PteroAppServer | PteroClientServer): server is P
 
 const encode = (value: string) => encodeURIComponent(value);
 
+const pterodactylErrorDetail = (body: unknown): string | undefined =>
+	(body as { errors?: Array<{ detail?: string }> } | null)?.errors?.[0]?.detail;
+
 export class Pterodactyl extends Adapter {
 	private static readonly PER_PAGE = 100;
 	private static readonly METADATA_TTL = 60_000;
@@ -342,7 +345,6 @@ export class Pterodactyl extends Adapter {
 			throw new AdapterError('A Pterodactyl client API token is required for this operation.', 'UNAUTHORIZED', 401);
 		}
 
-		const endpoint = new URL(path, this.url);
 		const headers = new Headers(init.headers);
 		headers.set('Accept', 'application/json');
 		headers.set('Authorization', `Bearer ${token}`);
@@ -351,44 +353,16 @@ export class Pterodactyl extends Adapter {
 			headers.set('Content-Type', 'application/json');
 		}
 
-		let response: Response;
-		try {
-			response = await fetchWithTimeout(endpoint, { ...init, headers });
-		} catch (cause) {
-			if (cause instanceof FetchTimeoutError) {
-				throw new AdapterError(cause.message, 'NETWORK', undefined, cause);
-			}
-
-			throw new AdapterError('The panel could not be reached.', 'NETWORK', undefined, cause);
-		}
-
-		if (!response.ok) {
-			const body = (await response.json().catch(() => null)) as {
-				errors?: Array<{ detail?: string; code?: string }>;
-			} | null;
-
-			throw new AdapterError(
-				body?.errors?.[0]?.detail ?? `Pterodactyl request failed with status ${response.status}`,
-				errorForStatus(response.status),
-				response.status,
-			);
-		}
-
-		return response;
+		return this.fetchPanel(path, { ...init, headers }, {
+			skipAuth: true,
+			detailFromBody: pterodactylErrorDetail,
+			fallbackMessage: (status) => `Pterodactyl request failed with status ${status}`
+		});
 	}
 
 	async #json<T>(base: 'application' | 'client', path: string, init: RequestInit = {}): Promise<T> {
 		const response = await this.#send(base, path, init);
-
-		if (response.status === 204) {
-			return undefined as T;
-		}
-
-		try {
-			return (await response.json()) as T;
-		} catch (cause) {
-			throw new AdapterError('Malformed JSON response from the panel.', 'UNKNOWN', response.status, cause);
-		}
+		return this.parsePanelJson(response, 'Malformed JSON response from the panel.');
 	}
 
 	#resource<T>(base: 'application' | 'client', path: string, init?: RequestInit): Promise<PteroResource<T>> {

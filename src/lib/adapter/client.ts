@@ -36,11 +36,17 @@ import type {
 } from './sdk.ts';
 
 const call = async <T>(method: string, ...args: unknown[]): Promise<T> => {
-	const response = await fetch('/api/adapter', {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ method, args })
-	});
+	let response: Response;
+
+	try {
+		response = await fetch('/api/adapter', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ method, args })
+		});
+	} catch (cause) {
+		throw new AdapterError('The panel request failed. Please try again.', 'NETWORK', undefined, cause);
+	}
 
 	if (!response.ok) {
 		const body = (await response.json().catch(() => null)) as
@@ -59,7 +65,16 @@ const call = async <T>(method: string, ...args: unknown[]): Promise<T> => {
 		);
 	}
 
-	return (await response.json()) as T;
+	try {
+		return (await response.json()) as T;
+	} catch (cause) {
+		throw new AdapterError(
+			'Malformed JSON response from the panel.',
+			'UNKNOWN',
+			response.status,
+			cause
+		);
+	}
 };
 
 export const adapter: Pick<Adapter, ClientAdapterMethod> = {

@@ -1,9 +1,16 @@
 import { FetchTimeoutError, fetchWithTimeout } from '#lib/http.ts';
-import { ADAPTER_CONTRACT_VERSION, AdapterError, errorForStatus, type Activity, type AdapterCapabilities, type Allocation, type Backup, type ConsoleLine, type CreateBackup, type CreateDatabase, type CreateSchedule, type CreateServer, type CreateSubuser, type Database, type FileEntry, type FileSystem, type Node, type PanelActionRequest, type PanelActionResult, type PanelBlueprint, type PanelErrorCode, type PanelPrompt, type PanelScope, type PermissionGroup, type ResourceHistoryPoint, type ResourceUsage, type Schedule, type Server, type Software, type SoftwareGroup, type SoftwareVariable, type Startup, type Subuser, type UpdateNode, type UpdateSchedule, type UpdateServer, type UpdateStartup, type UpdateSubuser, type UploadFile, type User, type WebsocketCredentials } from '#lib/adapter/sdk.ts';
+import { ADAPTER_CONTRACT_VERSION, AdapterError, errorForStatus, type Activity, type AdapterCapabilities, type Allocation, type Backup, type ConsoleLine, type CreateBackup, type CreateDatabase, type CreateSchedule, type CreateServer, type CreateSubuser, type Database, type FileEntry, type FileSystem, type Node, type PanelActionRequest, type PanelActionResult, type PanelBlueprint, type PanelPrompt, type PanelScope, type PermissionGroup, type ResourceHistoryPoint, type ResourceUsage, type Schedule, type Server, type Software, type SoftwareGroup, type SoftwareVariable, type Startup, type Subuser, type UpdateNode, type UpdateSchedule, type UpdateServer, type UpdateStartup, type UpdateSubuser, type UploadFile, type User, type WebsocketCredentials } from '#lib/adapter/sdk.ts';
 
 const MAX_READ_FILE_BYTES = 10 * 1024 * 1024;
 
 const READ_TOO_LARGE_MESSAGE = 'That file is too large to edit here (10 MB max). Download it instead.';
+
+export type PanelFetchOptions = {
+	detailFromBody?: (body: unknown) => string | undefined;
+	fallbackMessage?: (status: number, statusText: string) => string;
+	unreachableMessage?: string;
+	skipAuth?: boolean;
+};
 
 export abstract class Adapter {
 	readonly url: URL;
@@ -106,41 +113,70 @@ export abstract class Adapter {
 		return chunks.join('');
 	}
 
-	protected async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+	protected async fetchPanel(
+		path: string,
+		init: RequestInit = {},
+		options: PanelFetchOptions = {},
+	): Promise<Response> {
 		const endpoint = new URL(path, this.url);
+		const headers = new Headers(init.headers);
+
+		if (!options.skipAuth) {
+			headers.set('Authorization', `Bearer ${this.#token}`);
+		}
+
 		let response: Response;
 
 		try {
-			response = await fetchWithTimeout(endpoint, {
-				...init,
-				headers: {
-					...init.headers,
-					Authorization: `Bearer ${this.#token}`,
-				},
-			});
+			response = await fetchWithTimeout(endpoint, { ...init, headers });
 		} catch (cause) {
 			if (cause instanceof FetchTimeoutError) {
 				throw new AdapterError(cause.message, 'NETWORK', undefined, cause);
 			}
 
-			throw new AdapterError('The panel could not be reached.', 'NETWORK', undefined, cause);
-		}
-
-		if (!response.ok) {
-			const code: PanelErrorCode = errorForStatus(response.status);
-
 			throw new AdapterError(
-				`Adapter request failed: ${response.status} ${response.statusText}`,
-				code,
-				response.status,
+				options.unreachableMessage ?? 'The panel could not be reached.',
+				'NETWORK',
+				undefined,
+				cause,
 			);
 		}
 
+		if (!response.ok) {
+			const body: unknown = await response.json().catch(() => null);
+			const detail = options.detailFromBody?.(body);
+			const fallback =
+				options.fallbackMessage?.(response.status, response.statusText) ??
+				`Adapter request failed: ${response.status} ${response.statusText}`;
+
+			throw new AdapterError(detail ?? fallback, errorForStatus(response.status), response.status);
+		}
+
+		return response;
+	}
+
+	protected async parsePanelJson<T>(
+		response: Response,
+		malformedMessage = 'Malformed JSON response',
+	): Promise<T> {
 		if (response.status === 204) {
 			return undefined as T;
 		}
 
-		return response.json() as Promise<T>;
+		try {
+			return (await response.json()) as T;
+		} catch (cause) {
+			throw new AdapterError(malformedMessage, 'UNKNOWN', response.status, cause);
+		}
+	}
+
+	protected async request<T>(
+		path: string,
+		init: RequestInit = {},
+		options: PanelFetchOptions = {},
+	): Promise<T> {
+		const response = await this.fetchPanel(path, init, options);
+		return this.parsePanelJson(response);
 	}
 
 	protected unsupported(method: string): never {
