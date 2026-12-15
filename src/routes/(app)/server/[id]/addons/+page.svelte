@@ -13,6 +13,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import type { PageProps } from './$types';
+	import type { AddonVersion } from '#lib/server/panel/addons.ts';
 
 	let { data, form }: PageProps = $props();
 
@@ -33,17 +34,7 @@
 		filename?: string;
 	} | null>(null);
 
-	type AddonVersion = {
-		id: string;
-		name: string;
-		gameVersions: string[];
-		loaders: string[];
-		published: string;
-		downloads: number;
-		filename: string | null;
-		url: string | null;
-		channel: string;
-	};
+
 
 	const loaders = ['paper', 'spigot', 'purpur', 'fabric', 'forge', 'neoforge', 'quilt', 'any'];
 

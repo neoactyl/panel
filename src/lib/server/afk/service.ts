@@ -9,6 +9,7 @@ import {
   pendingSecondsCap,
   readAfkConfig,
   type AfkConfig,
+  type AfkPublicConfig,
 } from "./config.ts";
 import { computeAfkPayout } from "./payout.ts";
 import {
@@ -37,20 +38,7 @@ export class AfkError extends Error {
   }
 }
 
-export type AfkState = {
-  enabled: boolean;
-  coinsPerMinute: number;
-  dailyCapMinutes: number;
-  minimumPayoutMinutes: number;
-  heartbeatSeconds: number;
-  maxHeartbeatGapSeconds: number;
-  idleTimeoutSeconds: number;
-  requireVisible: boolean;
-  requireFocus: boolean;
-  requireInteraction: boolean;
-  challengeEnabled: boolean;
-  challengeWindowSeconds: number;
-  dayResetHourUtc: number;
+export type AfkState = AfkPublicConfig & {
   earnedToday: number;
   remainingMinutes: number;
   pendingSeconds: number;
@@ -153,19 +141,7 @@ const buildState = async (
         : Math.max(0, minimum * 60 - pendingSeconds);
 
   return {
-    enabled: config.enabled,
-    coinsPerMinute: config.coinsPerMinute,
-    dailyCapMinutes: dailyCap,
-    minimumPayoutMinutes: config.minimumPayoutMinutes,
-    heartbeatSeconds: config.heartbeatSeconds,
-    maxHeartbeatGapSeconds: config.maxHeartbeatGapSeconds,
-    idleTimeoutSeconds: config.idleTimeoutSeconds,
-    requireVisible: config.requireVisible,
-    requireFocus: config.requireFocus,
-    requireInteraction: config.requireInteraction,
-    challengeEnabled: config.challengeEnabled,
-    challengeWindowSeconds: config.challengeWindowSeconds,
-    dayResetHourUtc: config.dayResetHourUtc,
+    ...config.public,
     earnedToday,
     remainingMinutes: Number.isFinite(remainingMinutes) ? remainingMinutes : 0,
     pendingSeconds,

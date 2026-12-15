@@ -1101,7 +1101,6 @@ export const attachAfkGateway = (
         type: "hello",
         serverTime: nowMs(),
         sessionId: connection.sessionId,
-        config: started.config.public,
         state: started.state,
       });
 
