@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { AdapterError } from '#lib/adapter/sdk.ts';
 import { getAdapter } from '#lib/server/panel/adapter.ts';
 import { deleteServerOwner } from '#lib/server/panel/ownership.ts';
 import { CreditError, spendCredits } from '#lib/server/billing/credits.ts';
@@ -317,7 +318,7 @@ const deleteBillingServer = async (billing: typeof serverBilling.$inferSelect) =
 	try {
 		await adapter.deleteServer(billing.serverId);
 	} catch (cause) {
-		const notFound = cause instanceof Error && /not found/i.test(cause.message);
+		const notFound = cause instanceof AdapterError && cause.code === 'NOT_FOUND';
 		if (!notFound) {
 			console.error(`Unable to delete server ${billing.serverId} for billing.`, cause);
 			await db

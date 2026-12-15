@@ -209,7 +209,7 @@ const fetchBotMembership = async (guildId: string, discordId: string, botToken: 
 	);
 
 	if (response.status === 404) return { member: false, roles: [] as string[], username: '' };
-	if (!response.ok) throw new Error(`Discord returned ${response.status}`);
+	if (!response.ok) throw new DiscordError(`Discord returned ${response.status}`, 'LOOKUP_FAILED');
 
 	const body = (await response.json()) as GuildMember;
 
@@ -227,7 +227,9 @@ const fetchOAuthMembership = async (accessToken: string) => {
 		8000
 	);
 
-	if (!guildResponse.ok) throw new Error(`Discord returned ${guildResponse.status}`);
+	if (!guildResponse.ok) {
+		throw new DiscordError(`Discord returned ${guildResponse.status}`, 'LOOKUP_FAILED');
+	}
 
 	const guilds = (await guildResponse.json()) as Array<{ id?: string }>;
 	const meResponse = await fetchWithTimeout(

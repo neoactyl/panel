@@ -18,6 +18,16 @@ const makeCode = () => {
 	return code;
 };
 
+export class ReferralError extends Error {
+	code: 'GENERATION_FAILED';
+
+	constructor(message: string, code: ReferralError['code']) {
+		super(message);
+		this.name = 'ReferralError';
+		this.code = code;
+	}
+}
+
 export const ensureReferralCode = async (userId: string): Promise<string> => {
 	const existing = await db
 		.select({ code: referralProfile.code })
@@ -46,7 +56,7 @@ export const ensureReferralCode = async (userId: string): Promise<string> => {
 		}
 	}
 
-	throw new Error('Could not generate a referral code.');
+	throw new ReferralError('Could not generate a referral code.', 'GENERATION_FAILED');
 };
 
 export const resolveReferralCode = async (code: string) => {

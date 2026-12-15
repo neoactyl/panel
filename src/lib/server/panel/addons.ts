@@ -1,5 +1,5 @@
 import { fetchWithTimeout } from '#lib/http.ts';
-import type { FileEntry } from '#lib/adapter/sdk.ts';
+import { AdapterError, type FileEntry } from '#lib/adapter/sdk.ts';
 import type { Adapter } from './base.ts';
 import { getSetting } from '#lib/server/config/settings.ts';
 
@@ -77,7 +77,9 @@ export const searchModrinth = async (
 		10_000
 	);
 
-	if (!response.ok) throw new Error(`Modrinth search failed (${response.status}).`);
+	if (!response.ok) {
+		throw new AdapterError(`Modrinth search failed (${response.status}).`, 'NETWORK', response.status);
+	}
 
 	const body = (await response.json()) as {
 		hits?: Array<{
@@ -156,7 +158,7 @@ export const listModrinthVersions = async (
 		10_000
 	);
 
-	if (!response.ok) throw new Error(`Modrinth versions failed (${response.status}).`);
+	if (!response.ok) throw new AdapterError(`Modrinth versions failed (${response.status}).`, 'NETWORK', response.status);
 
 	return ((await response.json()) as ModrinthVersion[]).map(toAddonVersion);
 };
@@ -175,7 +177,13 @@ export const resolveModrinthDownload = async (
 			10_000
 		);
 
-		if (!response.ok) throw new Error(`Modrinth version lookup failed (${response.status}).`);
+		if (!response.ok) {
+			throw new AdapterError(
+				`Modrinth version lookup failed (${response.status}).`,
+				'NETWORK',
+				response.status
+			);
+		}
 
 		version = (await response.json()) as ModrinthVersion;
 	} else {
@@ -191,7 +199,7 @@ export const resolveModrinthDownload = async (
 			10_000
 		);
 
-		if (!response.ok) throw new Error(`Modrinth versions failed (${response.status}).`);
+		if (!response.ok) throw new AdapterError(`Modrinth versions failed (${response.status}).`, 'NETWORK', response.status);
 
 		const versions = (await response.json()) as ModrinthVersion[];
 		version =
@@ -202,7 +210,7 @@ export const resolveModrinthDownload = async (
 	const file = version ? versionFile(version) : undefined;
 
 	if (!version || !file?.url) {
-		throw new Error('No downloadable file was found for that project.');
+		throw new AdapterError('No downloadable file was found for that project.', 'VALIDATION');
 	}
 
 	return {
@@ -230,7 +238,13 @@ export const searchCurseforge = async (query: string, limit = 20): Promise<Addon
 		10_000
 	);
 
-	if (!response.ok) throw new Error(`CurseForge search failed (${response.status}).`);
+	if (!response.ok) {
+		throw new AdapterError(
+			`CurseForge search failed (${response.status}).`,
+			'NETWORK',
+			response.status
+		);
+	}
 
 	const body = (await response.json()) as {
 		data?: Array<{
@@ -276,7 +290,13 @@ export const listCurseforgeVersions = async (projectId: string): Promise<AddonVe
 		10_000
 	);
 
-	if (!response.ok) throw new Error(`CurseForge versions failed (${response.status}).`);
+	if (!response.ok) {
+		throw new AdapterError(
+			`CurseForge versions failed (${response.status}).`,
+			'NETWORK',
+			response.status
+		);
+	}
 
 	const body = (await response.json()) as {
 		data?: Array<{
@@ -361,22 +381,23 @@ export const installAddon = async (
 	}
 
 	if (!input.versionId) {
-		throw new Error('Select a version to install.');
+		throw new AdapterError('Select a version to install.', 'VALIDATION');
 	}
 
 	const versions = await listCurseforgeVersions(input.projectId);
 	const version = versions.find((entry) => entry.id === input.versionId);
 
 	if (!version) {
-		throw new Error('The selected CurseForge version is no longer available.');
+		throw new AdapterError('The selected CurseForge version is no longer available.', 'VALIDATION');
 	}
 
 	const selectedUrl = version.url ?? undefined;
 	const selectedFilename = version.filename ?? input.filename;
 
 	if (!selectedUrl) {
-		throw new Error(
-			'CurseForge did not provide a direct download URL for that version. Upload the file manually or use Modrinth.'
+		throw new AdapterError(
+			'CurseForge did not provide a direct download URL for that version. Upload the file manually or use Modrinth.',
+			'VALIDATION'
 		);
 	}
 
@@ -384,11 +405,11 @@ export const installAddon = async (
 	try {
 		parsed = new URL(selectedUrl);
 	} catch {
-		throw new Error('The addon download URL is invalid.');
+		throw new AdapterError('The addon download URL is invalid.', 'VALIDATION');
 	}
 
 	if (parsed.protocol !== 'https:') {
-		throw new Error('Only HTTPS addon downloads are supported.');
+		throw new AdapterError('Only HTTPS addon downloads are supported.', 'VALIDATION');
 	}
 
 	return adapter.downloadToServer(

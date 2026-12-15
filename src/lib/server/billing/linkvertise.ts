@@ -13,9 +13,12 @@ BR/hqvyNAxBepHOJnBfHkQqaox5diHGqdwXXLwiJKzoK5R26vaI3jg2+d69VPSGL
 const KEY = createPublicKey(PUBLIC_KEY);
 
 export class LinkvertiseError extends Error {
-	constructor(message: string) {
+	code: 'VALIDATION';
+
+	constructor(message: string, code: LinkvertiseError['code'] = 'VALIDATION') {
 		super(message);
 		this.name = 'LinkvertiseError';
+		this.code = code;
 	}
 }
 
