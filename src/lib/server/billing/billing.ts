@@ -526,6 +526,154 @@ export const renewBillingNow = async (userId: string, serverId: string) => {
 	return { amount: billing.renewalPrice, nextRenewalAt: next };
 };
 
+type BillingRow = typeof serverBilling.$inferSelect;
+
+type RenewalRunContext = {
+	now: Date;
+	retryWindow: number;
+};
+
+type RenewalOutcome = 'renewed' | 'suspended' | 'deleted' | 'none';
+
+const nextRenewalDate = (billing: BillingRow, now: Date): Date => {
+	const next = addDays(billing.nextRenewalAt, billing.intervalDays);
+	return next.getTime() <= now.getTime() ? addDays(now, billing.intervalDays) : next;
+};
+
+const markRenewed = async (billing: BillingRow, now: Date, reactivate: boolean) => {
+	await db
+		.update(serverBilling)
+		.set({
+			...(reactivate ? { status: 'active' as const, suspendedAt: null, deleteAt: null } : {}),
+			nextRenewalAt: nextRenewalDate(billing, now),
+			lastRenewedAt: now,
+			lastNotifiedAt: null,
+			deletionWarnedAt: null,
+			updatedAt: now,
+		})
+		.where(eq(serverBilling.id, billing.id))
+		.run();
+};
+
+const notifyRenewed = async (billing: BillingRow) => {
+	await notifyUser({
+		userId: billing.userId,
+		kind: 'billing.renewed',
+		title: 'Server renewed',
+		body: `Your server was renewed for another ${billing.intervalDays} days.`,
+		url: '/storefront',
+		email: {
+			variables: {
+				serverId: billing.serverId,
+				intervalDays: billing.intervalDays,
+			},
+		},
+	});
+};
+
+const chargeRenewal = async (billing: BillingRow) => {
+	await spendCredits({
+		userId: billing.userId,
+		amount: billing.renewalPrice,
+		kind: 'renewal',
+		reference: `renewal:${billing.id}:${billing.nextRenewalAt.getTime()}`,
+		description: `Renewal for server ${billing.serverId}`,
+		metadata: { serverId: billing.serverId },
+	});
+};
+
+const processSuspendedBilling = async (
+	billing: BillingRow,
+	ctx: RenewalRunContext,
+): Promise<RenewalOutcome> => {
+	const { now } = ctx;
+
+	if (billing.deleteAt && billing.deleteAt.getTime() <= now.getTime()) {
+		await deleteBillingServer(billing);
+		return 'deleted';
+	}
+
+	await notifyDeletionWarning(billing);
+
+	if (billing.renewalPrice <= 0) {
+		await markRenewed(billing, now, true);
+		await resumeBillingServer(billing.serverId);
+		return 'renewed';
+	}
+
+	const lastAttempt = billing.lastNotifiedAt?.getTime() ?? 0;
+	if (now.getTime() - lastAttempt < 60 * 60 * 1000) return 'none';
+
+	if (!billing.autoRenew) return 'none';
+
+	try {
+		await chargeRenewal(billing);
+		await markRenewed(billing, now, true);
+		await resumeBillingServer(billing.serverId);
+		await notifyRenewed(billing);
+		return 'renewed';
+	} catch (cause) {
+		if (cause instanceof CreditError) {
+			await notifyRenewalFailure(billing, billing.renewalPrice, cause.message);
+		} else {
+			console.error(`Unable to renew server ${billing.serverId}.`, cause);
+		}
+		return 'none';
+	}
+};
+
+const processActiveBilling = async (
+	billing: BillingRow,
+	ctx: RenewalRunContext,
+): Promise<RenewalOutcome> => {
+	const { now, retryWindow } = ctx;
+	const due = billing.nextRenewalAt.getTime();
+	const renewalWindow = getRenewalWindow(billing, now.getTime());
+	const processWindow = Math.max(retryWindow, renewalWindow.intervalMs * RENEWAL_WINDOW_FRACTION);
+
+	if (due > now.getTime() + processWindow) return 'none';
+
+	if (!billing.autoRenew) {
+		if (billing.renewalPrice <= 0) {
+			if (due <= now.getTime()) {
+				await markRenewed(billing, now, false);
+				return 'renewed';
+			}
+			return 'none';
+		}
+
+		if (due <= now.getTime()) {
+			await suspendBilling(billing, 'auto-renew is disabled');
+			return 'suspended';
+		} else if (renewalWindow.canRenew) {
+			await notifyRenewalDue(billing, renewalWindow.remainingMs);
+		}
+		return 'none';
+	}
+
+	if (billing.renewalPrice > 0) {
+		try {
+			await chargeRenewal(billing);
+		} catch (cause) {
+			if (cause instanceof CreditError) {
+				if (due <= now.getTime()) {
+					await suspendBilling(billing, cause.message);
+					return 'suspended';
+				}
+				await notifyRenewalFailure(billing, billing.renewalPrice, cause.message);
+				return 'none';
+			}
+
+			console.error(`Unable to charge renewal for server ${billing.serverId}.`, cause);
+			return 'none';
+		}
+	}
+
+	await markRenewed(billing, now, false);
+	await notifyRenewed(billing);
+	return 'renewed';
+};
+
 export const runRenewals = async () => {
 	const settings = getRenewalSettings();
 	if (!settings.enabled) return { processed: 0, renewed: 0, suspended: 0, deleted: 0 };
@@ -543,197 +691,20 @@ export const runRenewals = async () => {
 			),
 		);
 
+	const ctx: RenewalRunContext = { now, retryWindow };
 	let renewed = 0;
 	let suspended = 0;
 	let deleted = 0;
 
 	for (const billing of billings) {
-		if (billing.status === 'suspended') {
-			if (billing.deleteAt && billing.deleteAt.getTime() <= now.getTime()) {
-				await deleteBillingServer(billing);
-				deleted += 1;
-				continue;
-			}
+		const outcome =
+			billing.status === 'suspended'
+				? await processSuspendedBilling(billing, ctx)
+				: await processActiveBilling(billing, ctx);
 
-			await notifyDeletionWarning(billing);
-
-			if (billing.renewalPrice <= 0) {
-				const next = addDays(billing.nextRenewalAt, billing.intervalDays);
-				await db
-					.update(serverBilling)
-					.set({
-						status: 'active',
-						nextRenewalAt: next.getTime() <= now.getTime() ? addDays(now, billing.intervalDays) : next,
-						lastRenewedAt: now,
-						suspendedAt: null,
-						deleteAt: null,
-						lastNotifiedAt: null,
-						deletionWarnedAt: null,
-						updatedAt: now,
-					})
-					.where(eq(serverBilling.id, billing.id))
-					.run();
-
-				await resumeBillingServer(billing.serverId);
-				renewed += 1;
-				continue;
-			}
-
-			const lastAttempt = billing.lastNotifiedAt?.getTime() ?? 0;
-			if (now.getTime() - lastAttempt < 60 * 60 * 1000) continue;
-
-			if (!billing.autoRenew) {
-				continue;
-			}
-
-			const reference = `renewal:${billing.id}:${billing.nextRenewalAt.getTime()}`;
-
-			try {
-				await spendCredits({
-					userId: billing.userId,
-					amount: billing.renewalPrice,
-					kind: 'renewal',
-					reference,
-					description: `Renewal for server ${billing.serverId}`,
-					metadata: { serverId: billing.serverId },
-				});
-
-				const next = addDays(billing.nextRenewalAt, billing.intervalDays);
-				await db
-					.update(serverBilling)
-					.set({
-						status: 'active',
-						nextRenewalAt: next.getTime() <= now.getTime() ? addDays(now, billing.intervalDays) : next,
-						lastRenewedAt: now,
-						suspendedAt: null,
-						deleteAt: null,
-						lastNotifiedAt: null,
-						deletionWarnedAt: null,
-						updatedAt: now,
-					})
-					.where(eq(serverBilling.id, billing.id))
-					.run();
-
-				await resumeBillingServer(billing.serverId);
-
-				await notifyUser({
-					userId: billing.userId,
-					kind: 'billing.renewed',
-					title: 'Server renewed',
-					body: `Your server was renewed for another ${billing.intervalDays} days.`,
-					url: '/storefront',
-					email: {
-						variables: {
-							serverId: billing.serverId,
-							intervalDays: billing.intervalDays,
-						},
-					},
-				});
-
-				renewed += 1;
-			} catch (cause) {
-				if (cause instanceof CreditError) {
-					await notifyRenewalFailure(billing, billing.renewalPrice, cause.message);
-				} else {
-					console.error(`Unable to renew server ${billing.serverId}.`, cause);
-				}
-			}
-
-			continue;
-		}
-
-		const due = billing.nextRenewalAt.getTime();
-		const renewalWindow = getRenewalWindow(billing, now.getTime());
-		const processWindow = Math.max(retryWindow, renewalWindow.intervalMs * RENEWAL_WINDOW_FRACTION);
-
-		if (due > now.getTime() + processWindow) continue;
-
-		if (!billing.autoRenew) {
-			if (billing.renewalPrice <= 0) {
-				if (due <= now.getTime()) {
-					const next = addDays(billing.nextRenewalAt, billing.intervalDays);
-					await db
-						.update(serverBilling)
-						.set({
-							nextRenewalAt: next.getTime() <= now.getTime() ? addDays(now, billing.intervalDays) : next,
-							lastRenewedAt: now,
-							lastNotifiedAt: null,
-							deletionWarnedAt: null,
-							updatedAt: now,
-						})
-						.where(eq(serverBilling.id, billing.id))
-						.run();
-
-					renewed += 1;
-				}
-				continue;
-			}
-
-			if (due <= now.getTime()) {
-				await suspendBilling(billing, 'auto-renew is disabled');
-				suspended += 1;
-			} else if (renewalWindow.canRenew) {
-				await notifyRenewalDue(billing, renewalWindow.remainingMs);
-			}
-			continue;
-		}
-
-		if (billing.renewalPrice > 0) {
-			const reference = `renewal:${billing.id}:${billing.nextRenewalAt.getTime()}`;
-
-			try {
-				await spendCredits({
-					userId: billing.userId,
-					amount: billing.renewalPrice,
-					kind: 'renewal',
-					reference,
-					description: `Renewal for server ${billing.serverId}`,
-					metadata: { serverId: billing.serverId },
-				});
-			} catch (cause) {
-				if (cause instanceof CreditError) {
-					if (due <= now.getTime()) {
-						await suspendBilling(billing, cause.message);
-						suspended += 1;
-					} else {
-						await notifyRenewalFailure(billing, billing.renewalPrice, cause.message);
-					}
-					continue;
-				}
-
-				console.error(`Unable to charge renewal for server ${billing.serverId}.`, cause);
-				continue;
-			}
-		}
-
-		const next = addDays(billing.nextRenewalAt, billing.intervalDays);
-		await db
-			.update(serverBilling)
-			.set({
-				nextRenewalAt: next.getTime() <= now.getTime() ? addDays(now, billing.intervalDays) : next,
-				lastRenewedAt: now,
-				lastNotifiedAt: null,
-				deletionWarnedAt: null,
-				updatedAt: now,
-			})
-			.where(eq(serverBilling.id, billing.id))
-			.run();
-
-		await notifyUser({
-			userId: billing.userId,
-			kind: 'billing.renewed',
-			title: 'Server renewed',
-			body: `Your server was renewed for another ${billing.intervalDays} days.`,
-			url: '/storefront',
-			email: {
-				variables: {
-					serverId: billing.serverId,
-					intervalDays: billing.intervalDays,
-				},
-			},
-		});
-
-		renewed += 1;
+		if (outcome === 'renewed') renewed += 1;
+		else if (outcome === 'suspended') suspended += 1;
+		else if (outcome === 'deleted') deleted += 1;
 	}
 
 	if (renewed > 0 || suspended > 0 || deleted > 0) {
