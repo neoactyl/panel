@@ -1,4 +1,5 @@
 import { requireUser } from '#lib/server/auth/admin.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
 import { fail, isRedirect, redirect } from '@sveltejs/kit';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { AdapterError, type CreateServer, type Server } from '#lib/adapter/sdk.ts';
@@ -142,7 +143,7 @@ export const actions: Actions = {
 					charged = price;
 				} catch (cause) {
 					await releaseRedemption(claimId);
-					if (cause instanceof CreditError) return fail(402, { error: cause.message });
+					if (cause instanceof CreditError) return actionFailure(cause, undefined, { status: 402 });
 					throw cause;
 				}
 			}
@@ -272,7 +273,7 @@ export const actions: Actions = {
 				} catch (cause) {
 					await releaseRedemption(claimId);
 					claimId = null;
-					if (cause instanceof CreditError) return fail(402, { error: cause.message });
+					if (cause instanceof CreditError) return actionFailure(cause, undefined, { status: 402 });
 					throw cause;
 				}
 			}
@@ -357,7 +358,7 @@ export const actions: Actions = {
 			}
 
 			if (cause instanceof AdapterError) {
-				return fail(400, { error: cause.message });
+				return actionFailure(cause);
 			}
 
 			throw cause;

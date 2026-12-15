@@ -14,6 +14,7 @@ import { getUserAdapter } from '#lib/server/panel/adapter.ts';
 import { quotaIsEnforced, resourceTotals, withUserQuotaLock } from '#lib/server/quota/resources.ts';
 import { getEffectiveQuota } from '#lib/server/quota/user.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -87,13 +88,13 @@ export const actions: Actions = {
 
 		if (cpu === null || ram === null || disk === null) {
 			return fail(400, {
-				message: 'CPU, memory, and disk must be positive whole numbers.',
+				error: 'CPU, memory, and disk must be positive whole numbers.',
 			});
 		}
 
 		if (databases === null || allocations === null) {
 			return fail(400, {
-				message: 'Database and allocation limits must be whole numbers.',
+				error: 'Database and allocation limits must be whole numbers.',
 			});
 		}
 
@@ -101,7 +102,7 @@ export const actions: Actions = {
 
 		if (!adapter.capabilities.servers.update) {
 			return fail(403, {
-				message: 'This panel does not support server updates.',
+				error: 'This panel does not support server updates.',
 			});
 		}
 
@@ -111,8 +112,8 @@ export const actions: Actions = {
 		try {
 			[current, servers] = await Promise.all([adapter.getServer(params.id), adapter.getServers()]);
 		} catch (cause) {
-			return fail(cause instanceof AdapterError && cause.code === 'NOT_FOUND' ? 404 : 400, {
-				message: cause instanceof Error ? cause.message : 'Could not load the server.',
+			return actionFailure(cause, 'Could not load the server.', {
+				status: cause instanceof AdapterError && cause.code === 'NOT_FOUND' ? 404 : 400
 			});
 		}
 
@@ -147,7 +148,7 @@ export const actions: Actions = {
 
 			if (exceeded.length > 0) {
 				return fail(400, {
-					message: `These resources exceed your allocation: ${exceeded.join(', ')}.`,
+					error: `These resources exceed your allocation: ${exceeded.join(', ')}.`,
 				});
 			}
 		}
@@ -205,9 +206,7 @@ export const actions: Actions = {
 
 			return { success: `Resources updated for ${server.name}.` };
 		} catch (cause) {
-			return fail(400, {
-				message: cause instanceof Error ? cause.message : 'Could not update the server resources.',
-			});
+			return actionFailure(cause, 'Could not update the server resources.');
 		}
 	},
 
@@ -238,7 +237,7 @@ export const actions: Actions = {
 
 		if (!renewalWindow.canRenew) {
 			return fail(400, {
-				message: `Renewals open when less than 2% of the billing period remains (${formatTimeRemaining(renewalWindow.remainingMs)} left).`,
+				error: `Renewals open when less than 2% of the billing period remains (${formatTimeRemaining(renewalWindow.remainingMs)} left).`,
 			});
 		}
 
@@ -249,12 +248,8 @@ export const actions: Actions = {
 				success: `Renewed for ${result.amount} credits. The next renewal is ${result.nextRenewalAt.toLocaleDateString()}.`,
 			};
 		} catch (cause) {
-			if (cause instanceof CreditError) {
-				return fail(402, { error: cause.message });
-			}
-
-			return fail(400, {
-				message: cause instanceof Error ? cause.message : 'Could not renew this server.',
+			return actionFailure(cause, 'Could not renew this server.', {
+				status: cause instanceof CreditError ? 402 : 400
 			});
 		}
 	},

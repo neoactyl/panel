@@ -2,7 +2,7 @@ import { requireUser } from '#lib/server/auth/admin.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { getCreditBalance } from '#lib/server/billing/credits.ts';
-import { EarnError, giftCredits, redeemVoucher } from '#lib/server/billing/earn.ts';
+import { giftCredits, redeemVoucher } from '#lib/server/billing/earn.ts';
 import {
 	TopupError,
 	createCreditCheckoutSession,
@@ -15,10 +15,8 @@ import {
 import { user } from '#lib/server/db/auth.schema.ts';
 import { db } from '#lib/server/db/index.ts';
 import { getBool, getNumber } from '#lib/server/config/settings.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
 import type { Actions, PageServerLoad } from './$types';
-
-const earnMessage = (cause: unknown) =>
-	cause instanceof EarnError ? cause.message : 'Something went wrong. Please try again.';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const userId = requireUser(locals).id;
@@ -96,13 +94,11 @@ export const actions: Actions = {
 			target = session.url;
 		} catch (error) {
 			console.error(error);
-			return fail(500, {
-				action: 'checkout',
-				error:
-					error instanceof TopupError
-						? error.message
-						: 'An unexpected error occurred during checkout. Please try again.',
-			});
+			return actionFailure(
+				error,
+				'An unexpected error occurred during checkout. Please try again.',
+				{ status: 500, data: { action: 'checkout' } },
+			);
 		}
 
 		// Redirect to Stripe checkout (the enhance callback handles the external URL)
@@ -143,7 +139,7 @@ export const actions: Actions = {
 				success: `Sent ${result.amount.toLocaleString()} credits to ${recipient.name}.`,
 			};
 		} catch (cause) {
-			return fail(400, { action: 'gift', error: earnMessage(cause) });
+			return actionFailure(cause, undefined, { data: { action: 'gift' } });
 		}
 	},
 
@@ -175,7 +171,7 @@ export const actions: Actions = {
 						: `Added ${result.credits} credits to your balance.`,
 			};
 		} catch (cause) {
-			return fail(400, { action: 'redeem', error: earnMessage(cause) });
+			return actionFailure(cause, undefined, { data: { action: 'redeem' } });
 		}
 	},
 };

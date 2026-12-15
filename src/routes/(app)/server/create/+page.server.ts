@@ -13,6 +13,7 @@ import {
 } from '#lib/server/catalog/software-policy.ts';
 import { assertWithinQuota, quotaIsEnforced, remainingResources, resourceTotals, withUserQuotaLock } from '#lib/server/quota/resources.ts';
 import { getEffectiveQuota } from '#lib/server/quota/user.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const describeRange = (minimum: number, maximum: number, label: string) =>
@@ -180,7 +181,7 @@ export const actions: Actions = {
 			requestedDatabases > effectiveQuota.maxDatabases
 		) {
 			return fail(400, {
-				message: `You can add at most ${effectiveQuota.maxDatabases} database${effectiveQuota.maxDatabases === 1 ? '' : 's'} to a server.`
+				error: `You can add at most ${effectiveQuota.maxDatabases} database${effectiveQuota.maxDatabases === 1 ? '' : 's'} to a server.`
 			});
 		}
 
@@ -190,7 +191,7 @@ export const actions: Actions = {
 			requestedAllocations > effectiveQuota.maxAllocations
 		) {
 			return fail(400, {
-				message: `You can add at most ${effectiveQuota.maxAllocations} extra allocation${effectiveQuota.maxAllocations === 1 ? '' : 's'} to a server.`
+				error: `You can add at most ${effectiveQuota.maxAllocations} extra allocation${effectiveQuota.maxAllocations === 1 ? '' : 's'} to a server.`
 			});
 		}
 
@@ -297,7 +298,7 @@ export const actions: Actions = {
 				charged = cost;
 			} catch (cause) {
 				if (cause instanceof CreditError) {
-					return fail(402, { error: cause.message });
+					return actionFailure(cause, undefined, { status: 402 });
 				}
 
 				throw cause;
@@ -327,7 +328,7 @@ export const actions: Actions = {
 			}
 
 			if (cause instanceof AdapterError) {
-				return fail(400, { error: cause.message });
+				return actionFailure(cause);
 			}
 
 			throw cause;

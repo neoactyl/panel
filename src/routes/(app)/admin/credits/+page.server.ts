@@ -156,7 +156,7 @@ export const actions: Actions = {
 			await setCreditTopupOptionEnabled(id, enabled);
 		} catch (cause) {
 			if (cause instanceof TopupError && cause.code === 'NOT_FOUND') {
-				return fail(404, { error: cause.message });
+				return actionFailure(cause, undefined, { status: 404 });
 			}
 			throw cause;
 		}

@@ -5,7 +5,6 @@ import { getCreditBalance } from '#lib/server/billing/credits.ts';
 import { user } from '#lib/server/db/auth.schema.ts';
 import { db } from '#lib/server/db/index.ts';
 import {
-	EarnError,
 	claimEarnTask,
 	giftCredits,
 	listEarnTasks,
@@ -13,10 +12,8 @@ import {
 	startEarnTask
 } from '#lib/server/billing/earn.ts';
 import { getBool, getNumber } from '#lib/server/config/settings.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
 import type { Actions, PageServerLoad } from './$types';
-
-const message = (cause: unknown) =>
-	cause instanceof EarnError ? cause.message : 'Something went wrong. Please try again.';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const userId = requireUser(locals).id;
@@ -44,7 +41,7 @@ export const actions: Actions = {
 			const started = await startEarnTask(requireUser(locals).id, taskId);
 			return { url: started.url, completionId: started.completionId };
 		} catch (cause) {
-			return fail(400, { error: message(cause) });
+			return actionFailure(cause);
 		}
 	},
 
@@ -56,7 +53,7 @@ export const actions: Actions = {
 			const result = await claimEarnTask(requireUser(locals).id, taskId);
 			return { reward: result.reward, balance: result.balance };
 		} catch (cause) {
-			return fail(400, { error: message(cause) });
+			return actionFailure(cause);
 		}
 	},
 };

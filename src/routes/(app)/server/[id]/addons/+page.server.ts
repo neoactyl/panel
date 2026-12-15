@@ -1,6 +1,5 @@
 import { requireUser } from '#lib/server/auth/admin.ts';
 import { error, fail } from '@sveltejs/kit';
-import { AdapterError } from '#lib/adapter/sdk.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
 import {
 	defaultAddonDirectory,
@@ -11,6 +10,7 @@ import {
 } from '#lib/server/panel/addons.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { getBool, getSetting } from '#lib/server/config/settings.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const loaders: AddonLoader[] = [
@@ -103,10 +103,7 @@ export const actions: Actions = {
 
 			return { installed: entry.name, directory };
 		} catch (cause) {
-			if (cause instanceof AdapterError) return fail(400, { error: cause.message });
-			return fail(400, {
-				error: cause instanceof Error ? cause.message : 'The addon could not be installed.'
-			});
+			return actionFailure(cause, 'The addon could not be installed.');
 		}
 	}
 };

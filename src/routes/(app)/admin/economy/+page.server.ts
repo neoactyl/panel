@@ -89,7 +89,11 @@ export const actions: Actions = {
 		if (denied) return denied;
 
 		const data = await request.formData();
-		await deleteVoucher(formString(data, 'id'));
+		try {
+			await deleteVoucher(formString(data, 'id'));
+		} catch (cause) {
+			return actionFailure(cause);
+		}
 		logActivity({ userId: locals.user?.id, action: 'admin.economy.voucher.delete', message: 'Deleted a voucher.' });
 		return { deleted: true };
 	},
@@ -140,7 +144,11 @@ export const actions: Actions = {
 		if (denied) return denied;
 
 		const data = await request.formData();
-		await deleteEarnTask(formString(data, 'id'));
+		try {
+			await deleteEarnTask(formString(data, 'id'));
+		} catch (cause) {
+			return actionFailure(cause);
+		}
 		logActivity({ userId: locals.user?.id, action: 'admin.economy.task.delete', message: 'Deleted an earn task.' });
 		return { deleted: true };
 	}

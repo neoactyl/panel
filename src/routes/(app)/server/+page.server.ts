@@ -11,6 +11,7 @@ import {
 } from '#lib/server/billing/billing.ts';
 import { CreditError } from '#lib/server/billing/credits.ts';
 import { formatTimeRemaining, getRenewalWindow } from '#lib/renewal-window.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -68,7 +69,7 @@ export const actions: Actions = {
 
 		if (!renewalWindow.canRenew) {
 			return fail(400, {
-				message: `Renewals open when less than 2% of the billing period remains (${formatTimeRemaining(renewalWindow.remainingMs)} left).`
+				error: `Renewals open when less than 2% of the billing period remains (${formatTimeRemaining(renewalWindow.remainingMs)} left).`
 			});
 		}
 
@@ -79,12 +80,8 @@ export const actions: Actions = {
 				success: `Renewed for ${result.amount} credits. The next renewal is ${result.nextRenewalAt.toLocaleDateString()}.`
 			};
 		} catch (cause) {
-			if (cause instanceof CreditError) {
-				return fail(402, { error: cause.message });
-			}
-
-			return fail(400, {
-				message: cause instanceof Error ? cause.message : 'Could not renew this server.'
+			return actionFailure(cause, 'Could not renew this server.', {
+				status: cause instanceof CreditError ? 402 : 400
 			});
 		}
 	}

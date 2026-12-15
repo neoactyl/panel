@@ -3,17 +3,12 @@ import { getAuth } from '#lib/server/auth/auth.ts';
 import { requireUser } from '#lib/server/auth/admin.ts';
 import { getReferralStats } from '#lib/server/billing/referrals.ts';
 import { getBool, getNumber, getSetting } from '#lib/server/config/settings.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
 import {
-	InviteRewardError,
 	claimDiscordInvites,
 	getDiscordInviteState
 } from '#lib/server/rewards/invites.ts';
 import type { Actions, PageServerLoad } from './$types';
-
-const message = (cause: unknown) =>
-	cause instanceof InviteRewardError
-		? cause.message
-		: 'Discord invite rewards could not be claimed. Please try again.';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = requireUser(locals);
@@ -70,7 +65,7 @@ export const actions: Actions = {
 			const result = await claimDiscordInvites(requireUser(locals).id);
 			return { claimed: result.reward, invites: result.inviteCount };
 		} catch (cause) {
-			return fail(400, { error: message(cause) });
+			return actionFailure(cause, 'Discord invite rewards could not be claimed. Please try again.');
 		}
 	}
 };

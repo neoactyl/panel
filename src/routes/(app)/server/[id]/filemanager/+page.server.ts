@@ -1,7 +1,8 @@
 import { requireUser } from '#lib/server/auth/admin.ts';
 import { fail } from '@sveltejs/kit';
-import { AdapterError, FILES_ROOT } from '#lib/adapter/sdk.ts';
+import { FILES_ROOT } from '#lib/adapter/sdk.ts';
 import { formString } from '#lib/server/forms.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -31,9 +32,6 @@ const folderName = (value: string) => {
 	const name = value.trim();
 	return name && name !== '.' && name !== '..' && !/[\\/]/.test(name) ? name : null;
 };
-
-const failure = (cause: unknown, fallback: string) =>
-	fail(400, { error: cause instanceof Error ? cause.message : fallback });
 
 export const load: PageServerLoad = async ({ params, locals }) => ({
 	fileSystem: await getUserAdapter(locals.user?.id, locals.panelUserId).getFileSystem(params.id)
@@ -82,7 +80,7 @@ export const actions: Actions = {
 			const entries = await adapter.uploadFiles(params.id, directory, files);
 			return { uploaded: entries.map((entry) => entry.name), directory };
 		} catch (cause) {
-			return failure(cause, 'The files could not be uploaded.');
+			return actionFailure(cause, 'The files could not be uploaded.');
 		}
 	},
 
@@ -111,7 +109,7 @@ export const actions: Actions = {
 			const entry = await adapter.createDirectory(params.id, directory, name);
 			return { created: entry.name, directory };
 		} catch (cause) {
-			return failure(cause, 'The folder could not be created.');
+			return actionFailure(cause, 'The folder could not be created.');
 		}
 	}
 };
