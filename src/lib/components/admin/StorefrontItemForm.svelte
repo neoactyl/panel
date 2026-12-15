@@ -17,12 +17,14 @@
     nodes,
     groups,
     software,
+    catalogError = '',
     sf,
     isEditing = false
 	}: {
     nodes: { id: string; name: string }[];
     groups: { id: number; name: string }[];
     software: { id: number; name: string; groupId: number }[];
+    catalogError?: string;
     sf: SuperForm<StorefrontItemFields>;
     isEditing?: boolean;
 	} = $props();
@@ -44,6 +46,10 @@
 		<IconArrowLeft class="h-3.5 w-3.5" />
 		Back to storefront
 	</a>
+
+	{#if catalogError}
+		<NoticeBanner tone="error">{catalogError}</NoticeBanner>
+	{/if}
 
 	{#if $message && typeof $message !== 'string'}
 		<NoticeBanner tone={$message.status === 'error' ? 'error' : 'success'}>

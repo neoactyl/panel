@@ -20,12 +20,12 @@ const optionalId = (raw: string) => {
 export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals);
 
-	const [catalog, itemForm] = await Promise.all([
+	const [{ catalog, catalogError }, itemForm] = await Promise.all([
 		loadStorefrontCatalog(),
 		superValidate(zod4(storefrontItemSchema), { id: 'item' })
 	]);
 
-	return { ...catalog, itemForm };
+	return { ...catalog, catalogError, itemForm };
 };
 
 export const actions: Actions = {

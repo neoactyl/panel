@@ -26,7 +26,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const item = await getStorefrontItem(params.id);
 	if (!item) error(404, { message: 'Storefront item not found.' });
 
-	const [catalog, itemForm, deleteForm] = await Promise.all([
+	const [{ catalog, catalogError }, itemForm, deleteForm] = await Promise.all([
 		loadStorefrontCatalog(),
 		superValidate(
 			{
@@ -60,7 +60,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		superValidate(zod4(emptySchema), { id: 'delete' })
 	]);
 
-	return { ...catalog, item, itemForm, deleteForm };
+	return { ...catalog, catalogError, item, itemForm, deleteForm };
 };
 
 export const actions: Actions = {

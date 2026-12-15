@@ -47,7 +47,10 @@ export type StorefrontItemValues = {
 	sortOrder: number;
 };
 
-export const loadStorefrontCatalog = async (): Promise<StorefrontCatalog> => {
+export const loadStorefrontCatalog = async (): Promise<{
+	catalog: StorefrontCatalog;
+	catalogError: string;
+}> => {
 	try {
 		const adapter = getAdapter();
 		const [nodes, groups, software] = await Promise.all([
@@ -57,13 +60,21 @@ export const loadStorefrontCatalog = async (): Promise<StorefrontCatalog> => {
 		]);
 
 		return {
-			nodes: nodes.map((node) => ({ id: node.id, name: node.name })),
-			groups: groups.map((group) => ({ id: group.id, name: group.name })),
-			software: software.map((egg) => ({ id: egg.id, name: egg.name, groupId: egg.groupId }))
+			catalog: {
+				nodes: nodes.map((node) => ({ id: node.id, name: node.name })),
+				groups: groups.map((group) => ({ id: group.id, name: group.name })),
+				software: software.map((egg) => ({ id: egg.id, name: egg.name, groupId: egg.groupId }))
+			},
+			catalogError: ''
 		};
 	} catch (cause) {
-		console.error('Unable to load panel catalog for the storefront editor.', cause);
-		return { nodes: [], groups: [], software: [] };
+		return {
+			catalog: { nodes: [], groups: [], software: [] },
+			catalogError:
+				cause instanceof Error
+					? cause.message
+					: 'Unable to load the panel catalog for the storefront editor.'
+		};
 	}
 };
 
