@@ -375,59 +375,43 @@ const lookupIndexes: Array<{ table: string; statement: SQL }> = [
 
 const BOOTSTRAP_VERSION = '1';
 
-const migrateUserQuota = async () => {
-	const columns = new Set(
-		(await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info('user_quota')`)).map(({ name }) => name),
+const addMissingColumns = async (table: string, columns: Record<string, string>) => {
+	const existing = new Set(
+		(await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info(${table})`)).map(
+			({ name }) => name,
+		),
 	);
 
-	if (!columns.has('max_databases')) {
-		await db.run(sql`ALTER TABLE user_quota ADD COLUMN max_databases INTEGER`);
+	for (const [column, ddl] of Object.entries(columns)) {
+		if (!existing.has(column)) {
+			await db.run(sql.raw(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`));
+		}
 	}
-	if (!columns.has('max_allocations')) {
-		await db.run(sql`ALTER TABLE user_quota ADD COLUMN max_allocations INTEGER`);
-	}
+};
+
+const migrateUserQuota = async () => {
+	await addMissingColumns('user_quota', {
+		max_databases: 'INTEGER',
+		max_allocations: 'INTEGER'
+	});
 };
 
 const migrateStorefrontItems = async () => {
-	const columns = new Set(
-		(await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info('storefront_item')`)).map(
-			({ name }) => name,
-		),
-	);
-
-	if (!columns.has('kind')) {
-		await db.run(sql`ALTER TABLE storefront_item ADD COLUMN kind TEXT NOT NULL DEFAULT 'server'`);
-	}
-	if (!columns.has('price')) {
-		await db.run(sql`ALTER TABLE storefront_item ADD COLUMN price INTEGER NOT NULL DEFAULT 0`);
-	}
-	if (!columns.has('renewal_price')) {
-		await db.run(sql`ALTER TABLE storefront_item ADD COLUMN renewal_price INTEGER NOT NULL DEFAULT 0`);
-	}
-	if (!columns.has('duration_days')) {
-		await db.run(sql`ALTER TABLE storefront_item ADD COLUMN duration_days INTEGER NOT NULL DEFAULT 30`);
-	}
-	if (!columns.has('renewable')) {
-		await db.run(sql`ALTER TABLE storefront_item ADD COLUMN renewable INTEGER NOT NULL DEFAULT 1`);
-	}
-	if (!columns.has('stackable')) {
-		await db.run(sql`ALTER TABLE storefront_item ADD COLUMN stackable INTEGER NOT NULL DEFAULT 1`);
-	}
-	if (!columns.has('removable')) {
-		await db.run(sql`ALTER TABLE storefront_item ADD COLUMN removable INTEGER NOT NULL DEFAULT 0`);
-	}
+	await addMissingColumns('storefront_item', {
+		kind: "TEXT NOT NULL DEFAULT 'server'",
+		price: 'INTEGER NOT NULL DEFAULT 0',
+		renewal_price: 'INTEGER NOT NULL DEFAULT 0',
+		duration_days: 'INTEGER NOT NULL DEFAULT 30',
+		renewable: 'INTEGER NOT NULL DEFAULT 1',
+		stackable: 'INTEGER NOT NULL DEFAULT 1',
+		removable: 'INTEGER NOT NULL DEFAULT 0'
+	});
 };
 
 const migrateStorefrontRedemptions = async () => {
-	const columns = new Set(
-		(await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info('storefront_redemption')`)).map(
-			({ name }) => name,
-		),
-	);
-
-	if (!columns.has('claim_key')) {
-		await db.run(sql`ALTER TABLE storefront_redemption ADD COLUMN claim_key TEXT`);
-	}
+	await addMissingColumns('storefront_redemption', {
+		claim_key: 'TEXT'
+	});
 
 	// Backfill claim keys for existing once-per-user / non-stackable claims so
 	// the unique index can be created and future duplicates are blocked. Only the
@@ -469,19 +453,11 @@ const migrateStorefrontRedemptions = async () => {
 };
 
 const migrateErrorLog = async () => {
-	const columns = new Set(
-		(await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info('error_log')`)).map(({ name }) => name),
-	);
-
-	if (!columns.has('fingerprint')) {
-		await db.run(sql`ALTER TABLE error_log ADD COLUMN fingerprint TEXT`);
-	}
-	if (!columns.has('count')) {
-		await db.run(sql`ALTER TABLE error_log ADD COLUMN count INTEGER NOT NULL DEFAULT 1`);
-	}
-	if (!columns.has('last_seen')) {
-		await db.run(sql`ALTER TABLE error_log ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0`);
-	}
+	await addMissingColumns('error_log', {
+		fingerprint: 'TEXT',
+		count: 'INTEGER NOT NULL DEFAULT 1',
+		last_seen: 'INTEGER NOT NULL DEFAULT 0'
+	});
 
 	await db.run(sql`UPDATE error_log SET fingerprint = 'legacy:' || id WHERE fingerprint IS NULL`);
 	await db.run(sql`UPDATE error_log SET last_seen = created_at WHERE last_seen = 0 OR last_seen IS NULL`);
@@ -490,31 +466,17 @@ const migrateErrorLog = async () => {
 };
 
 const migrateSoftwareSettings = async () => {
-	const columns = new Set(
-		(await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info('software_setting')`)).map(
-			({ name }) => name,
-		),
-	);
-
-	if (!columns.has('docker_image')) {
-		await db.run(sql`ALTER TABLE software_setting ADD COLUMN docker_image TEXT NOT NULL DEFAULT ''`);
-	}
-	if (!columns.has('startup_command')) {
-		await db.run(sql`ALTER TABLE software_setting ADD COLUMN startup_command TEXT NOT NULL DEFAULT ''`);
-	}
-	if (!columns.has('environment')) {
-		await db.run(sql`ALTER TABLE software_setting ADD COLUMN environment TEXT NOT NULL DEFAULT '{}'`);
-	}
+	await addMissingColumns('software_setting', {
+		docker_image: "TEXT NOT NULL DEFAULT ''",
+		startup_command: "TEXT NOT NULL DEFAULT ''",
+		environment: "TEXT NOT NULL DEFAULT '{}'"
+	});
 };
 
 const migrateServerBilling = async () => {
-	const columns = new Set(
-		(await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info('server_billing')`)).map(({ name }) => name),
-	);
-
-	if (!columns.has('deletion_warned_at')) {
-		await db.run(sql`ALTER TABLE server_billing ADD COLUMN deletion_warned_at INTEGER`);
-	}
+	await addMissingColumns('server_billing', {
+		deletion_warned_at: 'INTEGER'
+	});
 };
 
 /**
@@ -534,13 +496,9 @@ const migrateServerOwnership = async () => {
 };
 
 const migrateUsers = async () => {
-	const columns = new Set(
-		(await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info('user')`)).map(({ name }) => name),
-	);
-
-	if (!columns.has('stripe_customer_id')) {
-		await db.run(sql`ALTER TABLE user ADD COLUMN stripe_customer_id TEXT`);
-	}
+	await addMissingColumns('user', {
+		stripe_customer_id: 'TEXT'
+	});
 };
 
 const migrateDiscordJ4rClaims = async () => {
@@ -553,55 +511,29 @@ const migrateDiscordJ4rClaims = async () => {
 };
 
 const migrateInvitedUsers = async () => {
-	const columns = new Set(
-		(await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info('invited_users')`)).map(({ name }) => name),
-	);
-
-	if (!columns.has('rewarded_at')) {
-		await db.run(sql`ALTER TABLE invited_users ADD COLUMN rewarded_at INTEGER`);
-	}
+	await addMissingColumns('invited_users', {
+		rewarded_at: 'INTEGER'
+	});
 };
 
 const migrateEarnTaskCompletion = async () => {
-	const columns = new Set(
-		(await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info('earn_task_completion')`)).map(
-			({ name }) => name,
-		),
-	);
-
-	if (!columns.has('token')) {
-		await db.run(sql`ALTER TABLE earn_task_completion ADD COLUMN token TEXT`);
-	}
-	if (!columns.has('verified_at')) {
-		await db.run(sql`ALTER TABLE earn_task_completion ADD COLUMN verified_at INTEGER`);
-	}
+	await addMissingColumns('earn_task_completion', {
+		token: 'TEXT',
+		verified_at: 'INTEGER'
+	});
 
 	await db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS earn_task_completion_token_idx ON earn_task_completion (token)`);
 };
 
 const migrateAfkSession = async () => {
-	const columns = new Set(
-		(await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info('afk_session')`)).map(({ name }) => name),
-	);
-
-	if (!columns.has('strikes')) {
-		await db.run(sql`ALTER TABLE afk_session ADD COLUMN strikes INTEGER NOT NULL DEFAULT 0`);
-	}
-	if (!columns.has('cooldown_until')) {
-		await db.run(sql`ALTER TABLE afk_session ADD COLUMN cooldown_until INTEGER`);
-	}
-	if (!columns.has('last_session_id')) {
-		await db.run(sql`ALTER TABLE afk_session ADD COLUMN last_session_id TEXT`);
-	}
-	if (!columns.has('last_seq')) {
-		await db.run(sql`ALTER TABLE afk_session ADD COLUMN last_seq INTEGER NOT NULL DEFAULT 0`);
-	}
-	if (!columns.has('last_client_ip')) {
-		await db.run(sql`ALTER TABLE afk_session ADD COLUMN last_client_ip TEXT`);
-	}
-	if (!columns.has('last_user_agent')) {
-		await db.run(sql`ALTER TABLE afk_session ADD COLUMN last_user_agent TEXT`);
-	}
+	await addMissingColumns('afk_session', {
+		strikes: 'INTEGER NOT NULL DEFAULT 0',
+		cooldown_until: 'INTEGER',
+		last_session_id: 'TEXT',
+		last_seq: 'INTEGER NOT NULL DEFAULT 0',
+		last_client_ip: 'TEXT',
+		last_user_agent: 'TEXT'
+	});
 };
 
 export const ensureOperationalSchema = () => {
