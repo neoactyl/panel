@@ -282,7 +282,7 @@ export const pruneExpiredLogs = async (options: { force?: boolean } = {}) => {
 };
 
 /** Remove every activity and error record, including any queued entries. */
-export const clearLogs = async () => {
+export const clearLogs = async (userId?: string | null) => {
 	await flushLogs().catch(() => undefined);
 	if (timer) {
 		clearTimeout(timer);
@@ -293,4 +293,9 @@ export const clearLogs = async () => {
 	await ensureOperationalSchema();
 	await db.delete(activityLog).run();
 	await db.delete(errorLog).run();
+	logActivity({
+		userId: userId ?? null,
+		action: 'admin.logs.clear',
+		message: 'Cleared activity and error logs.'
+	});
 };

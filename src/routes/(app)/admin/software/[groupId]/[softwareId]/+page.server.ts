@@ -8,6 +8,7 @@ import {
 	saveSoftwarePolicy
 } from '#lib/server/catalog/software-policy.ts';
 import { firstFormError } from '#lib/server/form-error.ts';
+import { logActivity } from '#lib/server/system/logs.ts';
 import { softwarePolicySchema, emptySchema } from '#lib/schemas.ts';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
@@ -129,6 +130,13 @@ export const actions: Actions = {
 			environment
 		});
 
+		logActivity({
+			userId: locals.user?.id,
+			action: 'admin.software.policy.save',
+			message: `Saved software policy for software ${softwareId}.`,
+			metadata: { groupId, softwareId }
+		});
+
 		redirect(303, '/admin/software');
 	},
 
@@ -145,6 +153,12 @@ export const actions: Actions = {
 		}
 
 		await resetSoftwarePolicy(softwareId);
+		logActivity({
+			userId: locals.user?.id,
+			action: 'admin.software.policy.reset',
+			message: `Reset software policy for software ${softwareId}.`,
+			metadata: { softwareId }
+		});
 		redirect(303, '/admin/software');
 	}
 };

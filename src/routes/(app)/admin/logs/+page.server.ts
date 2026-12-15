@@ -72,7 +72,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 export const actions: Actions = {
 	clear: async ({ locals }) => {
 		requireAdmin(locals);
-		await clearLogs();
+		await clearLogs(locals.user?.id);
 		return { cleared: true };
 	}
 };

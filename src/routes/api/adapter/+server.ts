@@ -5,6 +5,7 @@ import { getUserAdapter } from "#lib/server/panel/adapter.ts";
 import { serverEnv } from "#lib/server/config/env.ts";
 import { serverFeatureEnabled } from "#lib/server/config/settings.ts";
 import { isAdmin } from "#lib/server/auth/admin.ts";
+import { logActivity } from "#lib/server/system/logs.ts";
 import type { RequestHandler } from "./$types";
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
@@ -211,6 +212,17 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   try {
     const result = await handler.apply(target, args);
+
+    if (!method.startsWith('get') && !method.startsWith('list')) {
+      logActivity({
+        userId: locals.user.id,
+        action: `adapter.${method}`,
+        message: `Adapter method ${method} completed.`,
+        path: '/api/adapter',
+        metadata: { method }
+      });
+    }
+
     return json(result ?? null);
   } catch (cause) {
     if (cause instanceof AdapterError) {
