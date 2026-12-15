@@ -1,7 +1,6 @@
 import { redirect, type RequestEvent } from "@sveltejs/kit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { building } from "$app/env";
-import { RetryAfterRateLimiter } from "sveltekit-rate-limiter/server";
 import { getAuth } from "#lib/server/auth/auth.ts";
 import { ensureOperationalSchema } from "#lib/server/db/bootstrap.ts";
 import { serverEnv } from "#lib/server/config/env.ts";
@@ -21,78 +20,8 @@ import {
   getNumber,
   loadSettings,
 } from "#lib/server/config/settings.ts";
+import { limiterFor } from "#lib/server/request-limiters.ts";
 import { svelteKitHandler } from "better-auth/svelte-kit";
-
-const authLimiter = new RetryAfterRateLimiter({
-  IP: [30, "10m"],
-  IPUA: [12, "10m"],
-});
-
-const setupLimiter = new RetryAfterRateLimiter({
-  IP: [15, "15m"],
-  IPUA: [6, "15m"],
-});
-
-const adapterLimiter = new RetryAfterRateLimiter({
-  IPUA: [120, "m"],
-});
-
-const rewardsLimiter = new RetryAfterRateLimiter({
-  IPUA: [60, "m"],
-});
-
-const afkSessionLimiter = new RetryAfterRateLimiter({
-  IP: [40, "10m"],
-  IPUA: [20, "10m"],
-});
-
-// Voucher redemption and credit gifting live under /credits. Keep the limit
-// tight so short voucher codes cannot be brute-forced.
-const creditsLimiter = new RetryAfterRateLimiter({
-  IP: [60, "10m"],
-  IPUA: [20, "10m"],
-});
-
-const downloadLimiter = new RetryAfterRateLimiter({
-  IP: [180, "m"],
-  IPUA: [120, "m"],
-});
-
-const limiterFor = (method: string, pathname: string) => {
-  if (
-    method === "GET" &&
-    pathname.startsWith("/api/servers/") &&
-    pathname.endsWith("/download")
-  ) {
-    return downloadLimiter;
-  }
-
-  if (method !== "POST") return undefined;
-
-  if (pathname === "/setup") return setupLimiter;
-  if (
-    pathname.startsWith("/auth/login") ||
-    pathname.startsWith("/auth/register")
-  ) {
-    return authLimiter;
-  }
-  if (pathname.startsWith("/api/auth/")) return authLimiter;
-  if (pathname === "/api/adapter") return adapterLimiter;
-  // The gateway signs every internal request; the browser cannot reach it.
-  if (pathname.startsWith("/api/afk/internal/")) return undefined;
-  if (pathname === "/api/afk/session") return afkSessionLimiter;
-  if (pathname.startsWith("/credits")) return creditsLimiter;
-  if (
-    pathname.startsWith("/afk") ||
-    pathname.startsWith("/rewards") ||
-    pathname.startsWith("/invite") ||
-    pathname.startsWith("/j4r")
-  ) {
-    return rewardsLimiter;
-  }
-
-  return undefined;
-};
 
 const withSecurityHeaders = (response: Response, pathname = "") => {
   // Ad frames are the one response that may be embedded: they are rendered in a

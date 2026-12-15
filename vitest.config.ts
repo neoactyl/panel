@@ -4,6 +4,11 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
 	resolve: {
 		alias: {
+			// sveltekit-rate-limiter only exports under the svelte condition,
+			// which Vitest's SSR resolver does not apply by default.
+			'sveltekit-rate-limiter/server': fileURLToPath(
+				new URL('./node_modules/sveltekit-rate-limiter/dist/server/index.js', import.meta.url),
+			),
 			// SvelteKit virtual modules have no resolver outside the SvelteKit
 			// Vite pipeline; point tests at process.env-backed stubs so modules
 			// importing config/env.ts load without per-file mocks.
