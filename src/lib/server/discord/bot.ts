@@ -405,22 +405,7 @@ const destroyClient = async (client: Client | null) => {
 	}
 };
 
-const buildClient = () => {
-	const manageGuild = PermissionFlagsBits.ManageGuild;
-
-	const client = new Client({
-		intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildInvites],
-		// Discord requires every process to agree on the total shard count. A
-		// process can own a subset of the ids (for example the web app owns [0]
-		// while separate workers own [1], [2] and [3]).
-		shardCount: state.shardCount,
-		shards: state.shardIds,
-		presence: {
-			status: 'online',
-			activities: [{ name: 'invites', type: ActivityType.Watching }],
-		},
-	});
-
+const registerClientHandlers = (client: Client, manageGuild: bigint) => {
 	client.on(Events.Error, (cause) => console.error('[discord] Client error.', cause));
 	client.on(Events.Warn, (message) => console.warn('[discord] Warning:', message));
 	client.on(Events.ShardError, (cause, id) => console.error(`[discord] Shard ${id} error.`, cause));
@@ -521,8 +506,58 @@ const buildClient = () => {
 		state.activeGuildIds.delete(guild.id);
 		state.inviteCache.delete(guild.id);
 	});
+};
 
-	return { client, manageGuild, Events };
+const buildClient = () => {
+	const manageGuild = PermissionFlagsBits.ManageGuild;
+
+	const client = new Client({
+		intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildInvites],
+		// Discord requires every process to agree on the total shard count. A
+		// process can own a subset of the ids (for example the web app owns [0]
+		// while separate workers own [1], [2] and [3]).
+		shardCount: state.shardCount,
+		shards: state.shardIds,
+		presence: {
+			status: 'online',
+			activities: [{ name: 'invites', type: ActivityType.Watching }],
+		},
+	});
+
+	registerClientHandlers(client, manageGuild);
+
+	return { client, manageGuild };
+};
+
+const prepareTrackedGuilds = async (client: Client, manageGuild: bigint, shardLabel: string) => {
+	// Discord only sends guilds that belong to this process's shards, so the
+	// cache is the authoritative list of what this process can serve.
+	const targets = [...client.guilds.cache.keys()].filter((id) => isTrackedGuild(id));
+
+	for (const id of targets) state.activeGuildIds.add(id);
+
+	if (state.trackedGuildIds.size > 0) {
+		const skipped = [...state.trackedGuildIds].filter((id) => !state.activeGuildIds.has(id));
+
+		if (skipped.length > 0) {
+			console.info(
+				`[discord] Shard(s) ${shardLabel} do not serve ${skipped.join(', ')}; leaving those to their own shard.`,
+			);
+		}
+	}
+
+	if (targets.length === 0) {
+		console.info(`[discord] Shard(s) ${shardLabel} have no assigned guilds to track.`);
+	}
+
+	for (const id of targets) {
+		const guild = client.guilds.cache.get(id) ?? (await client.guilds.fetch(id));
+
+		await refreshInvites(guild, manageGuild);
+		await registerCommands(guild);
+		void backfillBoosts(guild);
+		console.info(`[discord] Tracking invites for ${guild.name} (${guild.id}) on shard(s) ${shardLabel}.`);
+	}
 };
 
 const connect = async (token: string): Promise<Client | null> => {
@@ -532,7 +567,7 @@ const connect = async (token: string): Promise<Client | null> => {
 	for (let attempt = 1; attempt <= MAX_CONNECT_ATTEMPTS; attempt += 1) {
 		if (generation !== state.generation) return null;
 
-		const { client, manageGuild, Events } = await buildClient();
+		const { client, manageGuild } = buildClient();
 
 		const ready = new Promise<void>((resolve) => {
 			client.once(Events.ClientReady, () => resolve());
@@ -568,34 +603,7 @@ const connect = async (token: string): Promise<Client | null> => {
 		state.activeGuildIds.clear();
 
 		try {
-			// Discord only sends guilds that belong to this process's shards, so the
-			// cache is the authoritative list of what this process can serve.
-			const targets = [...client.guilds.cache.keys()].filter((id) => isTrackedGuild(id));
-
-			for (const id of targets) state.activeGuildIds.add(id);
-
-			if (state.trackedGuildIds.size > 0) {
-				const skipped = [...state.trackedGuildIds].filter((id) => !state.activeGuildIds.has(id));
-
-				if (skipped.length > 0) {
-					console.info(
-						`[discord] Shard(s) ${shardLabel} do not serve ${skipped.join(', ')}; leaving those to their own shard.`,
-					);
-				}
-			}
-
-			if (targets.length === 0) {
-				console.info(`[discord] Shard(s) ${shardLabel} have no assigned guilds to track.`);
-			}
-
-			for (const id of targets) {
-				const guild = client.guilds.cache.get(id) ?? (await client.guilds.fetch(id));
-
-				await refreshInvites(guild, manageGuild);
-				await registerCommands(guild);
-				void backfillBoosts(guild);
-				console.info(`[discord] Tracking invites for ${guild.name} (${guild.id}) on shard(s) ${shardLabel}.`);
-			}
+			await prepareTrackedGuilds(client, manageGuild, shardLabel);
 		} catch (cause) {
 			console.error(
 				'[discord] The bot is online but one or more guilds could not be prepared. Is it invited to those servers and does it have Manage Server?',
