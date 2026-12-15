@@ -158,7 +158,14 @@ export const actions: Actions = {
 
     if (!id) return fail(400, { error: "Choose a credit package to update." });
 
-    await setCreditTopupOptionEnabled(id, enabled);
+    try {
+      await setCreditTopupOptionEnabled(id, enabled);
+    } catch (cause) {
+      if (cause instanceof TopupError && cause.code === "NOT_FOUND") {
+        return fail(404, { error: cause.message });
+      }
+      throw cause;
+    }
     return {
       success: enabled ? "Credit package enabled." : "Credit package disabled.",
     };

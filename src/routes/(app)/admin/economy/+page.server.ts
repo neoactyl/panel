@@ -71,9 +71,13 @@ export const actions: Actions = {
 		if (denied) return denied;
 
 		const data = await request.formData();
-		await updateVoucher(formString(data, 'id'), {
-			enabled: formBoolean(data, 'enabled')
-		});
+		try {
+			await updateVoucher(formString(data, 'id'), {
+				enabled: formBoolean(data, 'enabled')
+			});
+		} catch (cause) {
+			return actionFailure(cause);
+		}
 		return { updated: true };
 	},
 

@@ -42,6 +42,16 @@ export type SmtpConfig = {
   configured: boolean;
 };
 
+export class EmailTemplateError extends Error {
+  code: "NOT_FOUND" | "VALIDATION";
+
+  constructor(message: string, code: EmailTemplateError["code"]) {
+    super(message);
+    this.name = "EmailTemplateError";
+    this.code = code;
+  }
+}
+
 export type EmailSendResult = {
   sent: boolean;
   reason?: string;
@@ -290,16 +300,16 @@ export const saveEmailTemplate = async (
   body: string,
 ) => {
   const definition = findEmailTemplate(key);
-  if (!definition) throw new Error("Unknown email template.");
+  if (!definition) throw new EmailTemplateError("Unknown email template.", "NOT_FOUND");
 
   const cleanBody = body.trim();
-  if (!cleanBody) throw new Error("The template body cannot be empty.");
+  if (!cleanBody) throw new EmailTemplateError("The template body cannot be empty.", "VALIDATION");
   if (cleanBody.length > 200_000)
-    throw new Error("The template body is too large (200 KB max).");
+    throw new EmailTemplateError("The template body is too large (200 KB max).", "VALIDATION");
 
   const cleanSubject = key === DEFAULT_EMAIL_LAYOUT_KEY ? "" : subject.trim();
   if (cleanSubject.length > 500)
-    throw new Error("The template subject is too long (500 characters max).");
+    throw new EmailTemplateError("The template subject is too long (500 characters max).", "VALIDATION");
 
   await updateEmailTemplateFile((templates) => {
     templates[key] = { subject: cleanSubject, body: cleanBody };
@@ -307,7 +317,7 @@ export const saveEmailTemplate = async (
 };
 
 export const resetEmailTemplate = async (key: string) => {
-  if (!findEmailTemplate(key)) throw new Error("Unknown email template.");
+  if (!findEmailTemplate(key)) throw new EmailTemplateError("Unknown email template.", "NOT_FOUND");
 
   await updateEmailTemplateFile((templates) => {
     delete templates[key];

@@ -18,7 +18,8 @@ export class TopupError extends Error {
     | "INVALID_AMOUNT"
     | "INVALID_OPTION"
     | "FORBIDDEN"
-    | "CHECKOUT_FAILED";
+    | "CHECKOUT_FAILED"
+    | "NOT_FOUND";
 
   constructor(message: string, code: TopupError["code"]) {
     super(message);
@@ -658,11 +659,13 @@ export const setCreditTopupOptionEnabled = async (
   optionId: string,
   enabled: boolean,
 ) => {
-  await db
+  const updated = await db
     .update(creditTopupOption)
     .set({ enabled, updatedAt: new Date() })
     .where(eq(creditTopupOption.id, optionId))
-    .run();
+    .returning({ id: creditTopupOption.id });
+  if (!updated[0])
+    throw new TopupError("That credit package is no longer available.", "NOT_FOUND");
 };
 
 export const deleteCreditTopupOption = async (optionId: string) => {

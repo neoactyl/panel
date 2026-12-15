@@ -41,6 +41,16 @@ export const getRenewalSettings = (): RenewalSettings => ({
   allowEarn: getBool("credits.allowEarn"),
 });
 
+export class BillingError extends Error {
+  code: "NOT_FOUND" | "INVALID_STATE";
+
+  constructor(message: string, code: BillingError["code"]) {
+    super(message);
+    this.name = "BillingError";
+    this.code = code;
+  }
+}
+
 export const formatCredits = (
   amount: number,
   currency = getRenewalSettings().currency,
@@ -533,17 +543,17 @@ const notifyRenewalFailure = async (
 export const renewBillingNow = async (userId: string, serverId: string) => {
   const billing = await getServerBilling(serverId);
   if (!billing || billing.userId !== userId)
-    throw new Error("Server billing was not found.");
+    throw new BillingError("Server billing was not found.", "NOT_FOUND");
   if (billing.status === "deleted")
-    throw new Error("This server has already been deleted.");
+    throw new BillingError("This server has already been deleted.", "INVALID_STATE");
   if (billing.renewalPrice <= 0)
-    throw new Error("This server has nothing to renew.");
+    throw new BillingError("This server has nothing to renew.", "INVALID_STATE");
 
   // Guard against a double-submit: once the first request has advanced the
   // renewal date, a second request sees a billing period that is no longer
   // inside the renewal window and is rejected instead of charging again.
   if (!getRenewalWindow(billing).canRenew) {
-    throw new Error("This server is not due for renewal yet.");
+    throw new BillingError("This server is not due for renewal yet.", "INVALID_STATE");
   }
 
   await spendCredits({

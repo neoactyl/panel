@@ -712,8 +712,21 @@ export const updateVoucher = async (
   if (input.enabled !== undefined) patch.enabled = input.enabled;
 
   if (Object.keys(patch).length > 0) {
-    await db.update(voucher).set(patch).where(eq(voucher.id, id)).run();
+    const updated = await db
+      .update(voucher)
+      .set(patch)
+      .where(eq(voucher.id, id))
+      .returning({ id: voucher.id });
+    if (!updated[0]) throw new EarnError("Voucher was not found.", "NOT_FOUND");
+    return;
   }
+
+  const existing = await db
+    .select({ id: voucher.id })
+    .from(voucher)
+    .where(eq(voucher.id, id))
+    .get();
+  if (!existing) throw new EarnError("Voucher was not found.", "NOT_FOUND");
 };
 
 export const deleteVoucher = async (id: string) => {

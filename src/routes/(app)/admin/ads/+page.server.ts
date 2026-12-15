@@ -73,7 +73,11 @@ export const actions: Actions = {
 		const data = await request.formData();
 		const id = formString(data, 'id');
 		const enabled = formBoolean(data, 'enabled');
-		await setAdSlotEnabled(id, enabled);
+		try {
+			await setAdSlotEnabled(id, enabled);
+		} catch (cause) {
+			return actionFailure(cause);
+		}
 		logActivity({
 			userId: locals.user?.id,
 			action: 'ads.toggle',

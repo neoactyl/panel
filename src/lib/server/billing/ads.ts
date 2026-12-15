@@ -127,11 +127,12 @@ export const updateAdSlot = async (id: string, input: AdSlotInput) => {
 };
 
 export const setAdSlotEnabled = async (id: string, enabled: boolean) => {
-	await db
+	const updated = await db
 		.update(adSlot)
 		.set({ enabled, updatedAt: new Date() })
 		.where(eq(adSlot.id, id))
-		.run();
+		.returning({ id: adSlot.id });
+	if (!updated[0]) throw new AdError('Ad slot was not found.', 'NOT_FOUND');
 };
 
 export const deleteAdSlot = async (id: string) => {
