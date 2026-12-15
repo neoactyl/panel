@@ -1,4 +1,4 @@
-import { AdapterError, PANEL_ERROR_CODES, type PanelErrorCode } from './sdk';
+import { AdapterError, PANEL_ERROR_CODES, type PanelErrorCode } from './sdk.ts';
 import type {
 	Adapter,
 	ClientAdapterMethod,
@@ -33,7 +33,7 @@ import type {
 	UpdateSubuser,
 	UploadFile,
 	User
-} from './sdk';
+} from './sdk.ts';
 
 const call = async <T>(method: string, ...args: unknown[]): Promise<T> => {
 	const response = await fetch('/api/adapter', {
