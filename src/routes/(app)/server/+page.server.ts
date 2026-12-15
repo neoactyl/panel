@@ -27,7 +27,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const servers = await adapter.getServers();
 	const serverIds = servers.map((server) => server.id);
 
-	await ensureServerBillings(serverIds, locals.user.id);
+	await ensureServerBillings(locals.user.id, serverIds);
 
 	const billings = renewal.enabled
 		? await listServerBillingsForServers(locals.user.id, serverIds)

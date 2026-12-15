@@ -94,8 +94,8 @@ export const listServerBillingsForServers = async (
  * was still 0 at creation time.
  */
 export const ensureServerBillings = async (
-  serverIds: string[],
   userId: string,
+  serverIds: string[],
 ) => {
   const settings = getRenewalSettings();
   if (!settings.enabled || serverIds.length === 0) return;

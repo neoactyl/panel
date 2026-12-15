@@ -30,7 +30,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   // server they do not own.
   try {
     await adapter.getServer(params.id);
-    await ensureServerBillings([params.id], locals.user.id);
+    await ensureServerBillings(locals.user.id, [params.id]);
   } catch {
     // Not accessible, or the panel is unreachable: leave billing untouched.
   }
