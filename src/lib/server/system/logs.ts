@@ -42,12 +42,14 @@ type AggregatedError = ErrorInput & {
 };
 
 const FLUSH_DELAY_MS = 250;
+const FLUSH_MAX_DELAY_MS = 30_000;
 const MAX_QUEUE = 500;
 
 let activityQueue: ActivityInput[] = [];
 const errorQueue = new Map<string, AggregatedError>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let flushPromise: Promise<void> | undefined;
+let consecutiveFlushFailures = 0;
 
 const safeMetadata = (metadata: unknown) => {
 	if (metadata === undefined) return null;
@@ -87,10 +89,14 @@ const fingerprintError = (entry: ErrorInput) => {
 
 const schedule = () => {
 	if (timer) return;
+	const delay =
+		consecutiveFlushFailures > 0
+			? Math.min(FLUSH_DELAY_MS * 2 ** consecutiveFlushFailures, FLUSH_MAX_DELAY_MS)
+			: FLUSH_DELAY_MS;
 	timer = setTimeout(() => {
 		timer = undefined;
 		void flushLogs();
-	}, FLUSH_DELAY_MS);
+	}, delay);
 	timer.unref?.();
 };
 
@@ -202,7 +208,9 @@ const doFlushLogs = async () => {
 				})
 				.run();
 		}
+		consecutiveFlushFailures = 0;
 	} catch (cause) {
+		consecutiveFlushFailures += 1;
 		console.error('Database logging failed; entries requeued for the next flush.', cause);
 		const droppedActivities = Math.max(0, activityQueue.length + activities.length - MAX_REQUEUE);
 		if (droppedActivities > 0) {
