@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FetchTimeoutError, fetchWithTimeout } from "./http.ts";
+import {
+	FetchTimeoutError,
+	fetchWithTimeout,
+	readResponseBytesCapped,
+	readResponseTextCapped,
+} from "./http.ts";
 
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -62,5 +67,42 @@ describe("fetchWithTimeout", () => {
 		);
 
 		await expect(fetchWithTimeout("https://example.com", {}, 1000)).rejects.toBe(failure);
+	});
+});
+
+describe("capped response readers", () => {
+	const tooLarge = () => new Error("too large");
+	const streamOf = (...chunks: string[]) =>
+		new ReadableStream<Uint8Array>({
+			start(controller) {
+				for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+				controller.close();
+			},
+		});
+
+	it("reads streamed bytes at or under the cap", async () => {
+		const bytes = await readResponseBytesCapped(new Response(streamOf("ab", "cd")), 4, tooLarge);
+		expect(new TextDecoder().decode(bytes)).toBe("abcd");
+	});
+
+	it("rejects streamed bodies that exceed the cap mid-read", async () => {
+		await expect(
+			readResponseBytesCapped(new Response(streamOf("ab", "cd")), 3, tooLarge),
+		).rejects.toThrow("too large");
+	});
+
+	it("rejects declared content-length over the cap without reading", async () => {
+		const response = new Response(streamOf("ab"), {
+			headers: { "content-length": "999" },
+		});
+		await expect(readResponseBytesCapped(response, 4, tooLarge)).rejects.toThrow("too large");
+	});
+
+	it("decodes the text variant on top of the bytes reader", async () => {
+		const text = await readResponseTextCapped(new Response(streamOf("hé", "llo")), 16, tooLarge);
+		expect(text).toBe("héllo");
+		await expect(
+			readResponseTextCapped(new Response(streamOf("abcdef")), 3, tooLarge),
+		).rejects.toThrow("too large");
 	});
 });

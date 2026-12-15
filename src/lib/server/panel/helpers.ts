@@ -1,6 +1,5 @@
-import { Buffer } from "node:buffer";
 import { AdapterError, errorForStatus } from "#lib/adapter/sdk.ts";
-import { fetchWithTimeout } from "#lib/http.ts";
+import { fetchWithTimeout, readResponseBytesCapped } from "#lib/http.ts";
 
 export const parentPath = (path: string): string => {
 	const trimmed = path.replace(/\/+$/, "");
@@ -38,32 +37,5 @@ export async function fetchBytesCapped(
 			"VALIDATION"
 		);
 
-	const declaredLength = Number(download.headers.get("content-length") ?? 0);
-	if (declaredLength > maxBytes) {
-		throw tooLarge();
-	}
-
-	const reader = download.body?.getReader();
-	if (!reader) {
-		const body = await download.arrayBuffer();
-		if (body.byteLength > maxBytes) {
-			throw tooLarge();
-		}
-		return new Uint8Array(body);
-	}
-
-	const chunks: Uint8Array[] = [];
-	let total = 0;
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		total += value.byteLength;
-		if (total > maxBytes) {
-			await reader.cancel().catch(() => undefined);
-			throw tooLarge();
-		}
-		chunks.push(value);
-	}
-
-	return new Uint8Array(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))));
+	return readResponseBytesCapped(download, maxBytes, tooLarge);
 }

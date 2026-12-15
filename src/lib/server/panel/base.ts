@@ -1,4 +1,8 @@
-import { FetchTimeoutError, fetchWithTimeout } from '#lib/http.ts';
+import {
+	FetchTimeoutError,
+	fetchWithTimeout,
+	readResponseTextCapped as readTextResponseCapped,
+} from '#lib/http.ts';
 import { ADAPTER_CONTRACT_VERSION, AdapterError, errorForStatus, type Activity, type AdapterCapabilities, type Allocation, type Backup, type ConsoleLine, type CreateBackup, type CreateDatabase, type CreateSchedule, type CreateServer, type CreateSubuser, type Database, type FileEntry, type FileSystem, type Node, type PanelActionRequest, type PanelActionResult, type PanelBlueprint, type PanelPrompt, type PanelScope, type PermissionGroup, type ResourceHistoryPoint, type ResourceUsage, type Schedule, type Server, type Software, type SoftwareGroup, type SoftwareVariable, type Startup, type Subuser, type UpdateNode, type UpdateSchedule, type UpdateServer, type UpdateStartup, type UpdateSubuser, type UploadFile, type User, type WebsocketCredentials } from '#lib/adapter/sdk.ts';
 
 const MAX_READ_FILE_BYTES = 10 * 1024 * 1024;
@@ -82,35 +86,9 @@ export abstract class Adapter {
 	}
 
 	protected async readResponseTextCapped(response: Response): Promise<string> {
-		const declared = Number(response.headers.get('content-length') ?? 0);
-		if (declared > MAX_READ_FILE_BYTES) {
-			throw new AdapterError(READ_TOO_LARGE_MESSAGE, 'VALIDATION');
-		}
-
-		const reader = response.body?.getReader();
-		if (!reader) {
-			const text = await response.text();
-			if (new TextEncoder().encode(text).byteLength > MAX_READ_FILE_BYTES) {
-				throw new AdapterError(READ_TOO_LARGE_MESSAGE, 'VALIDATION');
-			}
-			return text;
-		}
-
-		const decoder = new TextDecoder();
-		const chunks: string[] = [];
-		let total = 0;
-		for (;;) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			total += value.byteLength;
-			if (total > MAX_READ_FILE_BYTES) {
-				await reader.cancel().catch(() => undefined);
-				throw new AdapterError(READ_TOO_LARGE_MESSAGE, 'VALIDATION');
-			}
-			chunks.push(decoder.decode(value, { stream: true }));
-		}
-		chunks.push(decoder.decode());
-		return chunks.join('');
+		return readTextResponseCapped(response, MAX_READ_FILE_BYTES, () =>
+			new AdapterError(READ_TOO_LARGE_MESSAGE, 'VALIDATION'),
+		);
 	}
 
 	protected async fetchPanel(
