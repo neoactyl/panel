@@ -4,7 +4,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import { evaluateAfkBeat, type AfkActivity } from './eligibility.ts';
 import type { AfkConfig } from './config.ts';
-import type { AfkState } from './service.ts';
+import type { AfkIngestInput, AfkIngestKind, AfkIngestResult, AfkState } from './service.ts';
 import {
 	AFK_WS_PATH,
 	hashClientAddress,
@@ -21,16 +21,6 @@ export type AfkGatewayOptions = {
 	/** Browser origins allowed to open the socket. */
 	allowedOrigins?: string[];
 	path?: string;
-};
-
-type IngestKind = 'start' | 'beat' | 'challenge-pass' | 'challenge-fail' | 'flag' | 'end';
-
-type IngestResponse = {
-	state: AfkState;
-	config: AfkConfig;
-	awarded: number;
-	payoutMinutes: number;
-	capped: boolean;
 };
 
 type ChallengeOption = {
@@ -328,13 +318,13 @@ const clientUserAgent = (request: IncomingMessage) =>
 const postIngest = async (
 	options: AfkGatewayOptions,
 	connection: Pick<Connection, 'userId' | 'sessionId' | 'ip' | 'userAgent'>,
-	kind: IngestKind,
+	kind: AfkIngestKind,
 	seq: number,
 	seconds = 0,
 	meta?: Record<string, unknown>,
-): Promise<IngestResponse> => {
+): Promise<AfkIngestResult> => {
 	const includeClient = kind === 'start' || kind === 'end';
-	const body = JSON.stringify({
+	const input: AfkIngestInput = {
 		userId: connection.userId,
 		sessionId: connection.sessionId,
 		seq,
@@ -342,7 +332,8 @@ const postIngest = async (
 		seconds,
 		...(includeClient ? { ip: connection.ip, userAgent: connection.userAgent } : {}),
 		...(meta ? { meta } : {}),
-	});
+	};
+	const body = JSON.stringify(input);
 
 	let lastError: unknown;
 
@@ -363,10 +354,10 @@ const postIngest = async (
 			});
 
 			const rawBody = await response.text();
-			let payload: IngestResponse | null = null;
+			let payload: AfkIngestResult | null = null;
 
 			try {
-				payload = rawBody ? (JSON.parse(rawBody) as IngestResponse) : null;
+				payload = rawBody ? (JSON.parse(rawBody) as AfkIngestResult) : null;
 			} catch {
 				payload = null;
 			}
@@ -505,7 +496,7 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 		}
 	}, 60_000);
 
-	const updateConnectionFromResponse = (connection: Connection, response: IngestResponse) => {
+	const updateConnectionFromResponse = (connection: Connection, response: AfkIngestResult) => {
 		connection.config = response.config;
 		connection.state = response.state;
 		connection.cooldownUntil = response.state.cooldownUntil ? Date.parse(response.state.cooldownUntil) : 0;
