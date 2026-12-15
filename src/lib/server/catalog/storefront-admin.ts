@@ -3,6 +3,7 @@ import { getAdapter } from '#lib/server/panel/adapter.ts';
 import { db } from '#lib/server/db/index.ts';
 import { storefrontItem, storefrontRedemption } from '#lib/server/db/ops.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
+import type { StorefrontItemFields } from '#lib/schemas.ts';
 
 const SUCCESS_MODES = ['console', 'redirect', 'message'] as const;
 type SuccessMode = (typeof SUCCESS_MODES)[number];
@@ -45,6 +46,63 @@ export type StorefrontItemValues = {
 	successUrl: string;
 	successMessage: string;
 	sortOrder: number;
+};
+
+const parseOptionalId = (raw: string): number | null | undefined => {
+	if (!raw) return null;
+	const parsed = Number(raw);
+	return Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined;
+};
+
+export type StorefrontItemFormResult = { values: StorefrontItemValues } | { error: string };
+
+export const storefrontItemValuesFromForm = (
+	data: StorefrontItemFields
+): StorefrontItemFormResult => {
+	const kind = data.kind;
+
+	if (kind === 'server' && (data.cpu ?? 0) < 1) {
+		return { error: 'CPU, memory, and disk must be at least 1 for full servers.' };
+	}
+
+	const total = (data.cpu ?? 0) + (data.memory ?? 0) + (data.disk ?? 0);
+	if (kind === 'resource' && total <= 0) {
+		return { error: 'Resource upgrades need at least one non-zero resource.' };
+	}
+
+	const softwareGroup = kind === 'server' ? parseOptionalId(data.softwareGroup) : null;
+	const software = kind === 'server' ? parseOptionalId(data.software) : null;
+
+	if (softwareGroup === undefined || software === undefined) {
+		return { error: 'Software selections must be valid catalog IDs.' };
+	}
+
+	return {
+		values: {
+			name: data.name,
+			description: data.description,
+			icon: data.icon,
+			kind,
+			enabled: data.enabled,
+			oncePerUser: data.oncePerUser,
+			price: data.price,
+			renewalPrice: kind === 'server' ? data.renewalPrice : 0,
+			durationDays: data.durationDays,
+			renewable: kind === 'server' ? data.renewable : false,
+			stackable: data.stackable,
+			removable: kind === 'server' ? data.removable : false,
+			cpu: data.cpu ?? 0,
+			memory: data.memory ?? 0,
+			disk: data.disk ?? 0,
+			node: kind === 'server' ? data.node : '',
+			softwareGroup,
+			software,
+			successMode: data.successMode,
+			successUrl: data.successUrl,
+			successMessage: data.successMessage,
+			sortOrder: data.sortOrder
+		}
+	};
 };
 
 export const loadStorefrontCatalog = async (): Promise<{
