@@ -159,6 +159,7 @@ const defaults: Record<SettingKey, string> = { ...SETTING_DEFAULTS };
 let cache: Record<string, string> = { ...defaults };
 let loaded = false;
 let loadFailureLogged = false;
+let preLoadReadLogged = false;
 let loadingSettings: Promise<void> | undefined;
 let lastLoadedAt = 0;
 let lastLoadFailedAt = 0;
@@ -339,7 +340,17 @@ export const loadSettings = async (force = false) => {
 	return loadingSettings;
 };
 
-export const getSetting = (key: SettingKey): string => cache[key] ?? defaults[key] ?? '';
+export const getSetting = (key: SettingKey): string => {
+	if (!loaded && !preLoadReadLogged) {
+		preLoadReadLogged = true;
+		console.warn(
+			`[settings] "${key}" was read before loadSettings() completed; returning the built-in default. ` +
+				'Await loadSettings() during boot before reading settings.',
+		);
+	}
+
+	return cache[key] ?? defaults[key] ?? '';
+};
 
 export const getNumber = (key: SettingKey): number => {
 	const value = Number(getSetting(key));
