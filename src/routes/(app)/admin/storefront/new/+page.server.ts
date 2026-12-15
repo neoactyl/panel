@@ -32,7 +32,7 @@ export const actions: Actions = {
 	save: async ({ locals, request }) => {
 		const form = await superValidate(request, zod4(storefrontItemSchema), { id: 'item' });
 
-		const denied = adminFormFailure(form, locals);
+		const denied = await adminFormFailure(form, locals);
 		if (denied) return denied;
 
 		if (!form.valid) {

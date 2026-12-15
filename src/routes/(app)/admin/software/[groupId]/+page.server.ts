@@ -43,7 +43,7 @@ export const actions: Actions = {
 		const fd = await request.formData();
 		const form = await superValidate(fd, zod4(softwarePolicySchema), { id: 'policy' });
 
-		const denied = adminFormFailure(form, locals);
+		const denied = await adminFormFailure(form, locals);
 		if (denied) return denied;
 
 		const groupId = toInt(params.groupId);
@@ -96,7 +96,7 @@ export const actions: Actions = {
 	reset: async ({ locals, params, request }) => {
 		const form = await superValidate(request, zod4(emptySchema), { id: 'reset' });
 
-		const denied = adminFormFailure(form, locals);
+		const denied = await adminFormFailure(form, locals);
 		if (denied) return denied;
 
 		const groupId = toInt(params.groupId);

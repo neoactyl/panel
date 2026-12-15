@@ -72,7 +72,7 @@ export const actions: Actions = {
 	save: async ({ locals, params, request }) => {
 		const form = await superValidate(request, zod4(userQuotaSchema), { id: 'quota' });
 
-		const denied = adminFormFailure(form, locals);
+		const denied = await adminFormFailure(form, locals);
 		if (denied) return denied;
 
 		if (!form.valid) {
@@ -117,7 +117,7 @@ export const actions: Actions = {
 	reset: async ({ locals, params, request }) => {
 		const form = await superValidate(request, zod4(userQuotaSchema), { id: 'quota' });
 
-		const denied = adminFormFailure(form, locals);
+		const denied = await adminFormFailure(form, locals);
 		if (denied) return denied;
 
 		const target = await db
@@ -150,7 +150,7 @@ export const actions: Actions = {
 	grant: async ({ locals, params, request }) => {
 		const form = await superValidate(request, zod4(grantSchema), { id: 'grant' });
 
-		const denied = adminFormFailure(form, locals);
+		const denied = await adminFormFailure(form, locals);
 		if (denied) return denied;
 
 		if (!form.valid) {
