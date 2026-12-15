@@ -1,4 +1,5 @@
 import { getAuth, type AuthApi } from '#lib/server/auth/auth.ts';
+import { AdapterError } from '#lib/adapter/sdk.ts';
 import {
 	PanelAuthError,
 	getPanelAccountOwner,
@@ -23,7 +24,7 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { superValidate, message } from 'sveltekit-superforms/server';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	if (locals.session) {
 		redirect(302, '/');
 	}
@@ -31,6 +32,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		legal: getLegalLinks(),
 		legalRequired: legalAgreementRequired(),
+		resetSuccess: url?.searchParams.get('reset') === '1',
 		loginForm: await superValidate(zod4(loginSchema), { id: 'login' }),
 		discordForm: await superValidate(zod4(emptySchema), { id: 'discord' })
 	};
@@ -89,7 +91,16 @@ export const actions: Actions = {
 					}
 				}
 			} catch (cause) {
-				if (!(cause instanceof PanelAuthError)) throw cause;
+				// Linking is best-effort: sign-in already succeeded, so a panel
+				// outage or an unconfigured adapter must never fail the login
+				// (previously this surfaced as a generic 500 + error_log row).
+				if (cause instanceof PanelAuthError) {
+					// expected when the panel rejects/does not support linking
+				} else if (cause instanceof AdapterError) {
+					console.error('Panel account auto-link skipped:', cause.message);
+				} else {
+					throw cause;
+				}
 			}
 		}
 

@@ -131,7 +131,7 @@ ${button('Reset password', 'resetUrl')}
 ${fallbackLink('resetUrl')}`,
 		variables: [
 			...commonVariables,
-			{ key: 'resetUrl', description: 'One-time password reset link', sample: 'https://panel.example.com/api/auth/reset-password?token=...' },
+			{ key: 'resetUrl', description: 'One-time password reset link', sample: 'https://panel.example.com/auth/reset-password?token=...' },
 			{ key: 'expiresIn', description: 'How long the link is valid', sample: '1 hour' }
 		]
 	},

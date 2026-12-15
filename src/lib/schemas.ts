@@ -9,6 +9,24 @@ export const loginSchema = z.object({
 	password: z.string().min(1, 'Password is required.'),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.email("Enter a valid email address."),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().min(1, "This reset link is invalid. Request a new one."),
+    newPassword: z
+      .string()
+      .min(8, "New password must be at least 8 characters.")
+      .max(128, "New password must be 128 characters or fewer."),
+    confirmPassword: z.string().min(1, "Please confirm your new password."),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match.",
+  });
+
 export const registerSchema = z
 	.object({
 		name: z.string().trim().min(1, 'Name is required.').max(100, 'Name must be 100 characters or fewer.'),

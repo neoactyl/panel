@@ -2,6 +2,7 @@
 	import logo from '#lib/assets/logo.svg';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import { Select } from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
@@ -13,6 +14,12 @@
 
 	const setup = superForm(untrack(() => data.setupForm), { id: 'setup' });
 	const { form, enhance, message: formMessage } = setup;
+
+	// The adapter list is filtered server-side (no mock in production unless
+	// opted in) and defaults to a real adapter there.
+	const selectedDefinition = $derived(
+		data.adapters.find((adapter) => adapter.id === $form.adapter)
+	);
 </script>
 
 <svelte:head>
@@ -95,6 +102,65 @@
 							/>
 						</div>
 					</div>
+					<div class="mt-4 grid gap-4 sm:grid-cols-2">
+						<div>
+							<Label for="adapter" class="mb-1.5 text-[11px] tracking-wider text-white/50">Panel adapter</Label>
+							<Select id="adapter" name="adapter" bind:value={$form.adapter}>
+								{#each data.adapters as adapter}
+									<option value={adapter.id}>{adapter.label}</option>
+								{/each}
+							</Select>
+							{#if selectedDefinition}
+								<p class="mt-1.5 text-xs text-white/40">{selectedDefinition.description}</p>
+							{/if}
+							{#if !data.mockAllowed}
+								<p class="mt-1 text-xs text-white/35">The Mock demo adapter is disabled in production.</p>
+							{/if}
+						</div>
+						<div>
+							<Label for="panelUrl" class="mb-1.5 text-[11px] tracking-wider text-white/50">Panel URL</Label>
+							<Input
+								id="panelUrl"
+								name="panelUrl"
+								class="py-2.5"
+								bind:value={$form.panelUrl}
+								placeholder="https://panel.example.com"
+								required={selectedDefinition?.requiresUrl ?? false}
+							/>
+							<p class="mt-1.5 text-xs text-white/40">
+								Required for Calagopus and Pterodactyl (https, or http on localhost).
+							</p>
+						</div>
+					</div>
+					<div class="mt-4">
+						<Label for="panelToken" class="mb-1.5 text-[11px] tracking-wider text-white/50">Panel API token</Label>
+						<Input
+							id="panelToken"
+							name="panelToken"
+							type="password"
+							class="py-2.5"
+							autocomplete="off"
+							placeholder="Required for Calagopus and Pterodactyl"
+							required={selectedDefinition?.requiresToken ?? false}
+							bind:value={$form.panelToken}
+						/>
+					</div>
+					{#if selectedDefinition?.requiresClientToken}
+						<div class="mt-4">
+							<Label for="panelClientToken" class="mb-1.5 text-[11px] tracking-wider text-white/50">
+								Panel client API token (Pterodactyl)
+							</Label>
+							<Input
+								id="panelClientToken"
+								name="panelClientToken"
+								type="password"
+								class="py-2.5"
+								autocomplete="off"
+								placeholder="Optional; enables console, files, power and other server features"
+								bind:value={$form.panelClientToken}
+							/>
+						</div>
+					{/if}
 				</div>
 
 				<Button

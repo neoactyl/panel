@@ -53,7 +53,17 @@
 		'flex items-center justify-between gap-4 border border-white/10 bg-[#121212] px-3 py-2.5';
 	const checked = (key: string) => data.current[key] === 'true';
 
-	let selectedAdapter = $state(untrack(() => data.current['panel.adapter'] ?? ''));
+	// Fall back to the first available adapter when the saved one is not
+	// selectable (e.g. mock left over from an old setup in production, where
+	// it is filtered out) so saving settings repairs the configuration.
+	let selectedAdapter = $state(
+		untrack(
+			() =>
+				data.adapters.find((adapter) => adapter.id === data.current['panel.adapter'])?.id ??
+				data.adapters[0]?.id ??
+				''
+		)
+	);
 	const requiresClientToken = $derived(
 		data.adapters.find((adapter) => adapter.id === selectedAdapter)?.requiresClientToken ?? false
 	);

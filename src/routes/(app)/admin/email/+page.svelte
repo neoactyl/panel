@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { untrack } from 'svelte';
 	import IconMail from '@tabler/icons-svelte/icons/mail';
 	import IconSend from '@tabler/icons-svelte/icons/send';
 	import IconPlugConnected from '@tabler/icons-svelte/icons/plug-connected';
@@ -20,6 +21,24 @@
 	let { data, form }: PageProps = $props();
 
 	const feedback = $derived(form as { success?: string; error?: string } | null);
+
+	// Local editable copies of the SMTP/event settings. Binding straight to
+	// `data` meant a failed save re-rendered the inputs from the old load
+	// data and wiped everything the admin had just typed. The $effects only
+	// re-sync when the server actually sends new values (after a save).
+	let smtp = $state(untrack(() => ({ ...data.smtp })));
+	let smtpPassword = $state('');
+	let clearSmtpPassword = $state(false);
+	let requireVerification = $state(untrack(() => data.requireEmailVerification));
+	let events = $state(untrack(() => data.events.map((event) => ({ ...event }))));
+
+	$effect(() => {
+		smtp = { ...data.smtp };
+		requireVerification = data.requireEmailVerification;
+	});
+	$effect(() => {
+		events = data.events.map((event) => ({ ...event }));
+	});
 
 	const label = 'mb-1.5 block text-[11px] font-semibold tracking-wider text-white/50 uppercase';
 	const sectionTitle = 'flex items-center gap-2 text-sm font-bold text-white';
@@ -65,12 +84,6 @@
 						{data.smtp.configured ? `Connected as ${data.smtp.fromEmail}` : 'Email delivery is not configured yet.'}
 					</p>
 				</div>
-				<form method="POST" action="?/verify" use:enhance>
-					<Button variant="outline" size="sm" type="submit" class={secondaryButton}>
-						<IconPlugConnected class="h-3.5 w-3.5" />
-						Test connection
-					</Button>
-				</form>
 			</div>
 
 			<form method="POST" action="?/saveSmtp" use:enhance class="mt-5 space-y-4">
@@ -86,19 +99,20 @@
 					<Input
 						type="checkbox"
 						name="smtp.enabled"
+						value="true"
 						class="h-4 w-4 accent-indigo-500 border-0 bg-transparent p-0"
-						checked={data.smtp.enabled}
+						bind:checked={smtp.enabled}
 					/>
 				</Label>
 
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div>
 						<Label class="mb-1.5 text-white/50" for="smtp.host">SMTP host</Label>
-						<Input id="smtp.host" name="smtp.host" value={data.smtp.host} placeholder="smtp.example.com" />
+						<Input id="smtp.host" name="smtp.host" bind:value={smtp.host} placeholder="smtp.example.com" />
 					</div>
 					<div>
 						<Label class="mb-1.5 text-white/50" for="smtp.port">Port</Label>
-						<Input id="smtp.port" name="smtp.port" type="number" min={1} max={65535} value={data.smtp.port} />
+						<Input id="smtp.port" name="smtp.port" type="number" min={1} max={65535} bind:value={smtp.port} />
 					</div>
 				</div>
 
@@ -113,8 +127,9 @@
 						<Input
 							type="checkbox"
 							name="smtp.secure"
+							value="true"
 							class="h-4 w-4 accent-indigo-500 border-0 bg-transparent p-0"
-							checked={data.smtp.secure}
+							bind:checked={smtp.secure}
 						/>
 					</Label>
 					<Label
@@ -129,8 +144,9 @@
 						<Input
 							type="checkbox"
 							name="smtp.requireTls"
+							value="true"
 							class="h-4 w-4 accent-indigo-500 border-0 bg-transparent p-0"
-							checked={data.smtp.requireTls}
+							bind:checked={smtp.requireTls}
 						/>
 					</Label>
 					<Label
@@ -145,8 +161,9 @@
 						<Input
 							type="checkbox"
 							name="smtp.ignoreTls"
+							value="true"
 							class="h-4 w-4 accent-indigo-500 border-0 bg-transparent p-0"
-							checked={data.smtp.ignoreTls}
+							bind:checked={smtp.ignoreTls}
 						/>
 					</Label>
 				</div>
@@ -154,7 +171,7 @@
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div>
 						<Label class="mb-1.5 text-white/50" for="smtp.user">Username</Label>
-						<Input id="smtp.user" name="smtp.user" value={data.smtp.user} autocomplete="off" placeholder="Optional" />
+						<Input id="smtp.user" name="smtp.user" bind:value={smtp.user} autocomplete="off" placeholder="Optional" />
 					</div>
 					<div>
 						<Label class="mb-1.5 text-white/50" for="smtp.password">Password</Label>
@@ -163,6 +180,7 @@
 							name="smtp.password"
 							type="password"
 							autocomplete="new-password"
+							bind:value={smtpPassword}
 							placeholder={data.smtp.passwordSet ? 'Stored — leave blank to keep it' : 'Optional'}
 						/>
 						{#if data.smtp.passwordSet}
@@ -170,7 +188,9 @@
 								<Input
 									type="checkbox"
 									name="clearSmtpPassword"
+									value="true"
 									class="h-4 w-4 accent-indigo-500 border-0 bg-transparent p-0"
+									bind:checked={clearSmtpPassword}
 								/>
 								Remove the stored password
 							</Label>
@@ -185,7 +205,7 @@
 							id="smtp.fromEmail"
 							name="smtp.fromEmail"
 							type="email"
-							value={data.smtp.fromEmail}
+							bind:value={smtp.fromEmail}
 							placeholder="no-reply@example.com"
 						/>
 					</div>
@@ -194,7 +214,7 @@
 						<Input
 							id="smtp.fromName"
 							name="smtp.fromName"
-							value={data.smtp.fromName}
+							bind:value={smtp.fromName}
 							placeholder={data.branding.name}
 						/>
 					</div>
@@ -207,7 +227,7 @@
 							id="smtp.replyTo"
 							name="smtp.replyTo"
 							type="email"
-							value={data.smtp.replyTo}
+							bind:value={smtp.replyTo}
 							placeholder="Optional"
 						/>
 					</div>
@@ -223,21 +243,37 @@
 						<Input
 							type="checkbox"
 							name="auth.requireEmailVerification"
+							value="true"
 							class="h-4 w-4 accent-indigo-500 border-0 bg-transparent p-0"
-							checked={data.requireEmailVerification}
+							bind:checked={requireVerification}
 						/>
 					</Label>
 				</div>
 
-				<Button
-					variant="default"
-					size="default"
-					type="submit"
-					class="flex items-center gap-2 bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400"
-				>
-					<IconCheck class="h-4 w-4" />
-					Save SMTP settings
-				</Button>
+				<div class="flex flex-wrap items-center gap-2">
+					<Button
+						variant="default"
+						size="default"
+						type="submit"
+						class="flex items-center gap-2 bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400"
+					>
+						<IconCheck class="h-4 w-4" />
+						Save SMTP settings
+					</Button>
+					<Button
+						variant="outline"
+						size="default"
+						type="submit"
+						formaction="?/verify"
+						class={secondaryButton}
+					>
+						<IconPlugConnected class="h-3.5 w-3.5" />
+						Test connection
+					</Button>
+					<span class="text-[11px] text-white/35">
+						Test connection checks the values above without saving them.
+					</span>
+				</div>
 			</form>
 		</Card.Content>
 	</Card.Root>
@@ -251,7 +287,7 @@
 
 			<form method="POST" action="?/saveEvents" use:enhance class="mt-5 space-y-3">
 				<div class="grid gap-2 sm:grid-cols-2">
-					{#each data.events as event (event.key)}
+					{#each events as event (event.key)}
 						<Label
 							class="flex items-start justify-between gap-4 border border-white/10 bg-[#121212] px-3 py-2.5 font-normal normal-case tracking-normal"
 						>
@@ -264,8 +300,9 @@
 							<Input
 								type="checkbox"
 								name={event.key}
+								value="true"
 								class="h-4 w-4 accent-indigo-500 border-0 bg-transparent p-0"
-								checked={event.enabled}
+								bind:checked={event.enabled}
 							/>
 						</Label>
 					{/each}

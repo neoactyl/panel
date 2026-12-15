@@ -97,7 +97,9 @@ These are read by the production Node server or by `@sveltejs/adapter-node`:
 | `PROTOCOL_HEADER` | Header containing the original protocol, for example `X-Forwarded-Proto`.                         |
 | `HOST_HEADER`     | Header containing the original host, for example `X-Forwarded-Host`.                              |
 
-Set the proxy variables when TLS terminates at a reverse proxy. Otherwise rate limiting may see the proxy's address and generated URLs may use the wrong scheme.
+Set the proxy variables when TLS terminates at a reverse proxy. Otherwise rate limiting may see the proxy's address and generated URLs may use the wrong scheme. `server.ts` defaults `PROTOCOL_HEADER` to `X-Forwarded-Proto` and `HOST_HEADER` to `X-Forwarded-Host`; without them adapter-node assumes `https://<host>`, and SvelteKit then rejects every browser form POST on a plain-HTTP deployment as cross-site.
+
+`ORIGIN` (or `BETTER_AUTH_URL`) must be the exact public URL users open in the browser. When it is present at build time it is also baked in as the app's canonical origin for CSRF checks; a mismatch between that origin and the browser URL makes form submissions (including SMTP saving) fail with a 403.
 
 ## Panel settings
 
@@ -125,7 +127,8 @@ Discord panel-management commands (`/invites-admin`, `/panel-stats`, `/panel-use
 Outgoing email is configured from `/admin/email`. The SMTP password is stored as an encrypted secret, and the rest of the connection details live in the normal settings table.
 
 - Enable **outgoing email** after entering the host, port, sender address and credentials.
-- Use **Test connection** to verify the SMTP handshake, then **Send a test** to check delivery.
+- Use **Test connection** (inside the SMTP form) to verify the handshake against the values as typed, saved or not, then **Save SMTP settings**, then **Send a test** to check delivery.
+- Password reset: the login page links to `/auth/forgot-password`, which emails a one-time link to `/auth/reset-password` (valid for one hour). It needs SMTP enabled here and the **Password reset** event turned on; otherwise the form says so instead of pretending mail was sent. `ORIGIN`/`BETTER_AUTH_URL` must be the public panel URL or the emailed link will point at the wrong host.
 - Pick which events send email: verification, password reset, server expiring, suspension, deletion warning, deletion, renewal failure, renewal, successful top-up, gifts, vouchers, referrals and Discord rewards. In-app notifications are always recorded even when the matching email is turned off.
 - **Require verified email** additionally blocks sign-in until the address is confirmed. Verification emails are always sent while this is enabled, even if the optional verification event is off.
 - Every message uses the editable **Base layout** plus a per-event subject and HTML body. Placeholders such as `{{userName}}`, `{{actionUrl}}` and `{{serverId}}` are listed in the editor; `{{content}}` in the layout is replaced with the message body. **Restore default** brings back the built-in template.

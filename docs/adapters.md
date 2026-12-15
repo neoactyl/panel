@@ -10,7 +10,7 @@ Adapters let Neoactyl manage servers on different hosting backends without tying
 | Calagopus   | `src/lib/server/panel/calagopus.ts`   | Connects to a Calagopus panel using a URL and API token.                                       |
 | Pterodactyl | `src/lib/server/panel/pterodactyl.ts` | Connects to a Pterodactyl panel using an Application API key and an optional Client API key.    |
 
-If the configured adapter is Calagopus or Pterodactyl but the URL or token is missing, Neoactyl falls back to Mock.
+If the configured adapter is Calagopus or Pterodactyl but the URL or token is missing, `panelAdapterConfigError()` reports the exact missing piece and `getAdapter()` fails closed — there is no silent fallback to Mock (Mock is also disabled in production unless `NEOACTYL_ALLOW_MOCK=1`). Login and the dashboard degrade gracefully to a “panel not configured” notice so an administrator can still sign in and fix it in Admin → Settings.
 
 Pterodactyl exposes two separate APIs. The Application API key (the panel token) is used for server management, nodes, nests and eggs. The optional Client API key enables console streaming, power actions, files, backups, databases, schedules, startup variables, subusers and allocations for servers that key can access.
 
@@ -19,17 +19,12 @@ Pterodactyl exposes two separate APIs. The Application API key (the panel token)
 `getAdapter()` in `src/lib/server/panel/guarded-adapter.ts` reads the panel settings and asks the registry for the matching adapter definition:
 
 ```ts
-const { adapter: kind, url, token, clientToken } = getPanelConfig();
-const definition = findPanelAdapter(kind);
+const configError = panelAdapterConfigError();
+if (configError) throw configError; // unknown adapter, missing URL/token, or mock in production
 
-adapter = createPanelAdapter(
-  definition &&
-    (!definition.requiresUrl || Boolean(url)) &&
-    (!definition.requiresToken || Boolean(token))
-    ? definition.id
-    : DEFAULT_PANEL_ADAPTER,
-  { url, token, clientToken }
-);
+const { adapter: kind, url, token, clientToken } = getPanelConfig();
+const definition = findPanelAdapter(kind)!;
+adapter = createPanelAdapter(definition.id, { url, token, clientToken });
 ```
 
 `createPanelAdapter()` in `src/lib/server/panel/create-panel-adapter.ts` maps the selected id to its class.

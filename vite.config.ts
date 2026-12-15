@@ -26,12 +26,24 @@ const lifecyclePlugin: Plugin = {
   },
 };
 
+// Canonical public origin, baked in at build time when ORIGIN/BETTER_AUTH_URL
+// is present in the environment. adapter-node otherwise derives the request
+// origin as https://<host>, which makes SvelteKit reject form POSTs from
+// http:// browsers as cross-site (§server.ts). The loopback origins cover the
+// documented local Docker default (http://localhost:3000).
+const configOrigin = process.env.ORIGIN || process.env.BETTER_AUTH_URL || undefined;
+const trustedOrigins = [
+  ...new Set([configOrigin, "http://localhost:3000", "http://127.0.0.1:3000"].filter(Boolean) as string[]),
+];
+
 export default defineConfig({
   plugins: [
     tailwindcss(),
     afkWebSocketPlugin(),
     lifecyclePlugin,
     sveltekit({
+      ...(configOrigin ? { paths: { origin: configOrigin } } : {}),
+      csrf: { trustedOrigins },
       compilerOptions: {
         // Force runes mode for the project, except for libraries. Can be removed in svelte 6.
         runes: ({ filename }) =>

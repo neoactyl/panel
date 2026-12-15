@@ -6,6 +6,15 @@ import { attachAfkWhenListening } from './src/lib/server/afk/attach.ts';
 // unless the operator has configured one explicitly.
 process.env.BODY_SIZE_LIMIT ??= '512M';
 
+// adapter-node derives the request origin from PROTOCOL_HEADER/HOST_HEADER
+// and falls back to `https://<host>` when they are unset. The fallback makes
+// SvelteKit's CSRF check reject every form POST on plain-HTTP deployments
+// (browser Origin is http://…), so SMTP and admin settings appear to reset.
+// Default to the standard forwarded headers; direct requests without them
+// still fall back to the Host header for the hostname.
+process.env.PROTOCOL_HEADER ??= 'x-forwarded-proto';
+process.env.HOST_HEADER ??= 'x-forwarded-host';
+
 /**
  * Production entry point.
  *

@@ -70,7 +70,7 @@ Settings are stored in the database, so changing `.env` is not required for norm
 | Mock      | UI development, demos, and testing without a real backend. Data is simulated. |
 | Calagopus | A real game hosting deployment. Requires a panel URL and an API token.         |
 
-You can switch the adapter later from the admin settings. If Calagopus is selected without a valid URL and token, Neoactyl falls back to Mock.
+You can switch the adapter later from the admin settings. Setup asks you to choose an adapter and enter its panel URL and API token; in production the Mock adapter is not offered (set `NEOACTYL_ALLOW_MOCK=1` only for an explicit demo). If the selected adapter has no URL or token configured, Neoactyl fails closed with a clear “not configured” message instead of silently falling back to Mock — sign-in still works, and an administrator fixes it under **Admin → Settings → Panel connection**.
 
 ## Common commands
 

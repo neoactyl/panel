@@ -105,6 +105,19 @@ const releaseSendSlot = () => {
 	sendWaiters.shift()?.();
 };
 
+const createTransporter = (config: SmtpConfig): Transporter =>
+	createTransport({
+		host: config.host,
+		port: config.port,
+		secure: config.secure,
+		requireTLS: config.requireTls,
+		ignoreTLS: config.ignoreTls,
+		auth: config.user ? { user: config.user, pass: config.password } : undefined,
+		connectionTimeout: SMTP_TIMEOUT_MS,
+		greetingTimeout: SMTP_TIMEOUT_MS,
+		socketTimeout: SMTP_TIMEOUT_MS,
+	});
+
 const getTransport = () => {
 	const config = getSmtpConfig();
 	if (!config.configured) return null;
@@ -125,20 +138,7 @@ const getTransport = () => {
 
 	if (cachedTransport?.key !== key) {
 		closeTransport(cachedTransport);
-		cachedTransport = {
-			key,
-			transporter: createTransport({
-				host: config.host,
-				port: config.port,
-				secure: config.secure,
-				requireTLS: config.requireTls,
-				ignoreTLS: config.ignoreTls,
-				auth: config.user ? { user: config.user, pass: config.password } : undefined,
-				connectionTimeout: SMTP_TIMEOUT_MS,
-				greetingTimeout: SMTP_TIMEOUT_MS,
-				socketTimeout: SMTP_TIMEOUT_MS,
-			}),
-		};
+		cachedTransport = { key, transporter: createTransporter(config) };
 	}
 
 	return cachedTransport.transporter;
@@ -222,7 +222,10 @@ export const sendRawEmail = async ({ to, subject, html, text }: SendRawInput): P
 		console.error(`Unable to send email to ${to}.`, cause);
 		return {
 			sent: false,
-			reason: 'The SMTP server could not be reached or rejected the message.',
+			reason:
+				'The SMTP server could not be reached or rejected the message' +
+				describeSmtpError(cause) +
+				'.',
 		};
 	} finally {
 		releaseSendSlot();
@@ -377,16 +380,36 @@ export const sendTestEmail = async (to: string, templateKey?: string) => {
 	return sendRawEmail({ to, subject, html });
 };
 
-export const verifySmtpConnection = async (): Promise<EmailSendResult> => {
-	const config = getSmtpConfig();
-	if (!config.configured) {
+const describeSmtpError = (cause: unknown): string => {
+	const code =
+		cause && typeof cause === 'object' && 'code' in cause
+			? String((cause as { code?: unknown }).code ?? '')
+			: '';
+	const message = cause instanceof Error ? cause.message.replace(/[\r\n]+/g, ' ').trim() : '';
+	const detail = (code ? `${code}: ` : '') + message;
+	return detail ? ` (${detail.slice(0, 200)})` : '';
+};
+
+/**
+ * Verify the SMTP handshake. Pass a config built from the admin form to test
+ * values that have not been saved yet; without one, the saved settings are
+ * used and an explicit "disabled" reason is returned when email is off.
+ */
+export const verifySmtpConnection = async (override?: SmtpConfig): Promise<EmailSendResult> => {
+	const config = override ?? getSmtpConfig();
+	const configured =
+		Boolean(config.host) && Boolean(config.fromEmail) && (override ? true : config.enabled);
+	if (!configured) {
 		return {
 			sent: false,
-			reason: config.enabled ? 'Add an SMTP host and sender address first.' : 'SMTP is disabled.',
+			reason:
+				config.enabled || override
+					? 'Add an SMTP host and a valid sender address first.'
+					: 'SMTP is disabled. Enter the server details, enable outgoing email, and save — or use Test connection inside the form to check unsaved values.',
 		};
 	}
 
-	const transport = getTransport();
+	const transport = override ? createTransporter(config) : getTransport();
 	if (!transport) return { sent: false, reason: 'SMTP is disabled.' };
 
 	try {
@@ -396,8 +419,13 @@ export const verifySmtpConnection = async (): Promise<EmailSendResult> => {
 		console.error('SMTP verification failed.', cause);
 		return {
 			sent: false,
-			reason: 'The SMTP server could not be reached. Check the host, port, and TLS settings.',
+			reason:
+				'The SMTP server could not be reached or rejected the login. Check the host, port, TLS settings, username, and password' +
+				describeSmtpError(cause) +
+				'.',
 		};
+	} finally {
+		if (override) closeTransport({ transporter: transport });
 	}
 };
 

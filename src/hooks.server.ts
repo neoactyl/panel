@@ -22,6 +22,7 @@ import {
 } from "#lib/server/config/settings.ts";
 import { limiterFor } from "#lib/server/request-limiters.ts";
 import { svelteKitHandler } from "better-auth/svelte-kit";
+import { AdapterError } from "#lib/adapter/sdk.ts";
 
 const withSecurityHeaders = (response: Response, pathname = "") => {
   // Ad frames are the one response that may be embedded: they are rendered in a
@@ -231,11 +232,25 @@ export const handleError: HandleServerError = ({ kind, error, event }) => {
     "status" in error &&
     typeof error.status === "number"
       ? error.status
-      : 500;
+      : error instanceof AdapterError && typeof error.statusCode === "number"
+        ? error.statusCode
+        : 500;
   const message =
     typeof error === "object" && error !== null && "message" in error
       ? String(error.message)
       : "An unexpected error occurred.";
+
+  // Panel-adapter configuration errors (e.g. mock selected in production, or
+  // a missing panel URL/token) are operator-actionable misconfiguration, not
+  // unexpected faults. Show the explanation instead of a generic 500, and
+  // don't write an error_log row for every user request that hits it.
+  if (
+    error instanceof AdapterError &&
+    error.code === "VALIDATION" &&
+    error.statusCode === 503
+  ) {
+    return { message };
+  }
 
   if (status < 500) {
     return { message };

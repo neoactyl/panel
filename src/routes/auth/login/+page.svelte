@@ -56,6 +56,11 @@
 			<img src={data.branding.logo || logo} alt={data.branding.name} class="mx-auto h-20 w-auto" />
 			<h2 class="mt-3 text-center text-2xl font-extrabold text-white tracking-tight">Welcome Back</h2>
 			<p class="mt-1 text-center text-sm text-white/60">Sign in to your account</p>
+			{#if data.resetSuccess}
+				<p class="mt-2 text-center text-sm text-indigo-300" role="status">
+					Your password has been reset. Sign in with your new password.
+				</p>
+			{/if}
 		</div>
 		<form class="space-y-5" method="POST" action="?/login" use:enhanceLogin>
 			<div class="space-y-4">
@@ -93,6 +98,14 @@
 				{#if $loginErrors.password}
 					<p class={fieldErrorCls} role="alert">{$loginErrors.password.join(' ')}</p>
 				{/if}
+				<div class="text-right">
+					<a
+						href="/auth/forgot-password"
+						class="font-medium text-indigo-400 hover:text-indigo-300 text-sm transition duration-150 ease-in-out"
+					>
+						Forgot your password?
+					</a>
+				</div>
 			</div>
 
 			{#if $loginMessage}

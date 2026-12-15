@@ -84,7 +84,7 @@
 				title={`Welcome back${user.name ? `, ${user.name}` : ''}`}
 				description="Here is an overview of your resources."
 			>
-			{#if data.linked || !data.panelLinkAvailable}
+			{#if (data.linked || !data.panelLinkAvailable) && !data.panelConfigError}
 				<a
 					href="/server/create"
 					class="flex items-center gap-2 border border-indigo-500/40 bg-indigo-500/15 px-4 py-2 text-sm font-semibold text-indigo-200 transition duration-150 hover:bg-indigo-500/25 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -96,7 +96,22 @@
 			</PageHeader>
 		</header>
 
-		{#if data.panelLinkAvailable && !data.linked}
+		{#if data.panelConfigError}
+			<NoticeBanner
+				tone="error"
+				class="mb-8 flex flex-wrap items-center justify-between gap-3 p-4"
+			>
+				<p class="text-sm text-red-100">{data.panelConfigError}</p>
+				{#if data.isAdmin}
+					<a
+						href="/admin/settings"
+						class="border border-red-500/40 bg-red-500/15 px-3 py-1.5 text-xs font-semibold text-red-100 transition hover:bg-red-500/25"
+					>
+						Open panel settings
+					</a>
+				{/if}
+			</NoticeBanner>
+		{:else if data.panelLinkAvailable && !data.linked}
 			<NoticeBanner
 				tone="warning"
 				class="mb-8 flex flex-wrap items-center justify-between gap-3 p-4"
@@ -230,7 +245,11 @@
 			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
 				<Card.Content class="flex flex-col items-center gap-3 py-14 text-center">
 				<IconServer class="h-8 w-8 text-white/20" />
-				<p class="text-sm text-white/50">No servers yet. Create your first one to get started.</p>
+				<p class="text-sm text-white/50">
+					{data.panelConfigError
+						? 'Servers are unavailable until the panel adapter is configured above.'
+						: 'No servers yet. Create your first one to get started.'}
+				</p>
 			</Card.Content></Card.Root>
 		{/if}
 	</section>

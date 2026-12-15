@@ -22,14 +22,26 @@ export class PanelAuthError extends Error {
 	}
 }
 
-const accountCapabilities = () => getAdapter().capabilities.accounts;
+/**
+ * Adapter account capabilities, or null when no usable adapter is configured
+ * (e.g. mock selected in production). Callers must treat an unconfigured
+ * adapter as "panel accounts unavailable", never as a login failure — a
+ * missing panel configuration must not lock everyone out of Neoactyl itself.
+ */
+const accountCapabilities = () => {
+	try {
+		return getAdapter().capabilities.accounts;
+	} catch {
+		return null;
+	}
+};
 
 /**
  * Whether this adapter supports panel accounts at all. This is intentionally
  * independent of `panel.linkAccounts`: that setting only controls whether
  * accounts are linked automatically during login.
  */
-export const panelAuthEnabled = () => accountCapabilities().link;
+export const panelAuthEnabled = () => accountCapabilities()?.link ?? false;
 
 /** Whether panel accounts are linked automatically when a user signs in. */
 export const panelAutoLinkEnabled = () =>
@@ -37,7 +49,12 @@ export const panelAutoLinkEnabled = () =>
 
 export const panelAccountCreationEnabled = () => {
 	const capabilities = accountCapabilities();
-	return panelAuthEnabled() && capabilities.create && getBool('panel.createAccounts');
+	return (
+		panelAuthEnabled() &&
+		capabilities !== null &&
+		capabilities.create &&
+		getBool('panel.createAccounts')
+	);
 };
 
 const endpoint = (path: string) => {

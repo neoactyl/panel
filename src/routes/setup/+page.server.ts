@@ -3,8 +3,8 @@ import { getAuth, type AuthApi } from '#lib/server/auth/auth.ts';
 import { hasAdmin, hasAdminUncached, setUserRole } from '#lib/server/auth/admin.ts';
 import { user } from '#lib/server/db/auth.schema.ts';
 import { db } from '#lib/server/db/index.ts';
-import { resetAdapter } from '#lib/server/panel/guarded-adapter.ts';
-import { DEFAULT_PANEL_ADAPTER, findPanelAdapter } from '#lib/adapter/registry.ts';
+import { mockAdapterAllowed, resetAdapter } from '#lib/server/panel/guarded-adapter.ts';
+import { DEFAULT_PANEL_ADAPTER, PANEL_ADAPTERS, findPanelAdapter } from '#lib/adapter/registry.ts';
 import { getPanelConfig, isSecurePanelUrl, loadSettings, updateSettings } from '#lib/server/config/settings.ts';
 import { setupSchema } from '#lib/schemas.ts';
 import { firstFormError } from '#lib/server/form-error.ts';
@@ -34,8 +34,21 @@ export const load: PageServerLoad = async () => {
 	}
 
 	const panel = getPanelConfig();
+	const allowMock = mockAdapterAllowed();
+	// In production the mock adapter must never be the silent setup default:
+	// it is disabled at runtime and broke every login for fresh installs.
+	const adapters = PANEL_ADAPTERS.filter((adapter) => allowMock || adapter.id !== 'mock');
+	const currentAdapter = findPanelAdapter(panel.adapter);
+	const defaultAdapter =
+		currentAdapter && adapters.some((adapter) => adapter.id === currentAdapter.id)
+			? currentAdapter.id
+			: allowMock
+				? DEFAULT_PANEL_ADAPTER
+				: (adapters[0]?.id ?? DEFAULT_PANEL_ADAPTER);
 
 	return {
+		adapters,
+		mockAllowed: allowMock,
 		setupForm: await superValidate(
 			{
 				name: '',
@@ -45,8 +58,8 @@ export const load: PageServerLoad = async () => {
 				appName: 'Neoactyl',
 				description: '',
 				logo: '',
-				adapter: '',
-				panelUrl: '',
+				adapter: defaultAdapter,
+				panelUrl: panel.url ?? '',
 				panelToken: '',
 				panelClientToken: '',
 			},
@@ -83,8 +96,18 @@ export const actions: Actions = {
 			const appName = form.data.appName || 'Neoactyl';
 			const description = form.data.description || 'Game server management';
 			const logo = form.data.logo.trim();
-			const adapterDefinition =
-				findPanelAdapter(form.data.adapter) ?? findPanelAdapter(DEFAULT_PANEL_ADAPTER)!;
+			const submittedAdapter = findPanelAdapter(form.data.adapter);
+			if (form.data.adapter && !submittedAdapter) {
+				return message(form, 'Choose a valid panel adapter.', { status: 400 });
+			}
+			const adapterDefinition = submittedAdapter ?? findPanelAdapter(DEFAULT_PANEL_ADAPTER)!;
+			if (adapterDefinition.id === 'mock' && !mockAdapterAllowed()) {
+				return message(
+					form,
+					'The mock adapter is disabled in production. Choose Calagopus or Pterodactyl, or set NEOACTYL_ALLOW_MOCK=1 and restart only for an explicit demo.',
+					{ status: 400 },
+				);
+			}
 
 			const existing = await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1);
 

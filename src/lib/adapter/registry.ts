@@ -60,3 +60,36 @@ export const findPanelAdapter = (
 ): (typeof PANEL_ADAPTERS)[number] | undefined =>
 	PANEL_ADAPTERS.find((adapter) => adapter.id === id);
 
+/**
+ * Why the selected adapter cannot be used, or null when it can. Pure so the
+ * production-mock guard and missing-credential cases are unit-testable;
+ * `panelAdapterConfigError()` in the server adapter wraps this in an
+ * AdapterError. Never silently fall back to another adapter.
+ */
+export const describePanelAdapterConfigProblem = (input: {
+	adapterId: string;
+	url: string;
+	token: string;
+	mockAllowed: boolean;
+}): string | null => {
+	const definition = findPanelAdapter(input.adapterId);
+
+	if (!definition) {
+		return `Unknown panel adapter "${input.adapterId}". Choose Calagopus or Pterodactyl in Admin → Settings (/admin/settings) under Panel connection.`;
+	}
+
+	if (definition.requiresUrl && !input.url) {
+		return `The ${definition.label} panel URL is not configured. An administrator must set it in Admin → Settings (/admin/settings) under Panel connection.`;
+	}
+
+	if (definition.requiresToken && !input.token) {
+		return `The ${definition.label} API token is not configured. An administrator must set it in Admin → Settings (/admin/settings) under Panel connection.`;
+	}
+
+	if (definition.id === 'mock' && !input.mockAllowed) {
+		return 'The mock adapter is disabled in production, but it is the adapter selected for this panel. An administrator must choose Calagopus or Pterodactyl and set its panel URL and API token in Admin → Settings (/admin/settings) under Panel connection. (Set NEOACTYL_ALLOW_MOCK=1 only to run an explicit demo.)';
+	}
+
+	return null;
+};
+

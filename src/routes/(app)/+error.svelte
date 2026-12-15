@@ -15,6 +15,12 @@
 	const brand = $derived(
 		(page.data.branding as { name: string } | undefined) ?? { name: 'Neoactyl' }
 	);
+	// Server-provided explanation (e.g. panel adapter misconfiguration) when
+	// it differs from the generic text above — users previously only saw
+	// "Something went wrong" with no idea why.
+	const detail = $derived(
+		page.error?.message && page.error.message !== info.message ? page.error.message : null
+	);
 </script>
 
 <svelte:head>
@@ -29,6 +35,11 @@
 	<p class="mt-4 font-mono text-3xl font-extrabold text-white">{page.status}</p>
 	<h1 class="mt-2 text-base font-bold text-white">{info.title}</h1>
 	<p class="mt-1 text-sm text-white/60">{info.message}</p>
+	{#if detail}
+		<p class="mt-4 max-w-lg border border-white/10 bg-[#121212] px-3 py-2 font-mono text-xs text-white/50">
+			{detail}
+		</p>
+	{/if}
 	<a
 		href="/dashboard"
 		class="mt-6 border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/10"

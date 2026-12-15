@@ -10,7 +10,11 @@ import { assertAdapterContract, type Adapter } from './base.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { getServerBillingAccess } from '#lib/server/billing/access.ts';
 import { getPanelConfig, getSettingsVersion } from '#lib/server/config/settings.ts';
-import { DEFAULT_PANEL_ADAPTER, findPanelAdapter } from '#lib/adapter/registry.ts';
+import {
+	DEFAULT_PANEL_ADAPTER,
+	describePanelAdapterConfigProblem,
+	findPanelAdapter
+} from '#lib/adapter/registry.ts';
 import { createPanelAdapter } from './create-panel-adapter.ts';
 import {
 	deleteServerOwner,
@@ -29,34 +33,46 @@ export const resetAdapter = () => {
 	adapterSettingsVersion = -1;
 };
 
+/** The demo mock adapter is allowed everywhere except production, unless explicitly opted in. */
+export const mockAdapterAllowed = () =>
+	!(
+		process.env.NODE_ENV === 'production' &&
+		process.env.NEOACTYL_ALLOW_MOCK !== '1'
+	);
+
+/**
+ * Why the configured panel adapter cannot be used, or null when it can.
+ * This is a configuration error an administrator must fix — callers that can
+ * degrade gracefully (login auto-linking, the dashboard) should check this
+ * instead of letting getAdapter() throw mid-request.
+ */
+export const panelAdapterConfigError = (): AdapterError | null => {
+	const { adapter: kind, url, token } = getPanelConfig();
+	const problem = describePanelAdapterConfigProblem({
+		adapterId: kind,
+		url,
+		token,
+		mockAllowed: mockAdapterAllowed()
+	});
+
+	return problem ? new AdapterError(problem, 'VALIDATION', 503) : null;
+};
+
 const rawAdapter = (): Adapter => {
 	const version = getSettingsVersion();
 
 	if (!adapter || adapterSettingsVersion !== version) {
+		// Fail closed with an actionable message. Never silently substitute
+		// the mock adapter: in production that turned a missing/incorrect
+		// configuration into a generic 500 on every login.
+		const configError = panelAdapterConfigError();
+		if (configError) throw configError;
+
 		const { adapter: kind, url, token, clientToken } = getPanelConfig();
-		const definition = findPanelAdapter(kind);
-
-		const selectedId =
-			definition &&
-			(!definition.requiresUrl || Boolean(url)) &&
-			(!definition.requiresToken || Boolean(token))
-				? definition.id
-				: DEFAULT_PANEL_ADAPTER;
-
-		if (
-			selectedId === 'mock' &&
-			process.env.NODE_ENV === 'production' &&
-			process.env.NEOACTYL_ALLOW_MOCK !== '1'
-		) {
-			throw new AdapterError(
-				'The panel adapter is not configured. Finish setup or set the panel URL and API token in Admin → Settings. The mock adapter is disabled in production (set NEOACTYL_ALLOW_MOCK=1 only for an explicit demo).',
-				'VALIDATION',
-				503
-			);
-		}
+		const definition = findPanelAdapter(kind) ?? findPanelAdapter(DEFAULT_PANEL_ADAPTER)!;
 
 		adapter = assertAdapterContract(
-			createPanelAdapter(selectedId, { url, token, clientToken })
+			createPanelAdapter(definition.id, { url, token, clientToken })
 		);
 		adapterSettingsVersion = version;
 	}

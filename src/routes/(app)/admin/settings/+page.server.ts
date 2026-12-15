@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { z } from 'zod';
-import { resetAdapter } from '#lib/server/panel/guarded-adapter.ts';
+import { mockAdapterAllowed, resetAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { requireAdmin } from '#lib/server/auth/admin.ts';
 import { DEFAULT_PANEL_ADAPTER, PANEL_ADAPTERS, PANEL_ADAPTER_IDS, findPanelAdapter } from '#lib/adapter/registry.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
@@ -475,7 +475,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			label: feature.label,
 		})),
 		booleans: BOOLEAN_SETTINGS,
-		adapters: PANEL_ADAPTERS,
+		adapters: PANEL_ADAPTERS.filter((adapter) => mockAdapterAllowed() || adapter.id !== 'mock'),
 		extraSections: extraSections.map((section) => ({
 			...section,
 			fields: section.fields.map((field) => {
@@ -557,6 +557,17 @@ export const actions: Actions = {
 				{
 					status: 'error',
 					text: `A valid ${adapterDefinition.label} panel URL is required.`,
+				},
+				{ status: 400 },
+			);
+		}
+
+		if (adapterDefinition?.id === 'mock' && !mockAdapterAllowed()) {
+			return message(
+				form,
+				{
+					status: 'error',
+					text: 'The mock adapter is disabled in production. Choose Calagopus or Pterodactyl and set its panel URL and API token, or set NEOACTYL_ALLOW_MOCK=1 and restart only for an explicit demo.',
 				},
 				{ status: 400 },
 			);
