@@ -178,10 +178,19 @@ describe("Calagopus adapter operations", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input));
+        let body: unknown = null;
+        if (init?.body) {
+          const raw = String(init.body);
+          try {
+            body = JSON.parse(raw);
+          } catch {
+            body = raw;
+          }
+        }
         calls.push({
           method: init?.method ?? "GET",
           pathname: url.pathname,
-          body: init?.body ? JSON.parse(String(init.body)) : null,
+          body,
         });
         return handler(url, init);
       }),
@@ -326,5 +335,185 @@ describe("Calagopus adapter operations", () => {
         body: { timezone: "Europe/Berlin" },
       }),
     );
+  });
+
+  it("sends power actions to the client power endpoint", async () => {
+    stub(() => json({}));
+    const adapter = new Calagopus("https://panel.example.com", "token");
+
+    await adapter.startServer("srv1");
+    await adapter.stopServer("srv1");
+    await adapter.restartServer("srv1");
+    await adapter.killServer("srv1");
+
+    expect(calls.map((call) => call.body)).toEqual([
+      { action: "start" },
+      { action: "stop" },
+      { action: "restart" },
+      { action: "kill" },
+    ]);
+    expect(calls[0]).toMatchObject({
+      method: "POST",
+      pathname: "/api/client/servers/srv1/power",
+    });
+  });
+
+  it("reads and writes files through the contents endpoints", async () => {
+    stub((url) =>
+      url.pathname.endsWith("/files/contents") ? new Response("file-body") : json({}),
+    );
+    const adapter = new Calagopus("https://panel.example.com", "token");
+
+    await expect(adapter.readFile("srv1", "/home/container/notes.txt")).resolves.toBe("file-body");
+
+    await adapter.writeFile("srv1", "/home/container/notes.txt", "updated");
+    const write = calls.find((call) => call.pathname.endsWith("/files/write"));
+    expect(write?.method).toBe("POST");
+    expect(write?.body).toBe("updated");
+  });
+
+  it("returns the client download URL for a server file", async () => {
+    stub(() => json({ attributes: { url: "https://files.example.com/x" } }));
+    const adapter = new Calagopus("https://panel.example.com", "token");
+
+    await expect(
+      adapter.getFileDownloadUrl("srv1", "/home/container/notes.txt"),
+    ).resolves.toBe("https://files.example.com/x");
+  });
+
+  it("creates backups and maps database listings", async () => {
+    stub((url, init) => {
+      if (url.pathname === "/api/client/servers/srv1/backups" && init?.method === "POST") {
+        return json({
+          backup: {
+            uuid: "bak-1",
+            name: "Daily",
+            bytes: 2048,
+            is_successful: true,
+            completed: "2026-01-02T00:00:00.000Z",
+          },
+        });
+      }
+      if (url.pathname === "/api/client/servers/srv1/databases") {
+        return json({
+          databases: {
+            data: [
+              {
+                uuid: "db-1",
+                name: "srv_probe",
+                username: "u_probe",
+                host: "db.example.com",
+                port: 3307,
+              },
+            ],
+            total: 1,
+          },
+        });
+      }
+      return json({ errors: ["Not found"] }, 404);
+    });
+    const adapter = new Calagopus("https://panel.example.com", "token");
+
+    const backup = await adapter.createBackup("srv1", { name: "Daily" });
+    expect(backup).toMatchObject({
+      id: "bak-1",
+      name: "Daily",
+      size: 2048,
+      status: "completed",
+      actions: ["download", "restore", "delete"],
+    });
+    const create = calls.find(
+      (call) => call.method === "POST" && call.pathname.endsWith("/backups"),
+    );
+    expect(create?.body).toMatchObject({ name: "Daily", ignored_files: [] });
+
+    await expect(adapter.listDatabases("srv1")).resolves.toEqual([
+      {
+        id: "db-1",
+        name: "srv_probe",
+        username: "u_probe",
+        host: "db.example.com",
+        port: 3307,
+        actions: ["rotate-password", "delete"],
+      },
+    ]);
+  });
+
+  it("creates a server with node, owner, egg, and allocation on the wire", async () => {
+    stub((url, init) => {
+      if (url.pathname === "/api/admin/nests") {
+        return json({ nests: { data: [{ uuid: "nest-1", name: "Minecraft" }], total: 1 } });
+      }
+      if (url.pathname === "/api/admin/nests/nest-1/eggs") {
+        return json({
+          eggs: {
+            data: [
+              {
+                uuid: "egg-1",
+                name: "Paper",
+                docker_images: { java21: "ghcr.io/pterodactyl/yolks:java_21" },
+                startup_commands: { startup: "java -jar server.jar" },
+              },
+            ],
+            total: 1,
+          },
+        });
+      }
+      if (url.pathname === "/api/admin/nodes") {
+        return json({
+          nodes: {
+            data: [{ uuid: "node-1", name: "Node A", memory: 8192, disk: 51200 }],
+            total: 1,
+          },
+        });
+      }
+      if (url.pathname === "/api/admin/nodes/capacities") {
+        return json({ allocated: {} });
+      }
+      if (url.pathname === "/api/admin/nodes/node-1/allocations/available") {
+        return json({ allocations: { data: [{ uuid: "alloc-1" }], total: 1 } });
+      }
+      if (url.pathname === "/api/admin/servers" && init?.method === "POST") {
+        return json({
+          server: {
+            uuid: "srv-new",
+            uuid_short: "srvnew",
+            name: "Created",
+            is_suspended: false,
+            limits: { cpu: 100, memory: 1024, swap: -1, disk: 2048 },
+            feature_limits: { databases: 1, allocations: 1 },
+            uptime: 0,
+          },
+        });
+      }
+      return json({ errors: ["Not found"] }, 404);
+    });
+    const adapter = new Calagopus("https://panel.example.com", "token");
+
+    const server = await adapter.createServer({
+      name: "Created",
+      cpu: 100,
+      ram: 1024,
+      disk: 2048,
+      software: 0,
+      softwareGroup: 0,
+      node: "node-1",
+      ownerId: "owner-1",
+    });
+
+    expect(server).toMatchObject({ id: "srv-new", name: "Created" });
+
+    const create = calls.find(
+      (call) => call.method === "POST" && call.pathname === "/api/admin/servers",
+    );
+    expect(create?.body).toMatchObject({
+      node_uuid: "node-1",
+      owner_uuid: "owner-1",
+      egg_uuid: "egg-1",
+      allocation_uuid: "alloc-1",
+      name: "Created",
+      start_on_completion: true,
+      limits: { cpu: 100, memory: 1024, disk: 2048 },
+    });
   });
 });
