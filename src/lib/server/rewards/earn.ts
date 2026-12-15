@@ -14,7 +14,7 @@ import {
 	LinkvertiseError,
 	createLinkvertiseLink,
 	parseLinkvertisePublisherId,
-} from '#lib/server/billing/linkvertise.ts';
+} from '#lib/server/rewards/linkvertise.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { notifyUser } from '#lib/server/system/notifications.ts';
 import { getBool, getNumber, getSetting } from '#lib/server/config/settings.ts';

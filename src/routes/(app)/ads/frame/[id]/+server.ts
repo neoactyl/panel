@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { AdError, getAdScript } from '#lib/server/billing/ads.ts';
+import { AdError, getAdScript } from '#lib/server/rewards/ads.ts';
 import type { RequestHandler } from './$types';
 
 /**

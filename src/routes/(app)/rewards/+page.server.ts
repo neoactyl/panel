@@ -10,7 +10,7 @@ import {
 	listEarnTasks,
 	redeemVoucher,
 	startEarnTask
-} from '#lib/server/billing/earn.ts';
+} from '#lib/server/rewards/earn.ts';
 import { getBool, getNumber } from '#lib/server/config/settings.ts';
 import { actionFailure } from '#lib/server/action-error.ts';
 import type { Actions, PageServerLoad } from './$types';

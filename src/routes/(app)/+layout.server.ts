@@ -6,7 +6,7 @@ import { syncDiscordMembership } from '#lib/server/discord/membership.ts';
 import { getBranding, getPublicSettings } from '#lib/server/config/settings.ts';
 import { getRenewalSettings } from '#lib/server/billing/billing.ts';
 import { getCreditBalance } from '#lib/server/billing/credits.ts';
-import { listEnabledAdSlots } from '#lib/server/billing/ads.ts';
+import { listEnabledAdSlots } from '#lib/server/rewards/ads.ts';
 import { getUserSetting } from '#lib/server/db/user-settings.ts';
 import type { LayoutServerLoad } from './$types';
 

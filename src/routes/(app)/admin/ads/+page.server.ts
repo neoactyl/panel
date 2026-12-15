@@ -6,7 +6,7 @@ import {
 	listAdSlots,
 	setAdSlotEnabled,
 	updateAdSlot
-} from '#lib/server/billing/ads.ts';
+} from '#lib/server/rewards/ads.ts';
 import { formBoolean, formNumber, formString } from '#lib/server/forms.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import type { Actions, PageServerLoad } from './$types';

@@ -74,6 +74,24 @@ All Discord API interaction is owned by `src/lib/server/discord/`:
 
 `src/lib/server/rewards/` owns only payout rules and computation (invite counting, boost reward amounts, reward configuration); it contains no Discord API calls. Membership sync reads reward configuration from `rewards/config.ts` and pays through the billing module.
 
+## Economy ownership
+
+Credit movement has one ledger and several earning sources. Placement follows this table:
+
+| Concern | Owner |
+| --- | --- |
+| Credit ledger (balances, transactions, idempotent references) | `billing/credits.ts` |
+| Server renewals, suspension, deletion | `billing/billing.ts` |
+| Stripe top-ups and checkout fulfillment | `billing/topup.ts` |
+| Referral codes and rewards | `billing/referrals.ts` |
+| Earn tasks, vouchers, gifts | `rewards/earn.ts` |
+| Linkvertise attempt verification | `rewards/linkvertise.ts` |
+| Ad slots and rewarded ad frames | `rewards/ads.ts` |
+| Discord invite and boost payouts | `rewards/invites.ts`, `rewards/boosts.ts` |
+| AFK (active-time) earning | `afk/` |
+
+Earning mechanisms live in `rewards/` (or `afk/`); they pay into the ledger through `billing/credits.ts` and never maintain balances themselves. `billing/` owns money movement and pricing only.
+
 ## Data layer
 
 The database is accessed with Drizzle ORM over libSQL. There are two schema sources:

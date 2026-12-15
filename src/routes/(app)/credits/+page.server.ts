@@ -2,7 +2,7 @@ import { requireUser } from '#lib/server/auth/admin.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { getCreditBalance } from '#lib/server/billing/credits.ts';
-import { giftCredits, redeemVoucher } from '#lib/server/billing/earn.ts';
+import { giftCredits, redeemVoucher } from '#lib/server/rewards/earn.ts';
 import {
 	TopupError,
 	createCreditCheckoutSession,
