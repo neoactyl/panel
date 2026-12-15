@@ -15,6 +15,20 @@
       "when": 1797263451695,
       "tag": "0001_lookup_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797324140677,
+      "tag": "0002_drop_task_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797324159429,
+      "tag": "0003_drop_server_entitlement",
+      "breakpoints": true
     }
   ]
 }

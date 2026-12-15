@@ -1,6 +1,19 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from './index.ts';
 
+/**
+ * Legacy schema safety net for pre-migration installs and test databases.
+ *
+ * Hard rule: the Drizzle schema in `ops.ts` (plus `drizzle/` migrations
+ * for the auth/settings tables) is the source of truth. Never add a
+ * table to the CREATE list below without also adding it to `ops.ts`
+ * (and vice versa, except `user_settings`, defined in
+ * `user-settings.ts`, and the `_bootstrap_meta` bookkeeping table).
+ * `bootstrap-parity.test.ts` enforces that the two lists stay identical.
+ * Additive ALTER/index fix-ups for databases that predate a migration
+ * belong in the `migrate*` helpers further down.
+ */
+
 let ready: Promise<void> | undefined;
 
 const statements = [
