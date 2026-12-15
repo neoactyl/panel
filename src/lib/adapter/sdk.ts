@@ -718,20 +718,20 @@ export abstract class Adapter {
     _softwareGroup: number,
     _software: number,
   ): Promise<SoftwareVariable[]> {
-    return [];
+    this.unsupported("getSoftwareVariables");
   }
 
   async getNodes(): Promise<Node[]> {
-    return [];
+    this.unsupported("getNodes");
   }
 
-  refreshCatalog(): void {}
+  async refreshCatalog(): Promise<void> {}
 
   async getPanelBlueprint(
     _scope: PanelScope,
     _serverId?: string,
   ): Promise<PanelBlueprint> {
-    return { pages: [] };
+    this.unsupported("getPanelBlueprint");
   }
 
   async getPanelPrompts(
@@ -739,7 +739,7 @@ export abstract class Adapter {
     _serverId?: string,
     _context?: { output?: string },
   ): Promise<PanelPrompt[]> {
-    return [];
+    this.unsupported("getPanelPrompts");
   }
 
   async getCurrentUser(): Promise<User> {
@@ -809,7 +809,7 @@ export abstract class Adapter {
   }
 
   async getResourcesHistory(_id: string): Promise<ResourceHistoryPoint[]> {
-    return [];
+    this.unsupported("getResourcesHistory");
   }
 
   async abortBackup(_id: string, _backupId: string): Promise<void> {
@@ -920,7 +920,7 @@ export abstract class Adapter {
   }
 
   async listPermissionGroups(): Promise<PermissionGroup[]> {
-    return [];
+    this.unsupported("listPermissionGroups");
   }
 
   async listSubusers(_id: string): Promise<Subuser[]> {
@@ -1054,19 +1054,21 @@ const FLAG_CAPABILITIES = [
 
 export const assertAdapterContract = (candidate: unknown): Adapter => {
   if (!(candidate instanceof Adapter)) {
-    throw new Error("Panel adapter must extend the Adapter base class.");
+    throw new AdapterError("Panel adapter must extend the Adapter base class.", "VALIDATION");
   }
 
   if (candidate.contractVersion !== ADAPTER_CONTRACT_VERSION) {
-    throw new Error(
+    throw new AdapterError(
       `Panel adapter contract v${candidate.contractVersion} is not supported (expected v${ADAPTER_CONTRACT_VERSION}).`,
+    "VALIDATION",
     );
   }
 
   for (const method of REQUIRED_METHODS) {
     if (typeof candidate[method] !== "function") {
-      throw new Error(
+      throw new AdapterError(
         `Panel adapter is missing the required "${method}" method.`,
+      "VALIDATION",
       );
     }
   }
@@ -1076,15 +1078,17 @@ export const assertAdapterContract = (candidate: unknown): Adapter => {
       group as keyof typeof CAPABILITY_GROUPS
     ] as Record<string, unknown> | undefined;
     if (!capabilities || typeof capabilities !== "object") {
-      throw new Error(
+      throw new AdapterError(
         `Panel adapter is missing the "${group}" capability group.`,
+      "VALIDATION",
       );
     }
 
     for (const key of keys) {
       if (typeof capabilities[key] !== "boolean") {
-        throw new Error(
+        throw new AdapterError(
           `Panel adapter capability "${group}.${key}" must be a boolean.`,
+        "VALIDATION",
         );
       }
     }
@@ -1092,8 +1096,9 @@ export const assertAdapterContract = (candidate: unknown): Adapter => {
 
   for (const capability of FLAG_CAPABILITIES) {
     if (typeof candidate.capabilities?.[capability] !== "boolean") {
-      throw new Error(
+      throw new AdapterError(
         `Panel adapter capability "${capability}" must be a boolean.`,
+      "VALIDATION",
       );
     }
   }

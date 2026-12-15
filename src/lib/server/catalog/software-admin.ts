@@ -20,7 +20,7 @@ export type AdminSoftware = Software & {
 export const loadSoftwareCatalog = async () => {
 	try {
 		const adapter = getAdapter();
-		adapter.refreshCatalog();
+		await adapter.refreshCatalog();
 
 		const [groups, eggs, policies] = await Promise.all([
 			adapter.listSoftwareGroups(),

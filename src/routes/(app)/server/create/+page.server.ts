@@ -30,7 +30,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		error(404, 'Server creation is not supported');
 	}
 
-	adapter.refreshCatalog();
+	await adapter.refreshCatalog();
 
 	const [nodes, allNests, allEggs, servers, policies] = await Promise.all([
 		adapter.getNodes(),

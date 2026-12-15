@@ -717,7 +717,7 @@ export class Calagopus extends Adapter {
     );
   }
 
-  override refreshCatalog(): void {
+  override async refreshCatalog(): Promise<void> {
     this.invalidateCache("nests");
     this.invalidateCache("eggs");
 

@@ -42,12 +42,12 @@ describe("app layout load", () => {
 				user: { id: "user-1", role: "user" },
 				panelUserId: undefined
 			}
-		} as never)) as unknown as { isAdmin: boolean; branding: { name: string }; credits: number; soundEnabled: boolean; appBlueprint: { pages: unknown[] } };
+		} as never)) as unknown as { isAdmin: boolean; branding: { name: string }; credits: number; soundEnabled: boolean; appBlueprint: { pages: Array<{ id: string }> } };
 
 		expect(result.isAdmin).toBe(false);
 		expect(result.branding.name).toBe("Neoactyl");
 		expect(result.credits).toBe(0);
 		expect(result.soundEnabled).toBe(true);
-		expect(result.appBlueprint).toEqual({ pages: [] });
+		expect(result.appBlueprint.pages.map((page) => page.id)).toEqual(["blueprint-app"]);
 	});
 });
