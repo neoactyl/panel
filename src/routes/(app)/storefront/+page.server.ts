@@ -14,6 +14,12 @@ import { createServerBilling, getRenewalSettings } from '#lib/server/billing/bil
 import { addCredits, CreditError, spendCredits } from '#lib/server/billing/credits.ts';
 import { db } from '#lib/server/db/index.ts';
 import { storefrontItem, storefrontRedemption } from '#lib/server/db/ops.ts';
+import {
+	claimRedemption,
+	completeRedemption,
+	getEnabledStorefrontItem,
+	releaseRedemption
+} from '#lib/server/catalog/storefront-admin.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { effectiveSoftwarePolicy, getSoftwarePolicies } from '#lib/server/catalog/software-policy.ts';
 import { addUserQuota, getEffectiveQuota } from '#lib/server/quota/user.ts';
@@ -97,42 +103,6 @@ const refund = async (userId: string, amount: number, reference: string, descrip
 	}
 };
 
-/**
- * Atomically reserve a redemption.
- *
- * For once-per-user / non-stackable items the row carries a unique `claimKey`,
- * so two concurrent claims can never both succeed. Stackable items pass a
- * `null` key and are never deduplicated.
- */
-const claimRedemption = async (userId: string, itemId: string, claimKey: string | null) => {
-	const rows = await db
-		.insert(storefrontRedemption)
-		.values({
-			itemId,
-			userId,
-			serverId: null,
-			status: 'pending',
-			message: '',
-			claimKey,
-		})
-		.onConflictDoNothing()
-		.returning({ id: storefrontRedemption.id });
-
-	return rows[0]?.id ?? null;
-};
-
-const releaseRedemption = async (id: string) => {
-	await db.delete(storefrontRedemption).where(eq(storefrontRedemption.id, id)).run();
-};
-
-const completeRedemption = async (id: string, serverId: string | null, message: string) => {
-	await db
-		.update(storefrontRedemption)
-		.set({ status: 'completed', serverId, message })
-		.where(eq(storefrontRedemption.id, id))
-		.run();
-};
-
 export const actions: Actions = {
 	claim: async ({ locals, request }) => {
 		if (!locals.user) return fail(401, { error: 'You must sign in to claim an item.' });
@@ -141,11 +111,7 @@ export const actions: Actions = {
 		const itemId = String(data.get('itemId') ?? '').trim();
 		if (!itemId) return fail(400, { error: 'Choose a storefront item.' });
 
-		const item = await db
-			.select()
-			.from(storefrontItem)
-			.where(and(eq(storefrontItem.id, itemId), eq(storefrontItem.enabled, true)))
-			.get();
+		const item = await getEnabledStorefrontItem(itemId);
 
 		if (!item) return fail(404, { error: 'This storefront item is unavailable.' });
 

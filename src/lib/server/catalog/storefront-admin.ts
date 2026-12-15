@@ -1,7 +1,7 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { getAdapter } from '#lib/server/panel/adapter.ts';
 import { db } from '#lib/server/db/index.ts';
-import { storefrontItem } from '#lib/server/db/ops.ts';
+import { storefrontItem, storefrontRedemption } from '#lib/server/db/ops.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 
 const SUCCESS_MODES = ['console', 'redirect', 'message'] as const;
@@ -136,4 +136,40 @@ export const deleteStorefrontItem = async (id: string, adminId?: string) => {
 	});
 
 	return true;
+};
+
+export const getEnabledStorefrontItem = async (itemId: string) =>
+	db
+		.select()
+		.from(storefrontItem)
+		.where(and(eq(storefrontItem.id, itemId), eq(storefrontItem.enabled, true)))
+		.get();
+
+export const claimRedemption = async (userId: string, itemId: string, claimKey: string | null) => {
+	const rows = await db
+		.insert(storefrontRedemption)
+		.values({
+			itemId,
+			userId,
+			serverId: null,
+			status: 'pending',
+			message: '',
+			claimKey
+		})
+		.onConflictDoNothing()
+		.returning({ id: storefrontRedemption.id });
+
+	return rows[0]?.id ?? null;
+};
+
+export const releaseRedemption = async (id: string) => {
+	await db.delete(storefrontRedemption).where(eq(storefrontRedemption.id, id)).run();
+};
+
+export const completeRedemption = async (id: string, serverId: string | null, message: string) => {
+	await db
+		.update(storefrontRedemption)
+		.set({ status: 'completed', serverId, message })
+		.where(eq(storefrontRedemption.id, id))
+		.run();
 };
