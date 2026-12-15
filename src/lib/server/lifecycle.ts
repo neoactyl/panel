@@ -3,7 +3,7 @@ import { ensureOperationalSchema } from '#lib/server/db/bootstrap.ts';
 import { loadSettings } from '#lib/server/config/settings.ts';
 import { startDiscordBot, stopDiscordBot } from '#lib/server/discord/bot.ts';
 import { flushLogs, logError, pruneExpiredLogs } from '#lib/server/system/logs.ts';
-import { createBanner } from '#lib/banner.ts';
+import { createBanner } from '#lib/server/banner.ts';
 
 const inflight = new Set<Promise<unknown>>();
 let initialized = false;

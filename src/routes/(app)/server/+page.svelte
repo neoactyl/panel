@@ -22,7 +22,7 @@
 	import type { Server, ServerAction, ServerState } from '#lib/adapter/sdk.ts';
 	import { usageColor } from '#lib/client/usage-color.ts';
 	import { formatTimeRemaining, getRenewalWindow } from '#lib/renewal-window.ts';
-	import { SERVER_STATE_STYLES } from '#lib/status.ts';
+	import { SERVER_STATE_STYLES } from '#lib/adapter/status.ts';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';

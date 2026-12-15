@@ -10,7 +10,7 @@
 	import type { ServerAction, ServerState } from '#lib/adapter/sdk.ts';
 	import { panelPrompts } from '#lib/panel/prompts.svelte.ts';
 	import { createServerPanel, setServerPanel } from '#lib/panel/state.svelte.ts';
-	import { SERVER_STATE_STYLES } from '#lib/status.ts';
+	import { SERVER_STATE_STYLES } from '#lib/adapter/status.ts';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
