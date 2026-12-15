@@ -404,6 +404,69 @@ const removeFromIndex = (
 	}
 };
 
+type TickFields = {
+	serverTime: number;
+	state: AfkState;
+	active?: boolean;
+	reason?: string;
+	eligibleSeconds?: number;
+	awarded?: number;
+	payoutMinutes?: number;
+	capped?: boolean;
+};
+
+const sendTick = (connection: Connection, fields: TickFields) => {
+	send(connection, { type: 'tick', ...fields });
+};
+
+const noteHeartbeatRegularity = (connection: Connection, gapSeconds: number): boolean => {
+	connection.heartbeatIntervals.push(gapSeconds);
+	if (connection.heartbeatIntervals.length > 12) connection.heartbeatIntervals.shift();
+
+	if (connection.flaggedRegularity || connection.heartbeatIntervals.length < 10) return false;
+
+	const values = connection.heartbeatIntervals;
+	const average = values.reduce((total, value) => total + value, 0) / values.length;
+	const variance = values.reduce((total, value) => total + (value - average) ** 2, 0) / values.length;
+	const deviation = Math.sqrt(variance);
+
+	if (average > 0 && deviation < 0.03) {
+		connection.flaggedRegularity = true;
+		connection.suspicion += 1;
+		return true;
+	}
+
+	return false;
+};
+
+type ParsedClientMessage = { message: ClientMessage } | { closeCode: 1009 } | null;
+
+const parseClientMessage = (raw: Buffer | ArrayBuffer | Buffer[]): ParsedClientMessage => {
+	const payload = Array.isArray(raw) ? Buffer.concat(raw) : raw instanceof ArrayBuffer ? Buffer.from(raw) : raw;
+
+	if (payload.length > MAX_MESSAGE_BYTES) return { closeCode: 1009 };
+
+	let text: string;
+	try {
+		text = payload.toString('utf8');
+	} catch {
+		return null;
+	}
+
+	if (Buffer.byteLength(text, 'utf8') > MAX_MESSAGE_BYTES) return { closeCode: 1009 };
+
+	let message: ClientMessage;
+	try {
+		message = JSON.parse(text) as ClientMessage;
+	} catch {
+		return null;
+	}
+
+	if (!message || typeof message !== 'object' || typeof message.type !== 'string') return null;
+
+	return { message };
+};
+
 export type AfkGateway = {
 	close: () => Promise<void>;
 };
@@ -536,11 +599,7 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 		try {
 			const response = await postIngest(options, connection, 'challenge-fail', connection.lastSeq, 0, { reason });
 			updateConnectionFromResponse(connection, response);
-			send(connection, {
-				type: 'tick',
-				serverTime: nowMs(),
-				state: response.state,
-			});
+			sendTick(connection, { serverTime: nowMs(), state: response.state });
 
 			if (connection.cooldownUntil > nowMs()) {
 				send(connection, {
@@ -607,11 +666,7 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 		try {
 			const response = await postIngest(options, connection, 'challenge-pass', connection.lastSeq);
 			updateConnectionFromResponse(connection, response);
-			send(connection, {
-				type: 'tick',
-				serverTime: nowMs(),
-				state: response.state,
-			});
+			sendTick(connection, { serverTime: nowMs(), state: response.state });
 		} catch {
 			/* A missed pass is harmless; the next beat refreshes state. */
 		}
@@ -639,8 +694,7 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 				focused: message.focused === true,
 			};
 			connection.lastInteractionAt = Number(message.interactions) > 0 ? now : connection.lastInteractionAt;
-			send(connection, {
-				type: 'tick',
+			sendTick(connection, {
 				serverTime: now,
 				state: connection.state,
 				active: false,
@@ -671,20 +725,8 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 		}
 
 		if (config.requireInteraction && connection.lastBeatAt > 0) {
-			connection.heartbeatIntervals.push(gapSeconds);
-			if (connection.heartbeatIntervals.length > 12) connection.heartbeatIntervals.shift();
-
-			if (!connection.flaggedRegularity && connection.heartbeatIntervals.length >= 10) {
-				const values = connection.heartbeatIntervals;
-				const average = values.reduce((total, value) => total + value, 0) / values.length;
-				const variance = values.reduce((total, value) => total + (value - average) ** 2, 0) / values.length;
-				const deviation = Math.sqrt(variance);
-
-				if (average > 0 && deviation < 0.03) {
-					connection.flaggedRegularity = true;
-					connection.suspicion += 1;
-					if (!connection.challenge) issueChallenge(connection);
-				}
+			if (noteHeartbeatRegularity(connection, gapSeconds) && !connection.challenge) {
+				issueChallenge(connection);
 			}
 		}
 
@@ -710,8 +752,7 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 		}
 
 		if (!beat.eligible) {
-			send(connection, {
-				type: 'tick',
+			sendTick(connection, {
 				serverTime: now,
 				state: connection.state,
 				active: false,
@@ -729,8 +770,7 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 		connection.eligibleRemainderMs -= wholeSeconds * 1000;
 
 		if (wholeSeconds <= 0) {
-			send(connection, {
-				type: 'tick',
+			sendTick(connection, {
 				serverTime: now,
 				state: connection.state,
 				active: true,
@@ -759,8 +799,7 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 				return;
 			}
 
-			send(connection, {
-				type: 'tick',
+			sendTick(connection, {
 				serverTime: now,
 				state: response.state,
 				active: response.config.enabled,
@@ -851,33 +890,16 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 				return;
 			}
 
-			const payload = Array.isArray(raw) ? Buffer.concat(raw) : raw instanceof ArrayBuffer ? Buffer.from(raw) : raw;
+			const parsed = parseClientMessage(raw);
 
-			if (payload.length > MAX_MESSAGE_BYTES) {
-				close(connection, 1009, 'Message too large');
+			if (!parsed) return;
+
+			if ('closeCode' in parsed) {
+				close(connection, parsed.closeCode, 'Message too large');
 				return;
 			}
 
-			let text: string;
-			try {
-				text = payload.toString('utf8');
-			} catch {
-				return;
-			}
-
-			if (Buffer.byteLength(text, 'utf8') > MAX_MESSAGE_BYTES) {
-				close(connection, 1009, 'Message too large');
-				return;
-			}
-
-			let message: ClientMessage;
-			try {
-				message = JSON.parse(text) as ClientMessage;
-			} catch {
-				return;
-			}
-
-			if (!message || typeof message !== 'object' || typeof message.type !== 'string') return;
+			const message = parsed.message;
 
 			if (message.type === 'heartbeat') {
 				void handleBeat(connection, message);
