@@ -10,7 +10,7 @@ import {
 	resourceTotals,
 	withUserQuotaLock,
 } from '#lib/server/quota/resources.ts';
-import { getAdapter, getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { canUseUserAdapter, getUserAdapter } from '#lib/server/panel/adapter.ts';
 import { createServerBilling, getRenewalSettings } from '#lib/server/billing/billing.ts';
 import { addCredits, CreditError, spendCredits } from '#lib/server/billing/credits.ts';
 import { db } from '#lib/server/db/index.ts';
@@ -45,9 +45,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.orderBy(desc(storefrontRedemption.createdAt))
 		.limit(200);
 
-	const base = getAdapter();
-	const linkRequired = base.capabilities.accounts.link;
-	const available = !linkRequired || Boolean(locals.panelUserId);
+	const available = canUseUserAdapter(locals.user?.id, locals.panelUserId);
 	const adapter = available ? getUserAdapter(locals.user?.id, locals.panelUserId) : null;
 	const quotaEnforced = Boolean(adapter && locals.user?.id && quotaIsEnforced());
 	const effectiveQuota = quotaEnforced ? await getEffectiveQuota(locals.user?.id) : null;

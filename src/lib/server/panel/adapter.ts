@@ -592,6 +592,17 @@ const billingGuardAdapter = (base: Adapter): Adapter => {
 	return wrapped;
 };
 
+export const canUseUserAdapter = (userId?: string, panelUserId?: string | null): boolean => {
+	const base = getAdapter();
+
+	if (!base.capabilities.accounts.link) {
+		if (getPanelConfig().adapter === 'mock') return true;
+		return Boolean(userId);
+	}
+
+	return Boolean(panelUserId);
+};
+
 export const getUserAdapter = (userId?: string, panelUserId?: string | null): Adapter => {
 	const base = getAdapter();
 
