@@ -206,7 +206,7 @@ export const registerPanelUser = async (
 	);
 };
 
-const panelUserIdCache = new Map<string, { panelUserId: string | undefined; expires: number }>();
+const panelUserIdCache = new Map<string, { panelUserId: string | null; expires: number }>();
 const PANEL_USER_ID_CACHE_TTL_MS = 30_000;
 
 export const invalidatePanelUserIdCache = (userId?: string) => {
@@ -245,7 +245,7 @@ export const getPanelAccount = async (userId: string) => {
 		.get();
 };
 
-export const getPanelUserId = async (userId: string): Promise<string | undefined> => {
+export const getPanelUserId = async (userId: string): Promise<string | null> => {
 	const cached = panelUserIdCache.get(userId);
 	if (cached && cached.expires > Date.now()) return cached.panelUserId;
 
@@ -257,19 +257,19 @@ export const getPanelUserId = async (userId: string): Promise<string | undefined
 
 	if (panelUserIdCache.size > 1000) panelUserIdCache.clear();
 	panelUserIdCache.set(userId, {
-		panelUserId: row?.panelUserId,
+		panelUserId: row?.panelUserId ?? null,
 		expires: Date.now() + PANEL_USER_ID_CACHE_TTL_MS
 	});
 
-	return row?.panelUserId;
+	return row?.panelUserId ?? null;
 };
 
-export const getPanelAccountOwner = async (panelUserId: string): Promise<string | undefined> => {
+export const getPanelAccountOwner = async (panelUserId: string): Promise<string | null> => {
 	const row = await db
 		.select({ userId: panelAccount.userId })
 		.from(panelAccount)
 		.where(eq(panelAccount.panelUserId, panelUserId))
 		.get();
 
-	return row?.userId;
+	return row?.userId ?? null;
 };

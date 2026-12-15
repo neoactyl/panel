@@ -591,7 +591,7 @@ const billingGuardAdapter = (base: Adapter): Adapter => {
 	return wrapped;
 };
 
-export const getUserAdapter = (userId?: string, panelUserId?: string): Adapter => {
+export const getUserAdapter = (userId?: string, panelUserId?: string | null): Adapter => {
 	const base = getAdapter();
 
 	// Adapters with panel accounts must always scope server access to the

@@ -7,7 +7,7 @@ declare global {
 		interface Locals {
 			user?: User;
 			session?: Session;
-			panelUserId?: string;
+			panelUserId?: string | null;
 		}
 
 		interface Error {
