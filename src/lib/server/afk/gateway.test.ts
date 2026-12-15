@@ -26,7 +26,7 @@ let settings: SettingsModule;
 
 let httpServer: HttpServer;
 let port: number;
-let afkGateway: GatewayModule['AfkGateway'];
+let afkGateway: ReturnType<GatewayModule['attachAfkGateway']>;
 
 type ServerMessage = {
 	type: string;
