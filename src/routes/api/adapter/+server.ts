@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { error, json } from "@sveltejs/kit";
-import { AdapterError } from "#lib/adapter/sdk.ts";
+import { AdapterError, CLIENT_ADAPTER_METHODS, type ClientAdapterMethod } from "#lib/adapter/sdk.ts";
 import { getUserAdapter } from "#lib/server/panel/adapter.ts";
 import { serverEnv } from "#lib/server/config/env.ts";
 import { serverFeatureEnabled } from "#lib/server/config/settings.ts";
@@ -11,66 +11,7 @@ const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const RATE_LIMIT = 180;
 const RATE_WINDOW = 60_000;
 
-const ALLOWED = new Set([
-  "getServers",
-  "getServer",
-  "getNodes",
-  "updateServer",
-  "deleteServer",
-  "suspendServer",
-  "unsuspendServer",
-  "listSoftwares",
-  "listSoftwareGroups",
-  "getSoftwareVariables",
-  "startServer",
-  "stopServer",
-  "restartServer",
-  "killServer",
-  "reinstallServer",
-  "sendCommand",
-  "getConsole",
-  "getResources",
-  "getResourcesHistory",
-  "getPanelPrompts",
-  "runPanelAction",
-  "listAllocations",
-  "createAllocation",
-  "deleteAllocation",
-  "setPrimaryAllocation",
-  "listBackups",
-  "createBackup",
-  "abortBackup",
-  "deleteBackup",
-  "restoreBackup",
-  "listDatabases",
-  "createDatabase",
-  "rotateDatabasePassword",
-  "deleteDatabase",
-  "listSchedules",
-  "createSchedule",
-  "updateSchedule",
-  "deleteSchedule",
-  "getStartup",
-  "updateStartup",
-  "listSubusers",
-  "createSubuser",
-  "updateSubuser",
-  "deleteSubuser",
-  "listActivities",
-  "getFileSystem",
-  "listFiles",
-  "readFile",
-  "writeFile",
-  "createFile",
-  "createDirectory",
-  "chmodFiles",
-  "deleteFiles",
-  "renameFile",
-  "copyFile",
-  "compressFiles",
-  "decompressFile",
-  "uploadFiles",
-]);
+const ALLOWED = new Set<string>(CLIENT_ADAPTER_METHODS);
 
 const buckets = new Map<string, { count: number; reset: number }>();
 
@@ -79,26 +20,26 @@ const buckets = new Map<string, { count: number; reset: number }>();
  * when an admin disables the feature, but this data-plane endpoint must enforce
  * the same rule so it cannot be used to reach a hidden feature.
  */
-const FEATURE_FOR_METHOD: Record<string, string> = {
+const FEATURE_FOR_METHOD: Record<ClientAdapterMethod, string | undefined> = {
+  getServers: undefined,
+  getServer: undefined,
+  getNodes: undefined,
+  updateServer: undefined,
+  deleteServer: undefined,
+  listSoftwares: undefined,
+  listSoftwareGroups: undefined,
+  getSoftwareVariables: undefined,
+  startServer: undefined,
+  stopServer: undefined,
+  restartServer: undefined,
+  killServer: undefined,
+  reinstallServer: undefined,
   sendCommand: "console",
   getConsole: "console",
-  getFileSystem: "filemanager",
-  listFiles: "filemanager",
-  readFile: "filemanager",
-  writeFile: "filemanager",
-  createFile: "filemanager",
-  createDirectory: "filemanager",
-  chmodFiles: "filemanager",
-  deleteFiles: "filemanager",
-  renameFile: "filemanager",
-  copyFile: "filemanager",
-  compressFiles: "filemanager",
-  decompressFile: "filemanager",
-  uploadFiles: "filemanager",
-  listDatabases: "databases",
-  createDatabase: "databases",
-  rotateDatabasePassword: "databases",
-  deleteDatabase: "databases",
+  getResources: undefined,
+  getResourcesHistory: undefined,
+  getPanelPrompts: undefined,
+  runPanelAction: undefined,
   listAllocations: "allocations",
   createAllocation: "allocations",
   deleteAllocation: "allocations",
@@ -108,6 +49,10 @@ const FEATURE_FOR_METHOD: Record<string, string> = {
   abortBackup: "backups",
   deleteBackup: "backups",
   restoreBackup: "backups",
+  listDatabases: "databases",
+  createDatabase: "databases",
+  rotateDatabasePassword: "databases",
+  deleteDatabase: "databases",
   listSchedules: "schedules",
   createSchedule: "schedules",
   updateSchedule: "schedules",
@@ -119,10 +64,20 @@ const FEATURE_FOR_METHOD: Record<string, string> = {
   updateSubuser: "subusers",
   deleteSubuser: "subusers",
   listActivities: "activities",
+  getFileSystem: "filemanager",
+  listFiles: "filemanager",
+  readFile: "filemanager",
+  writeFile: "filemanager",
+  createFile: "filemanager",
+  createDirectory: "filemanager",
+  chmodFiles: "filemanager",
+  deleteFiles: "filemanager",
+  copyFile: "filemanager",
+  compressFiles: "filemanager",
+  decompressFile: "filemanager",
+  uploadFiles: "filemanager",
 };
 
-/** Administrative operations a server owner must not trigger via this endpoint. */
-const ADMIN_ONLY = new Set(["suspendServer", "unsuspendServer"]);
 
 /** Fields that change resource limits; non-admins must use the quota-checked action. */
 const RESOURCE_FIELDS = [
@@ -223,11 +178,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   const admin = isAdmin(locals.user);
 
-  if (ADMIN_ONLY.has(method) && !admin) {
-    error(403, "Administrator access is required for this action.");
-  }
-
-  const feature = FEATURE_FOR_METHOD[method];
+  const feature = FEATURE_FOR_METHOD[method as ClientAdapterMethod];
   if (feature && !serverFeatureEnabled(feature)) {
     error(403, "This feature is disabled.");
   }

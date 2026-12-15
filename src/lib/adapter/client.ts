@@ -1,5 +1,6 @@
 import { AdapterError } from './sdk';
 import type {
+	ClientAdapterMethod,
 	Activity,
 	Allocation,
 	Backup,
@@ -56,8 +57,6 @@ const call = async <T>(method: string, ...args: unknown[]): Promise<T> => {
 };
 
 export const adapter = {
-	connect: () => call<boolean>('connect'),
-	getCurrentUser: () => call<User>('getCurrentUser'),
 	getServers: () => call<Server[]>('getServers'),
 	getServer: (id: string) => call<Server>('getServer', id),
 	getNodes: () => call<Node[]>('getNodes'),
@@ -65,8 +64,6 @@ export const adapter = {
 		call<PanelActionResult>('runPanelAction', request),
 	updateServer: (id: string, input: UpdateServer) => call<Server>('updateServer', id, input),
 	deleteServer: (id: string) => call<void>('deleteServer', id),
-	suspendServer: (id: string) => call<void>('suspendServer', id),
-	unsuspendServer: (id: string) => call<void>('unsuspendServer', id),
 	listSoftwares: () => call<Software[]>('listSoftwares'),
 	listSoftwareGroups: () => call<SoftwareGroup[]>('listSoftwareGroups'),
 	getSoftwareVariables: (softwareGroup: number, software: number) =>
@@ -144,12 +141,10 @@ export const adapter = {
 	deleteFiles: (id: string, paths: string[]) => call<void>('deleteFiles', id, paths),
 	chmodFiles: (id: string, paths: string[], mode: string, recursive = false) =>
 		call<void>('chmodFiles', id, paths, mode, recursive),
-	renameFile: (id: string, from: string, to: string) =>
-		call<void>('renameFile', id, from, to),
 	copyFile: (id: string, from: string, to: string) => call<void>('copyFile', id, from, to),
 	compressFiles: (id: string, paths: string[], name: string) =>
 		call<FileEntry>('compressFiles', id, paths, name),
 	decompressFile: (id: string, path: string) => call<void>('decompressFile', id, path),
 	uploadFiles: (id: string, directory: string, files: UploadFile[]) =>
 		call<FileEntry[]>('uploadFiles', id, directory, files)
-};
+} satisfies Record<ClientAdapterMethod, unknown>;
