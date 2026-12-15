@@ -504,8 +504,8 @@ const allowedImage = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gi
 export const actions: Actions = {
 	default: async ({ locals, request }) => {
 		requireAdmin(locals);
-		const fd = await request.formData();
-		const form = await superValidate(fd, zod4(settingsSchema), {
+		const formData = await request.formData();
+		const form = await superValidate(formData, zod4(settingsSchema), {
 			id: 'settings',
 			allowFiles: true,
 		});
@@ -532,7 +532,7 @@ export const actions: Actions = {
 		const tokenInput = String(data['panel.token'] ?? '').trim();
 		const currentToken = getPanelConfig().token;
 
-		if (fd.get('clearPanelToken')) {
+		if (formData.get('clearPanelToken')) {
 			values['panel.token'] = '';
 		} else if (tokenInput) {
 			values['panel.token'] = tokenInput;
@@ -541,7 +541,7 @@ export const actions: Actions = {
 		for (const key of SECRET_SETTINGS) {
 			if (key === 'panel.token' || !PANEL_SETTING_KEYS.includes(key)) continue;
 
-			if (fd.get(`clear-${key}`)) {
+			if (formData.get(`clear-${key}`)) {
 				values[key] = '';
 				continue;
 			}
@@ -584,7 +584,7 @@ export const actions: Actions = {
 			);
 		}
 
-		const logoEntry = fd.get('logoFile');
+		const logoEntry = formData.get('logoFile');
 
 		if (logoEntry instanceof File && logoEntry.size > 0) {
 			if (!allowedImage.has(logoEntry.type)) {
@@ -609,7 +609,7 @@ export const actions: Actions = {
 
 			const buffer = Buffer.from(await logoEntry.arrayBuffer());
 			values['brand.logo'] = `data:${logoEntry.type};base64,${buffer.toString('base64')}`;
-		} else if (fd.get('clearLogo')) {
+		} else if (formData.get('clearLogo')) {
 			values['brand.logo'] = '';
 		} else {
 			const logoUrl = String(data['brand.logo'] ?? '').trim();

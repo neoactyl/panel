@@ -40,8 +40,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 
 export const actions: Actions = {
 	save: async ({ locals, params, request }) => {
-		const fd = await request.formData();
-		const form = await superValidate(fd, zod4(softwarePolicySchema), { id: 'policy' });
+		const formData = await request.formData();
+		const form = await superValidate(formData, zod4(softwarePolicySchema), { id: 'policy' });
 
 		const denied = await adminFormFailure(form, locals);
 		if (denied) return denied;
