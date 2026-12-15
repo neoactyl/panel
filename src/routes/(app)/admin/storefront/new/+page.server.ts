@@ -1,11 +1,11 @@
 ﻿import { redirect } from '@sveltejs/kit';
-import { isAdmin, requireAdmin } from '#lib/server/auth/admin.ts';
+import {requireAdmin} from '#lib/server/auth/admin.ts';
 import {
 	loadStorefrontCatalog,
 	saveStorefrontItem,
 	type StorefrontItemValues
 } from '#lib/server/catalog/storefront-admin.ts';
-import { firstFormError } from '#lib/server/form-error.ts';
+import { adminFormFailure, firstFormError } from '#lib/server/form-error.ts';
 import { storefrontItemSchema } from '#lib/schemas.ts';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
@@ -32,9 +32,8 @@ export const actions: Actions = {
 	save: async ({ locals, request }) => {
 		const form = await superValidate(request, zod4(storefrontItemSchema), { id: 'item' });
 
-		if (!isAdmin(locals.user)) {
-			return message(form, 'Administrator access is required.', { status: 403 });
-		}
+		const denied = adminFormFailure(form, locals);
+		if (denied) return denied;
 
 		if (!form.valid) {
 			return message(form, firstFormError(form), { status: 400 });

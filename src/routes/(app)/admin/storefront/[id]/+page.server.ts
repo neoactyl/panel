@@ -1,5 +1,5 @@
 ﻿import { error, redirect } from '@sveltejs/kit';
-import { isAdmin, requireAdmin } from '#lib/server/auth/admin.ts';
+import {requireAdmin} from '#lib/server/auth/admin.ts';
 import {
 	deleteStorefrontItem,
 	getStorefrontItem,
@@ -7,7 +7,7 @@ import {
 	saveStorefrontItem,
 	type StorefrontItemValues
 } from '#lib/server/catalog/storefront-admin.ts';
-import { firstFormError } from '#lib/server/form-error.ts';
+import { adminFormFailure, firstFormError } from '#lib/server/form-error.ts';
 import { storefrontItemSchema, emptySchema } from '#lib/schemas.ts';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
@@ -66,9 +66,8 @@ export const actions: Actions = {
 	save: async ({ locals, params, request }) => {
 		const form = await superValidate(request, zod4(storefrontItemSchema), { id: 'item' });
 
-		if (!isAdmin(locals.user)) {
-			return message(form, 'Administrator access is required.', { status: 403 });
-		}
+		const denied = adminFormFailure(form, locals);
+		if (denied) return denied;
 
 		if (!form.valid) {
 			return message(form, firstFormError(form), { status: 400 });
@@ -130,9 +129,8 @@ export const actions: Actions = {
 	delete: async ({ locals, params, request }) => {
 		const form = await superValidate(request, zod4(emptySchema), { id: 'delete' });
 
-		if (!isAdmin(locals.user)) {
-			return message(form, 'Administrator access is required.', { status: 403 });
-		}
+		const denied = adminFormFailure(form, locals);
+		if (denied) return denied;
 
 		const deleted = await deleteStorefrontItem(params.id, locals.user?.id);
 		if (!deleted) return message(form, 'Storefront item not found.', { status: 404 });

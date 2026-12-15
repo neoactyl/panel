@@ -1,5 +1,5 @@
 ﻿import { error, redirect } from '@sveltejs/kit';
-import { isAdmin, requireAdmin } from '#lib/server/auth/admin.ts';
+import {requireAdmin} from '#lib/server/auth/admin.ts';
 import { toInt } from '#lib/server/forms.ts';
 import { getAdapter } from '#lib/server/panel/adapter.ts';
 import {
@@ -7,7 +7,7 @@ import {
 	resetSoftwarePolicy,
 	saveSoftwarePolicy
 } from '#lib/server/catalog/software-policy.ts';
-import { firstFormError } from '#lib/server/form-error.ts';
+import { adminFormFailure, firstFormError } from '#lib/server/form-error.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { softwarePolicySchema, emptySchema } from '#lib/schemas.ts';
 import { message, superValidate } from 'sveltekit-superforms/server';
@@ -81,9 +81,8 @@ export const actions: Actions = {
 		const fd = await request.formData();
 		const form = await superValidate(fd, zod4(softwarePolicySchema), { id: 'policy' });
 
-		if (!isAdmin(locals.user)) {
-			return message(form, 'Administrator access is required.', { status: 403 });
-		}
+		const denied = adminFormFailure(form, locals);
+		if (denied) return denied;
 
 		const groupId = toInt(params.groupId);
 		const softwareId = toInt(params.softwareId);
@@ -143,9 +142,8 @@ export const actions: Actions = {
 	reset: async ({ locals, params, request }) => {
 		const form = await superValidate(request, zod4(emptySchema), { id: 'reset' });
 
-		if (!isAdmin(locals.user)) {
-			return message(form, 'Administrator access is required.', { status: 403 });
-		}
+		const denied = adminFormFailure(form, locals);
+		if (denied) return denied;
 
 		const softwareId = toInt(params.softwareId);
 		if (softwareId === null) {

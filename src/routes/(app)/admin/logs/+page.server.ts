@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { count, desc, gte } from 'drizzle-orm';
-import { isAdmin, requireAdmin } from '#lib/server/auth/admin.ts';
+import { requireAdmin } from '#lib/server/auth/admin.ts';
 import { db } from '#lib/server/db/index.ts';
 import { activityLog, errorLog } from '#lib/server/db/ops.ts';
 import {
@@ -14,7 +14,7 @@ import type { Actions, PageServerLoad } from './$types';
 const PER_PAGE = 25;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	if (!isAdmin(locals.user)) error(403, { message: 'Administrator access is required.' });
+	requireAdmin(locals);
 
 	await pruneExpiredLogs();
 
