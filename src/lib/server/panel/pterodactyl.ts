@@ -464,11 +464,6 @@ export class Pterodactyl extends Adapter {
 						? []
 						: ['stop', 'kill'];
 
-		const allocations = raw.relationships?.allocations?.data?.map((entry) => entry.attributes);
-		const primary =
-			allocations?.find((entry) => entry.id === ('allocation' in raw ? raw.allocation : undefined)) ??
-			allocations?.find((entry) => entry.is_default);
-
 		const nodeName = isClientServer(raw)
 			? typeof raw.node === 'string'
 				? raw.node
