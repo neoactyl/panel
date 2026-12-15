@@ -89,10 +89,6 @@ export const deleteUser = async (
   userId: string,
   deletePanelAccount: boolean = false,
 ) => {
-  // Prevent deleting yourself
-  // This should be checked by the caller
-
-  // If requested, delete the panel account too
   if (deletePanelAccount) {
     const panelAccountData = await getPanelAccount(userId);
     if (panelAccountData) {
@@ -100,7 +96,6 @@ export const deleteUser = async (
       if (adapter.capabilities.accounts.delete) {
         await adapter.deleteUser(panelAccountData.panelUserId);
       }
-      // Delete the link in our database
       await db
         .delete(panelAccount)
         .where(eq(panelAccount.userId, userId))
@@ -108,10 +103,8 @@ export const deleteUser = async (
     }
   }
 
-  // Delete user's sessions
   await db.delete(session).where(eq(session.userId, userId)).run();
 
-  // Finally delete the user
   await db.delete(user).where(eq(user.id, userId)).run();
   invalidateAdminCache();
 };

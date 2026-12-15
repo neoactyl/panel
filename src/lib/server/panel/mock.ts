@@ -274,7 +274,7 @@ export class MockAdapter extends Adapter {
     return clone(this.#server(id));
   }
 
-  /*async getPanelBlueprint(
+  override async getPanelBlueprint(
     scope: PanelScope,
     serverId?: string,
   ): Promise<PanelBlueprint> {
@@ -356,7 +356,7 @@ export class MockAdapter extends Adapter {
         },
       ],
     };
-  }*/
+  }
 
   override async getPanelPrompts(
     scope: PanelScope,
@@ -1102,7 +1102,6 @@ export class MockAdapter extends Adapter {
   }
 
   override async deleteUser(userId: string): Promise<void> {
-    // Mock implementation - just log it
   }
 
   override async listActivities(id: string): Promise<Activity[]> {

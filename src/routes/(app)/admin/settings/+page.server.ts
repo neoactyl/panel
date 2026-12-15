@@ -449,11 +449,10 @@ export const actions: Actions = {
       }
     
       const input = String(data[key] ?? "").trim();
-      // Only update if there's new input, otherwise keep the existing value
+      // Blank secret fields preserve the stored value.
       if (input) {
         values[key] = input;
       } else {
-        // If no new input, keep the existing value
         const currentValue = getSetting(key);
         if (currentValue) {
           values[key] = currentValue;
