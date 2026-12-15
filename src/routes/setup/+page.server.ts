@@ -3,7 +3,7 @@ import { getAuth, type AuthApi } from '#lib/server/auth/auth.ts';
 import { hasAdmin, hasAdminUncached, setUserRole } from '#lib/server/auth/admin.ts';
 import { user } from '#lib/server/db/auth.schema.ts';
 import { db } from '#lib/server/db/index.ts';
-import { resetAdapter } from '#lib/server/panel/adapter.ts';
+import { resetAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { DEFAULT_PANEL_ADAPTER, findPanelAdapter } from '#lib/adapter/registry.ts';
 import { getPanelConfig, isSecurePanelUrl, loadSettings, updateSettings } from '#lib/server/config/settings.ts';
 import { setupSchema } from '#lib/schemas.ts';

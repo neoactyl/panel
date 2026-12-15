@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { adminFailure, requireAdmin } from '#lib/server/auth/admin.ts';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import {
   getPanelConfig,
   getSetting,

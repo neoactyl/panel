@@ -1,5 +1,5 @@
 import type { Software, SoftwareGroup } from '#lib/adapter/sdk.ts';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import {
 	DEFAULT_SOFTWARE_POLICY,
 	effectiveSoftwarePolicy,

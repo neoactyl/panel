@@ -1,6 +1,6 @@
 ﻿import { count, sql } from 'drizzle-orm';
 import { requireAdmin } from '#lib/server/auth/admin.ts';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { db } from '#lib/server/db/index.ts';
 import { user } from '#lib/server/db/auth.schema.ts';
 import { activityLog, creditTransaction, errorLog } from '#lib/server/db/operational-schema.ts';

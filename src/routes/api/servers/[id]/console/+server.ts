@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { WebSocket, type RawData } from 'ws';
 import { AdapterError, type WebsocketCredentials } from '#lib/adapter/sdk.ts';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { throwAdapterError } from '#lib/server/adapter-error.ts';
 import { serverFeatureEnabled } from '#lib/server/config/settings.ts';
 import type { RequestHandler } from './$types';

@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { type PanelBlueprint } from '#lib/adapter/sdk.ts';
 import { isUnsupportedAdapterError } from '#lib/server/adapter-error.ts';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import type { PageServerLoad } from './$types';
 
 const normalize = (path: string) => path.replace(/^\/+|\/+$/g, '');

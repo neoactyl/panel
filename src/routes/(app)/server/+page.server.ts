@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { getBool } from '#lib/server/config/settings.ts';
 import {
 	ensureServerBillings,

@@ -1,7 +1,7 @@
 import { requireUser } from '#lib/server/auth/admin.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { AdapterError, type CreateServer } from '#lib/adapter/sdk.ts';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { getRenewalSettings } from '#lib/server/billing/billing.ts';
 import { provisionServer } from '#lib/server/billing/provision.ts';
 import { CreditError, getCreditBalance } from '#lib/server/billing/credits.ts';

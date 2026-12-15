@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { AdapterError, FILES_ROOT } from '#lib/adapter/sdk.ts';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { adapterErrorJson } from '#lib/server/adapter-error.ts';
 import { serverEnv } from '#lib/server/config/env.ts';
 import { serverFeatureEnabled } from '#lib/server/config/settings.ts';

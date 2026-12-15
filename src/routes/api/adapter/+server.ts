@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { error, json } from '@sveltejs/kit';
 import { AdapterError, CLIENT_ADAPTER_METHODS, type ClientAdapterMethod } from '#lib/adapter/sdk.ts';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { adapterErrorStatus } from '#lib/server/adapter-error.ts';
 import { serverEnv } from '#lib/server/config/env.ts';
 import { serverFeatureEnabled } from '#lib/server/config/settings.ts';

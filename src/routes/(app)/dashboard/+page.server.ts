@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { getAuth } from '#lib/server/auth/auth.ts';
 import { requireUser } from '#lib/server/auth/admin.ts';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { panelAuthEnabled } from '#lib/server/auth/panel-auth.ts';
 import { getEffectiveQuota } from '#lib/server/quota/user.ts';
 import { setUserSetting } from '#lib/server/db/user-settings.ts';

@@ -1,5 +1,5 @@
 import { and, asc, eq } from 'drizzle-orm';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { db } from '#lib/server/db/index.ts';
 import { storefrontItem, storefrontRedemption } from '#lib/server/db/operational-schema.ts';
 import { logActivity } from '#lib/server/system/logs.ts';

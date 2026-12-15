@@ -61,7 +61,7 @@ The adapter layer is the boundary between the panel and a game hosting backend. 
 
 - `src/lib/adapter/sdk.ts` defines the contract types and capabilities; `src/lib/server/panel/base.ts` holds the abstract `Adapter` implementation (authenticated requests, error mapping, shared sequences such as the Minecraft EULA prompt/accept flow) that real adapters extend. Normalized types include `Server`, `Node`, `Backup`, and `Schedule`.
 - `src/lib/adapter/client.ts` is the typed browser client used by Svelte components.
-- `src/lib/server/panel/adapter.ts` selects and caches an adapter from panel settings. It also wraps calls with error normalization, activity logging, and per-user ownership checks. Adapters that cannot link panel accounts use the `server_ownership` table so server ids stay bound to Neoactyl users.
+- `src/lib/server/panel/guarded-adapter.ts` selects and caches an adapter from panel settings. It also wraps calls with error normalization, activity logging, and per-user ownership checks. Adapters that cannot link panel accounts use the `server_ownership` table so server ids stay bound to Neoactyl users.
 - `src/lib/server/panel/calagopus.ts`, `pterodactyl.ts`, and `mock.ts` are the current implementations (one file per backend; shared logic lives in the base class, and a backend file is split by capability only when that area is next reworked).
 
 Adapters declare capabilities so the UI can hide unsupported features. Required methods throw `AdapterError` with a normalized code (`UNAUTHORIZED`, `NOT_FOUND`, `VALIDATION`, `NETWORK`, `UNSUPPORTED`, and so on), which the server logs and the UI can display safely.

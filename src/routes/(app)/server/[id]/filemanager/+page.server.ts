@@ -3,7 +3,7 @@ import { fail } from '@sveltejs/kit';
 import { FILES_ROOT } from '#lib/adapter/sdk.ts';
 import { formString } from '#lib/server/forms.ts';
 import { actionFailure } from '#lib/server/action-error.ts';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const resolveDirectory = (value: string) => {

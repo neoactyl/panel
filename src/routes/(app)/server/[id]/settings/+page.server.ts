@@ -10,7 +10,7 @@ import {
 import { CreditError } from '#lib/server/billing/credits.ts';
 import { formatTimeRemaining, getRenewalWindow } from '#lib/renewal-window.ts';
 import { toInt } from '#lib/server/forms.ts';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { quotaIsEnforced, resourceTotals, withUserQuotaLock } from '#lib/server/quota/resources.ts';
 import { getEffectiveQuota } from '#lib/server/quota/user.ts';
 import { logActivity } from '#lib/server/system/logs.ts';

@@ -8,7 +8,7 @@ import {
 	remainingResources,
 	resourceTotals,
 } from '#lib/server/quota/resources.ts';
-import { canUseUserAdapter, getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { canUseUserAdapter, getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { getRenewalSettings } from '#lib/server/billing/billing.ts';
 import { provisionServer, refundProvisionCharge } from '#lib/server/billing/provision.ts';
 import { CreditError, spendCredits } from '#lib/server/billing/credits.ts';

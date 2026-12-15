@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { z } from 'zod';
-import { resetAdapter } from '#lib/server/panel/adapter.ts';
+import { resetAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { requireAdmin } from '#lib/server/auth/admin.ts';
 import { DEFAULT_PANEL_ADAPTER, PANEL_ADAPTERS, PANEL_ADAPTER_IDS, findPanelAdapter } from '#lib/adapter/registry.ts';
 import { logActivity } from '#lib/server/system/logs.ts';

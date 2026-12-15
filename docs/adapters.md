@@ -16,7 +16,7 @@ Pterodactyl exposes two separate APIs. The Application API key (the panel token)
 
 ## How selection works
 
-`getAdapter()` in `src/lib/server/panel/adapter.ts` reads the panel settings and asks the registry for the matching adapter definition:
+`getAdapter()` in `src/lib/server/panel/guarded-adapter.ts` reads the panel settings and asks the registry for the matching adapter definition:
 
 ```ts
 const { adapter: kind, url, token, clientToken } = getPanelConfig();
@@ -32,7 +32,7 @@ adapter = createPanelAdapter(
 );
 ```
 
-`createPanelAdapter()` in `src/lib/server/panel/adapters.ts` maps the selected id to its class.
+`createPanelAdapter()` in `src/lib/server/panel/create-panel-adapter.ts` maps the selected id to its class.
 
 The instance is cached until settings change (`resetAdapter()`). Calls are wrapped so that:
 
@@ -123,7 +123,7 @@ The Pterodactyl adapter currently sets all account capabilities to `false`: Pter
 1. Create a class under `src/lib/server/panel/` that extends `Adapter`.
 2. Implement the required methods and the optional features you can support.
 3. Declare all capability groups and booleans accurately.
-4. Add the adapter to the selection logic in `src/lib/server/panel/adapter.ts`.
+4. Add the adapter to the selection logic in `src/lib/server/panel/guarded-adapter.ts`.
 5. Allow the adapter to be selected during setup and in the admin settings UI.
 6. Add any required configuration to panel settings, with defaults in `src/lib/server/config/settings.ts`.
 7. Write tests for payload normalization and error mapping where the logic is non-trivial.

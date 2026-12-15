@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { db } from '#lib/server/db/index.ts';
 import { panelAccount } from '#lib/server/db/schema.ts';
 import { fetchWithTimeout } from '#lib/http.ts';

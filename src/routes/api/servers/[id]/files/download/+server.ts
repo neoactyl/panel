@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { throwAdapterError } from '#lib/server/adapter-error.ts';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { serverFeatureEnabled } from '#lib/server/config/settings.ts';
 import { downloadResponse, fetchSafeDownload, sanitizeDownloadFilename } from '#lib/server/downloads.ts';
 import type { RequestHandler } from './$types';

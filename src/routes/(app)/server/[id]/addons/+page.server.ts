@@ -1,6 +1,6 @@
 import { requireUser } from '#lib/server/auth/admin.ts';
 import { error, fail } from '@sveltejs/kit';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import {
 	defaultAddonDirectory,
 	installAddon,

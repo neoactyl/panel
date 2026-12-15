@@ -1,7 +1,7 @@
 import { count, eq } from 'drizzle-orm';
 import { requireAdmin } from '#lib/server/auth/admin.ts';
 import { ADMIN_ROLE } from '#lib/schemas.ts';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { db } from '#lib/server/db/index.ts';
 import { user } from '#lib/server/db/auth.schema.ts';
 import { getPanelConfig, getQuota, getSetting } from '#lib/server/config/settings.ts';

@@ -1,7 +1,7 @@
 ﻿import { error, redirect } from '@sveltejs/kit';
 import {requireAdmin} from '#lib/server/auth/admin.ts';
 import { toInt } from '#lib/server/forms.ts';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { getGroupPolicy, resetGroupPolicy, saveGroupPolicy } from '#lib/server/catalog/software-policy.ts';
 import { adminFormFailure, firstFormError } from '#lib/server/form-error.ts';
 import { softwarePolicySchema, emptySchema } from '#lib/schemas.ts';

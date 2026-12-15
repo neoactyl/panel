@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { AdapterError } from '#lib/adapter/sdk.ts';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { deleteServerOwner } from '#lib/server/panel/ownership.ts';
 import { CreditError, spendCredits } from '#lib/server/billing/credits.ts';
 import { invalidateBillingAccessCache } from '#lib/server/billing/access.ts';

@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { session, user } from '#lib/server/db/auth.schema.ts';
 import { panelAccount } from '#lib/server/db/schema.ts';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { getPanelAccount } from '#lib/server/auth/panel-auth.ts';
 import { ADMIN_ROLE, USER_ROLE } from '#lib/schemas.ts';
 
