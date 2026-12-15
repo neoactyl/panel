@@ -107,7 +107,6 @@
 			</Tabs.Trigger>
 		</Tabs.List>
 
-		<!-- TOP UP -->
 		<Tabs.Content value="topup" class="space-y-4">
 			{@render formMessage('checkout')}
 
@@ -222,7 +221,6 @@
 			{/if}
 		</Tabs.Content>
 
-		<!-- HISTORY -->
 		<Tabs.Content value="history">
 			{#if data.history.length === 0}
 				<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
@@ -257,7 +255,6 @@
 			{/if}
 		</Tabs.Content>
 
-		<!-- GIFT -->
 		<Tabs.Content value="gift">
 			{@render formMessage('gift')}
 
@@ -286,7 +283,6 @@
 			</form>
 		</Tabs.Content>
 
-		<!-- REDEEM -->
 		<Tabs.Content value="redeem">
 			{@render formMessage('redeem')}
 

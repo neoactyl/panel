@@ -324,7 +324,6 @@ const processMemberAdd = async (member: GuildMember) => {
 		}
 	}
 
-	// Always rebuild the cache from the freshest data we have.
 	state.inviteCache.set(guild.id, toCache(current.entries()));
 
 	if (!inviterId) {

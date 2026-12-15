@@ -1,4 +1,4 @@
-import { AdapterError, errorForStatus } from "#lib/adapter/sdk.ts";
+import { AdapterError, FILES_ROOT, errorForStatus } from "#lib/adapter/sdk.ts";
 import { fetchWithTimeout, readResponseBytesCapped } from "#lib/http.ts";
 
 export const parentPath = (path: string): string => {
@@ -9,6 +9,13 @@ export const parentPath = (path: string): string => {
 
 export const basenamePath = (path: string): string =>
 	path.replace(/\/+$/, "").split("/").pop() ?? path;
+
+export const panelPath = (path: string): string => {
+	const normalized = path.replace(/\\/g, "/");
+	if (normalized === FILES_ROOT) return "/";
+	if (normalized.startsWith(`${FILES_ROOT}/`)) return normalized.slice(FILES_ROOT.length);
+	return normalized;
+};
 
 export async function fetchBytesCapped(
 	url: string,

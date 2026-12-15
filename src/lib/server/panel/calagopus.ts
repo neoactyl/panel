@@ -1,7 +1,7 @@
 import { Adapter } from './base.ts';
 import { Buffer } from 'node:buffer';
 import { fetchWithTimeout } from '#lib/http.ts';
-import { basenamePath, fetchBytesCapped, parentPath } from './helpers.ts';
+import { basenamePath, fetchBytesCapped, panelPath, parentPath } from './helpers.ts';
 import {
 	AdapterError,
 	DEFAULT_SERVER_LIMITS,
@@ -1255,20 +1255,11 @@ export class Calagopus extends Adapter {
 			});
 	}
 
-	#panelPath(path: string): string {
-		const normalized = path.replace(/\\/g, '/');
-		if (normalized === FILES_ROOT) return '/';
-		if (normalized.startsWith(`${FILES_ROOT}/`)) {
-			return normalized.slice(FILES_ROOT.length);
-		}
-		return normalized;
-	}
-
 	override async listFiles(id: string, directory: string): Promise<FileEntry[]> {
 		const response = await this.request<{
 			entries: Paginated<CalagopusFileEntry>;
 		}>(
-			`/api/client/servers/${encodeURIComponent(id)}/files/list?directory=${encodeURIComponent(this.#panelPath(directory))}&sort=name_asc`,
+			`/api/client/servers/${encodeURIComponent(id)}/files/list?directory=${encodeURIComponent(panelPath(directory))}&sort=name_asc`,
 		);
 
 		const entries = response.entries.data ?? [];
@@ -1310,7 +1301,7 @@ export class Calagopus extends Adapter {
 
 	override async createDirectory(id: string, directory: string, name: string): Promise<FileEntry> {
 		await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/create-directory`, 'POST', {
-			root: this.#panelPath(directory),
+			root: panelPath(directory),
 			name,
 		});
 
@@ -1336,7 +1327,7 @@ export class Calagopus extends Adapter {
 		await Promise.all(
 			[...groups].map(([root, files]) =>
 				this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/delete`, 'POST', {
-					root: this.#panelPath(root),
+					root: panelPath(root),
 					files,
 				}),
 			),
@@ -1345,14 +1336,14 @@ export class Calagopus extends Adapter {
 
 	override async renameFile(id: string, from: string, to: string): Promise<void> {
 		await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/rename`, 'POST', {
-			root: this.#panelPath(parentPath(from)),
+			root: panelPath(parentPath(from)),
 			files: [{ from: basenamePath(from), to: basenamePath(to) }],
 		});
 	}
 
 	override async copyFile(id: string, from: string, to: string): Promise<void> {
 		await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/copy`, 'POST', {
-			location: this.#panelPath(parentPath(to)),
+			location: panelPath(parentPath(to)),
 			files: [basenamePath(from)],
 		});
 	}
@@ -1360,7 +1351,7 @@ export class Calagopus extends Adapter {
 	override async compressFiles(id: string, paths: string[], _name: string): Promise<FileEntry> {
 		const response = (await (
 			await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/compress`, 'POST', {
-				root: this.#panelPath(parentPath(paths[0] ?? FILES_ROOT)),
+				root: panelPath(parentPath(paths[0] ?? FILES_ROOT)),
 				files: paths.map((path) => basenamePath(path)),
 			})
 		).json()) as { file?: { name: string; size: number } };
@@ -1377,7 +1368,7 @@ export class Calagopus extends Adapter {
 
 	override async decompressFile(id: string, path: string): Promise<void> {
 		await this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/decompress`, 'POST', {
-			root: this.#panelPath(parentPath(path)),
+			root: panelPath(parentPath(path)),
 			file: basenamePath(path),
 		});
 	}
@@ -1395,7 +1386,7 @@ export class Calagopus extends Adapter {
 		await Promise.all(
 			[...groups].map(([root, files]) =>
 				this.#jsonRequest(`/api/client/servers/${encodeURIComponent(id)}/files/chmod`, 'POST', {
-					root: this.#panelPath(root),
+					root: panelPath(root),
 					files,
 				}),
 			),
@@ -1408,7 +1399,7 @@ export class Calagopus extends Adapter {
 		const { url } = await this.request<{ url: string }>(`/api/client/servers/${encodeURIComponent(id)}/files/upload`);
 
 		const endpoint = new URL(url, this.url);
-		endpoint.searchParams.set('directory', this.#panelPath(directory));
+		endpoint.searchParams.set('directory', panelPath(directory));
 
 		const form = new FormData();
 
@@ -1448,7 +1439,7 @@ export class Calagopus extends Adapter {
 			attributes?: { url?: string };
 			url?: string;
 		}>(
-			`/api/client/servers/${encodeURIComponent(id)}/files/download?file=${encodeURIComponent(this.#panelPath(path))}`,
+			`/api/client/servers/${encodeURIComponent(id)}/files/download?file=${encodeURIComponent(panelPath(path))}`,
 		);
 
 		return response.attributes?.url ?? response.url ?? null;
@@ -1456,13 +1447,13 @@ export class Calagopus extends Adapter {
 
 	override async readFile(id: string, path: string): Promise<string> {
 		return this.#requestText(
-			`/api/client/servers/${encodeURIComponent(id)}/files/contents?file=${encodeURIComponent(this.#panelPath(path))}`,
+			`/api/client/servers/${encodeURIComponent(id)}/files/contents?file=${encodeURIComponent(panelPath(path))}`,
 		);
 	}
 
 	override async writeFile(id: string, path: string, content: string): Promise<void> {
 		await this.#requestText(
-			`/api/client/servers/${encodeURIComponent(id)}/files/write?file=${encodeURIComponent(this.#panelPath(path))}`,
+			`/api/client/servers/${encodeURIComponent(id)}/files/write?file=${encodeURIComponent(panelPath(path))}`,
 			{
 				method: 'POST',
 				body: content,

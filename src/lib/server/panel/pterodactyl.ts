@@ -2,7 +2,7 @@ import { Adapter } from './base.ts';
 import { Buffer } from 'node:buffer';
 import { WebSocket } from 'ws';
 import { fetchWithTimeout } from '#lib/http.ts';
-import { basenamePath, fetchBytesCapped, parentPath } from './helpers.ts';
+import { basenamePath, fetchBytesCapped, panelPath, parentPath } from './helpers.ts';
 import {
 	AdapterError,
 	DEFAULT_SERVER_LIMITS,
@@ -443,15 +443,6 @@ export class Pterodactyl extends Adapter {
 		if (match) return match;
 
 		throw new AdapterError('Server not found', 'NOT_FOUND', 404);
-	}
-
-	#panelPath(path: string): string {
-		const normalized = path.replace(/\\/g, '/');
-		if (normalized === FILES_ROOT) return '/';
-		if (normalized.startsWith(`${FILES_ROOT}/`)) {
-			return normalized.slice(FILES_ROOT.length);
-		}
-		return normalized;
 	}
 
 	#toServer(raw: PteroAppServer | PteroClientServer, usage?: ResourceUsage | null): Server {
@@ -1211,7 +1202,7 @@ export class Pterodactyl extends Adapter {
 		const { identifier } = await this.#resolveServer(id);
 		const response = await this.#json<PteroList<PteroFile>>(
 			'client',
-			`/api/client/servers/${encode(identifier)}/files/list?directory=${encode(this.#panelPath(directory))}`,
+			`/api/client/servers/${encode(identifier)}/files/list?directory=${encode(panelPath(directory))}`,
 		);
 
 		return (response.data ?? []).map((resource) => {
@@ -1241,7 +1232,7 @@ export class Pterodactyl extends Adapter {
 		const { identifier } = await this.#resolveServer(id);
 		const response = await this.#send(
 			'client',
-			`/api/client/servers/${encode(identifier)}/files/contents?file=${encode(this.#panelPath(path))}`,
+			`/api/client/servers/${encode(identifier)}/files/contents?file=${encode(panelPath(path))}`,
 		);
 
 		return this.readResponseTextCapped(response);
@@ -1251,7 +1242,7 @@ export class Pterodactyl extends Adapter {
 		const { identifier } = await this.#resolveServer(id);
 		await this.#send(
 			'client',
-			`/api/client/servers/${encode(identifier)}/files/write?file=${encode(this.#panelPath(path))}`,
+			`/api/client/servers/${encode(identifier)}/files/write?file=${encode(panelPath(path))}`,
 			{
 				method: 'POST',
 				body: content,
@@ -1281,7 +1272,7 @@ export class Pterodactyl extends Adapter {
 			'client',
 			`/api/client/servers/${encode(identifier)}/files/create-folder`,
 			this.#jsonInit('POST', {
-				root: this.#panelPath(directory),
+				root: panelPath(directory),
 				name,
 			}),
 		);
@@ -1312,7 +1303,7 @@ export class Pterodactyl extends Adapter {
 					'client',
 					`/api/client/servers/${encode(identifier)}/files/delete`,
 					this.#jsonInit('POST', {
-						root: this.#panelPath(root),
+						root: panelPath(root),
 						files,
 					}),
 				),
@@ -1327,7 +1318,7 @@ export class Pterodactyl extends Adapter {
 			'client',
 			`/api/client/servers/${encode(identifier)}/files/rename`,
 			this.#jsonInit('POST', {
-				root: this.#panelPath(parentPath(from)),
+				root: panelPath(parentPath(from)),
 				files: [{ from: basenamePath(from), to: basenamePath(to) }],
 			}),
 		);
@@ -1340,7 +1331,7 @@ export class Pterodactyl extends Adapter {
 			'client',
 			`/api/client/servers/${encode(identifier)}/files/copy`,
 			this.#jsonInit('POST', {
-				location: this.#panelPath(parentPath(to)),
+				location: panelPath(parentPath(to)),
 				files: [basenamePath(from)],
 			}),
 		);
@@ -1354,7 +1345,7 @@ export class Pterodactyl extends Adapter {
 			'client',
 			`/api/client/servers/${encode(identifier)}/files/compress`,
 			this.#jsonInit('POST', {
-				root: this.#panelPath(parentPath(first)),
+				root: panelPath(parentPath(first)),
 				files: paths.map((path) => basenamePath(path)),
 			}),
 		);
@@ -1375,7 +1366,7 @@ export class Pterodactyl extends Adapter {
 			'client',
 			`/api/client/servers/${encode(identifier)}/files/decompress`,
 			this.#jsonInit('POST', {
-				root: this.#panelPath(parentPath(path)),
+				root: panelPath(parentPath(path)),
 				file: basenamePath(path),
 			}),
 		);
@@ -1385,7 +1376,7 @@ export class Pterodactyl extends Adapter {
 		const { identifier } = await this.#resolveServer(id);
 		const response = await this.#resource<{ url?: string }>(
 			'client',
-			`/api/client/servers/${encode(identifier)}/files/download?file=${encode(this.#panelPath(path))}`,
+			`/api/client/servers/${encode(identifier)}/files/download?file=${encode(panelPath(path))}`,
 		);
 
 		return response.attributes.url ?? null;
@@ -1407,7 +1398,7 @@ export class Pterodactyl extends Adapter {
 				this.#jsonVoid(
 					'client',
 					`/api/client/servers/${encode(identifier)}/files/chmod`,
-					this.#jsonInit('POST', { root: this.#panelPath(root), files }),
+					this.#jsonInit('POST', { root: panelPath(root), files }),
 				),
 			),
 		);
@@ -1427,7 +1418,7 @@ export class Pterodactyl extends Adapter {
 		}
 
 		const endpoint = new URL(response.attributes.url, this.url);
-		endpoint.searchParams.set('directory', this.#panelPath(directory));
+		endpoint.searchParams.set('directory', panelPath(directory));
 
 		const form = new FormData();
 

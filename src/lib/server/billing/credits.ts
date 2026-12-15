@@ -116,7 +116,6 @@ const applyBalance = async (
 };
 
 const applyEntryWith = async (executor: CreditExecutor, entry: CreditEntry, delta: number) => {
-	// Fast path: this reference was already applied.
 	const existing = await executor
 		.select({ id: creditTransaction.id })
 		.from(creditTransaction)
