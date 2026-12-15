@@ -178,18 +178,9 @@ export const listTopupOptions = async (includeDisabled = false) => {
   }));
 };
 
-// Helper function to convert numbers to strings when they can't be safely represented as JavaScript numbers
 function safeNumberToString(value: bigint | number): string {
-  try {
-    // Try to convert to a safe JavaScript number first
-    const num = Number(value);
-    if (Number.isSafeInteger(num)) {
-      return num.toString();
-    }
-  } catch (e) {
-    // Fallback to string representation if conversion fails
-  }
-  return value.toString();
+  const num = Number(value);
+  return Number.isSafeInteger(num) ? num.toString() : value.toString();
 }
 
 export const resolveTopupQuote = async ({
