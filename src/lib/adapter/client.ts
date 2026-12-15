@@ -1,4 +1,4 @@
-import { AdapterError } from './sdk';
+import { AdapterError, PANEL_ERROR_CODES, type PanelErrorCode } from './sdk';
 import type {
 	Adapter,
 	ClientAdapterMethod,
@@ -47,9 +47,14 @@ const call = async <T>(method: string, ...args: unknown[]): Promise<T> => {
 			| { message?: string; code?: string }
 			| null;
 
+		const rawCode = body?.code as PanelErrorCode | undefined;
+		const code: PanelErrorCode = PANEL_ERROR_CODES.includes(rawCode as PanelErrorCode)
+			? (rawCode as PanelErrorCode)
+			: 'UNKNOWN';
+
 		throw new AdapterError(
 			body?.message ?? `Adapter request failed (${response.status})`,
-			'UNKNOWN',
+			code,
 			response.status
 		);
 	}

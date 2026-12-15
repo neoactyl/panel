@@ -449,14 +449,17 @@ export type Activity = {
   timestamp: string;
 };
 
-export type PanelErrorCode =
-  | "UNAUTHORIZED"
-  | "NOT_FOUND"
-  | "VALIDATION"
-  | "RATE_LIMITED"
-  | "UNSUPPORTED"
-  | "NETWORK"
-  | "UNKNOWN";
+export const PANEL_ERROR_CODES = [
+  "UNAUTHORIZED",
+  "NOT_FOUND",
+  "VALIDATION",
+  "RATE_LIMITED",
+  "UNSUPPORTED",
+  "NETWORK",
+  "UNKNOWN",
+] as const;
+
+export type PanelErrorCode = (typeof PANEL_ERROR_CODES)[number];
 
 export class AdapterError extends Error {
   constructor(
