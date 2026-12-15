@@ -13,9 +13,12 @@ BR/hqvyNAxBepHOJnBfHkQqaox5diHGqdwXXLwiJKzoK5R26vaI3jg2+d69VPSGL
 const KEY = createPublicKey(PUBLIC_KEY);
 
 export class LinkvertiseError extends Error {
-	constructor(message: string) {
-		super(message);
+	code: 'VALIDATION';
+
+	constructor(message: string, code: LinkvertiseError['code'] = 'VALIDATION', cause?: unknown) {
+		super(message, { cause });
 		this.name = 'LinkvertiseError';
+		this.code = code;
 	}
 }
 
@@ -29,8 +32,8 @@ export const createLinkvertiseLink = (destination: string, publisherId: number) 
 
 	try {
 		url = new URL(destination);
-	} catch {
-		throw new LinkvertiseError('The destination URL is invalid.');
+	} catch (cause) {
+		throw new LinkvertiseError('The destination URL is invalid.', 'VALIDATION', cause);
 	}
 
 	if (url.protocol !== 'http:' && url.protocol !== 'https:') {

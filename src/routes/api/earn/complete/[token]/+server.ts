@@ -1,5 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
-import { EarnError, completeEarnTask } from '#lib/server/billing/earn.ts';
+import { EarnError, completeEarnTask } from '#lib/server/rewards/earn.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals, params }) => {

@@ -1,5 +1,5 @@
 import type { Software, SoftwareGroup } from '#lib/adapter/sdk.ts';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import {
 	DEFAULT_SOFTWARE_POLICY,
 	effectiveSoftwarePolicy,
@@ -20,7 +20,7 @@ export type AdminSoftware = Software & {
 export const loadSoftwareCatalog = async () => {
 	try {
 		const adapter = getAdapter();
-		adapter.refreshCatalog();
+		await adapter.refreshCatalog();
 
 		const [groups, eggs, policies] = await Promise.all([
 			adapter.listSoftwareGroups(),

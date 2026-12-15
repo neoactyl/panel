@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { getBool } from '#lib/server/config/settings.ts';
 import { db } from '#lib/server/db/index.ts';
-import { adSlot } from '#lib/server/db/ops.ts';
+import { adSlot } from '#lib/server/db/operational-schema.ts';
 
 export class AdError extends Error {
 	code: 'INVALID' | 'NOT_FOUND';
 
-	constructor(message: string, code: AdError['code'] = 'INVALID') {
-		super(message);
+	constructor(message: string, code: AdError['code'] = 'INVALID', cause?: unknown) {
+		super(message, { cause });
 		this.name = 'AdError';
 		this.code = code;
 	}
@@ -127,11 +127,12 @@ export const updateAdSlot = async (id: string, input: AdSlotInput) => {
 };
 
 export const setAdSlotEnabled = async (id: string, enabled: boolean) => {
-	await db
+	const updated = await db
 		.update(adSlot)
 		.set({ enabled, updatedAt: new Date() })
 		.where(eq(adSlot.id, id))
-		.run();
+		.returning({ id: adSlot.id });
+	if (!updated[0]) throw new AdError('Ad slot was not found.', 'NOT_FOUND');
 };
 
 export const deleteAdSlot = async (id: string) => {

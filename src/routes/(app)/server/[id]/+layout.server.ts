@@ -1,7 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { AdapterError, type Allocation, type PanelBlueprint, type PanelPrompt } from '#lib/adapter/sdk.ts';
 import { getServerBillingAccess } from '#lib/server/billing/access.ts';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { getServerFeatures, serverFeatureEnabled } from '#lib/server/config/settings.ts';
 import type { LayoutServerLoad } from './$types';
 

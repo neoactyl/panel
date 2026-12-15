@@ -18,25 +18,9 @@
  * be online together.
  */
 
-type BunModuleLoader = () => {
-  loader: "object";
-  exports: Record<string, string | undefined>;
-};
+import { resolveDatabaseUrl } from "../src/lib/server/db/connection.ts";
 
-type BunBuild = {
-  module(specifier: string, loader: BunModuleLoader): void;
-};
-
-type BunRuntime = {
-  plugin(plugin: { name: string; setup(build: BunBuild): void }): void;
-};
-
-import {
-  resolveDatabaseAuthToken,
-  resolveDatabaseUrl,
-} from "../src/lib/server/db/connection.ts";
-
-const runtime = (globalThis as typeof globalThis & { Bun?: BunRuntime }).Bun;
+const runtime = (globalThis as typeof globalThis & { Bun?: unknown }).Bun;
 
 if (!runtime) {
   console.error(
@@ -52,43 +36,20 @@ if (!resolveDatabaseUrl(process.env)) {
   process.exit(1);
 }
 
-// A separate process does not have SvelteKit's virtual `$app/env` or
-// `$app/env/private` modules. The bot does not use the web session/auth
-// configuration, so provide harmless placeholders for the values it does not
-// need. The bot token is read from DISCORD_BOT_TOKEN or from the encrypted
-// database setting; in the latter case SETTINGS_ENCRYPTION_KEY (or the same
-// BETTER_AUTH_SECRET used by the web process) must be available to decrypt it.
-const environment: Record<string, string | undefined> = { ...process.env };
-
-environment.DATABASE_URL ??= resolveDatabaseUrl(process.env);
-environment.DATABASE_AUTH_TOKEN ??= resolveDatabaseAuthToken(process.env);
-environment.ORIGIN ??= "http://localhost:5173";
-environment.BETTER_AUTH_URL ??= environment.ORIGIN;
-environment.BETTER_AUTH_SECRET ??= "standalone-discord-bot-placeholder-secret";
-
-if (!environment.SETTINGS_ENCRYPTION_KEY && !process.env.BETTER_AUTH_SECRET) {
+// The bot token is read from DISCORD_BOT_TOKEN or from the encrypted
+// database setting; in the latter case SETTINGS_ENCRYPTION_KEY (or the
+// same BETTER_AUTH_SECRET used by the web process) must be available to
+// decrypt it. The database and settings modules read process.env
+// directly, so no SvelteKit env shim is needed in this process.
+if (!process.env.SETTINGS_ENCRYPTION_KEY && !process.env.BETTER_AUTH_SECRET) {
   console.warn(
     "[discord] Neither SETTINGS_ENCRYPTION_KEY nor BETTER_AUTH_SECRET is set. " +
       "Stored secrets (including discord.botToken) cannot be decrypted unless DISCORD_BOT_TOKEN is provided directly.",
   );
 }
 
-runtime.plugin({
-  name: "sveltekit-private-env",
-  setup(build) {
-    build.module("$app/env/private", () => ({
-      loader: "object",
-      exports: environment,
-    }));
-    build.module("$app/env", () => ({
-      loader: "object",
-      exports: { building: false },
-    }));
-  },
-});
-
-// Imported dynamically so the shim above is registered before the bot's
-// dependency on `$app/env/private` is evaluated.
+// Imported dynamically so the DATABASE_URL check above runs before the
+// database client is created at module load.
 const { startDiscordBot, stopDiscordBot } = await import(
   "../src/lib/server/discord/bot.ts"
 );

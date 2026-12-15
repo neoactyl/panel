@@ -1,3 +1,8 @@
+/**
+ * Drizzle table definition for the `settings` key/value table only.
+ * The sole settings API is `config/settings.ts` (defaults, caching,
+ * secret encryption); do not query this table for ad-hoc settings access.
+ */
 import { sql } from 'drizzle-orm';
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 

@@ -40,7 +40,6 @@
 			};
 		};
 
-
 	const triggerClass =
 		'flex-none gap-2 rounded-none border border-transparent px-4 py-2 text-xs font-semibold tracking-widest text-white/50 uppercase transition ' +
 		'hover:text-white/80 ' +
@@ -108,54 +107,39 @@
 			</Tabs.Trigger>
 		</Tabs.List>
 
-		<!-- TOP UP -->
 		<Tabs.Content value="topup" class="space-y-4">
 			{@render formMessage('checkout')}
 
 			{#if !data.settings.purchasesAllowed}
-				<div
-					class="flex items-start gap-3 border border-white/10 bg-[#1a1a1a] px-4 py-4 text-sm text-white/50"
-				>
+				<div class="flex items-start gap-3 border border-white/10 bg-[#1a1a1a] px-4 py-4 text-sm text-white/50">
 					<IconAlertTriangle class="mt-0.5 size-4 shrink-0 text-amber-300/70" />
 					<p>Credit purchases are currently disabled by an administrator.</p>
 				</div>
 			{:else if !data.settings.stripeConfigured}
-				<NoticeBanner
-					tone="warning"
-					class="flex items-start gap-3 px-4 py-4"
-				>
+				<NoticeBanner tone="warning" class="flex items-start gap-3 px-4 py-4">
 					<IconAlertTriangle class="mt-0.5 size-4 shrink-0" />
 					<p>
-						Stripe is not connected yet. An administrator needs to add Stripe API keys in
-						Settings before credits can be purchased.
+						Stripe is not connected yet. An administrator needs to add Stripe API keys in Settings before credits can be
+						purchased.
 					</p>
 				</NoticeBanner>
 			{:else}
 				{#if data.options.length > 0}
 					<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
 						{#each data.options as option (option.id)}
-							<form
-								method="POST"
-								action="?/checkout"
-								class="flex"
-								use:enhance={submit('checkout', true)}
-							>
+							<form method="POST" action="?/checkout" class="flex" use:enhance={submit('checkout', true)}>
 								<Input type="hidden" name="optionId" value={option.id} />
 								<div
 									class="flex w-full flex-col border border-white/10 bg-[#1a1a1a] p-5 transition hover:border-indigo-500/40"
 								>
 									<div class="flex items-start justify-between gap-3">
 										<div>
-											<p
-												class="text-[10px] font-semibold tracking-widest text-indigo-300/70 uppercase"
-											>
+											<p class="text-[10px] font-semibold tracking-widest text-indigo-300/70 uppercase">
 												{option.label}
 											</p>
 											<p class="mt-2 text-2xl font-extrabold tracking-tight text-white">
 												{option.credits.toLocaleString()}
-												<span class="text-sm font-medium text-white/40"
-													>{data.settings.creditName}</span
-												>
+												<span class="text-sm font-medium text-white/40">{data.settings.creditName}</span>
 											</p>
 										</div>
 										{#if option.badge}
@@ -190,9 +174,7 @@
 						{/each}
 					</div>
 				{:else}
-					<div
-						class="border border-dashed border-white/10 bg-[#1a1a1a] px-4 py-8 text-center text-sm text-white/40"
-					>
+					<div class="border border-dashed border-white/10 bg-[#1a1a1a] px-4 py-8 text-center text-sm text-white/40">
 						No credit packages are available right now.
 					</div>
 				{/if}
@@ -224,7 +206,13 @@
 									class="bg-black/30 focus:border-indigo-500"
 								/>
 							</div>
-							<Button type="submit" variant="outline" size="sm" disabled={submitting === 'checkout'} class="border border-indigo-500/40 bg-indigo-500/10 px-5 py-2 text-xs font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-50">
+							<Button
+								type="submit"
+								variant="outline"
+								size="sm"
+								disabled={submitting === 'checkout'}
+								class="border border-indigo-500/40 bg-indigo-500/10 px-5 py-2 text-xs font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+							>
 								{submitting === 'checkout' ? 'Redirecting…' : 'Continue to Stripe'}
 							</Button>
 						</div>
@@ -233,53 +221,44 @@
 			{/if}
 		</Tabs.Content>
 
-		<!-- HISTORY -->
 		<Tabs.Content value="history">
 			{#if data.history.length === 0}
 				<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
-					<Card.Content class="px-4 py-6 text-sm text-white/40">
-					No credit purchases yet.
-				</Card.Content></Card.Root>
+					<Card.Content class="px-4 py-6 text-sm text-white/40">No credit purchases yet.</Card.Content>
+				</Card.Root>
 			{:else}
 				<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0">
 					<Card.Content class="p-0">
 						<div class="divide-y divide-white/5">
-					{#each data.history as entry (entry.id)}
-						<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-							<div>
-								<p class="text-sm font-semibold text-white">
-									+{entry.credits.toLocaleString()}
-									{data.settings.creditName}
-								</p>
-								<p class="text-[11px] text-white/35">{formatDateOrDash(entry.createdAt)}</p>
-							</div>
-							<div class="flex items-center gap-4">
-								<span class="text-sm text-white/60">
-									{entry.amountCents === null
-										? '—'
-										: formatPrice(entry.amountCents, entry.currency)}
-								</span>
-								<Badge variant="success" class="py-1 font-sans text-[9px] font-semibold tracking-widest">
-									Completed
-								</Badge>
-							</div>
+							{#each data.history as entry (entry.id)}
+								<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+									<div>
+										<p class="text-sm font-semibold text-white">
+											+{entry.credits.toLocaleString()}
+											{data.settings.creditName}
+										</p>
+										<p class="text-[11px] text-white/35">{formatDateOrDash(entry.createdAt)}</p>
+									</div>
+									<div class="flex items-center gap-4">
+										<span class="text-sm text-white/60">
+											{entry.amountCents === null ? '—' : formatPrice(entry.amountCents, entry.currency)}
+										</span>
+										<Badge variant="success" class="py-1 font-sans text-[9px] font-semibold tracking-widest">
+											Completed
+										</Badge>
+									</div>
+								</div>
+							{/each}
 						</div>
-					{/each}
-				</div>
-				</Card.Content></Card.Root>
+					</Card.Content>
+				</Card.Root>
 			{/if}
 		</Tabs.Content>
 
-		<!-- GIFT -->
 		<Tabs.Content value="gift">
 			{@render formMessage('gift')}
 
-			<form
-				method="POST"
-				action="?/gift"
-				class="border border-white/10 bg-[#1a1a1a] p-5"
-				use:enhance={submit('gift')}
-			>
+			<form method="POST" action="?/gift" class="border border-white/10 bg-[#1a1a1a] p-5" use:enhance={submit('gift')}>
 				<h3 class="text-sm font-semibold text-white">Send credits to another user</h3>
 				<p class="mt-1 text-xs text-white/40">You can send credits to another user's balance.</p>
 				<div class="mt-4 space-y-3">
@@ -291,14 +270,19 @@
 						<Label class="mb-1.5 text-[10px] tracking-widest text-white/40">Amount to Send</Label>
 						<Input name="amount" type="number" min={1} step={1} required class="bg-black/30 focus:border-indigo-500" />
 					</div>
-					<Button type="submit" variant="outline" size="sm" disabled={submitting === 'gift'} class="border border-indigo-500/40 bg-indigo-500/10 px-5 py-2 text-xs font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-50">
+					<Button
+						type="submit"
+						variant="outline"
+						size="sm"
+						disabled={submitting === 'gift'}
+						class="border border-indigo-500/40 bg-indigo-500/10 px-5 py-2 text-xs font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+					>
 						{submitting === 'gift' ? 'Sending…' : 'Send Credits'}
 					</Button>
 				</div>
 			</form>
 		</Tabs.Content>
 
-		<!-- REDEEM -->
 		<Tabs.Content value="redeem">
 			{@render formMessage('redeem')}
 
@@ -315,7 +299,13 @@
 						<Label class="mb-1.5 text-[10px] tracking-widest text-white/40">Voucher Code</Label>
 						<Input name="voucherCode" type="text" required class="bg-black/30 focus:border-indigo-500" />
 					</div>
-					<Button type="submit" variant="outline" size="sm" disabled={submitting === 'redeem'} class="border border-indigo-500/40 bg-indigo-500/10 px-5 py-2 text-xs font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-50">
+					<Button
+						type="submit"
+						variant="outline"
+						size="sm"
+						disabled={submitting === 'redeem'}
+						class="border border-indigo-500/40 bg-indigo-500/10 px-5 py-2 text-xs font-semibold tracking-widest text-indigo-200 uppercase transition hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+					>
 						{submitting === 'redeem' ? 'Redeeming…' : 'Redeem Voucher'}
 					</Button>
 				</div>

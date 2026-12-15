@@ -11,7 +11,7 @@
 	import IconArrowRight from '@tabler/icons-svelte/icons/arrow-right';
 	import IconVolume from '@tabler/icons-svelte/icons/volume';
 	import IconVolume2 from '@tabler/icons-svelte/icons/volume-2';
-	import { SERVER_STATE_STYLES } from '#lib/status.ts';
+	import { SERVER_STATE_STYLES } from '#lib/adapter/status.ts';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';

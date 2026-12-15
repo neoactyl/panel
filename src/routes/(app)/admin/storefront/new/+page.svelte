@@ -22,5 +22,6 @@
 	nodes={data.nodes}
 	groups={data.groups}
 	software={data.software}
+	catalogError={data.catalogError}
 	sf={itemSf}
 />

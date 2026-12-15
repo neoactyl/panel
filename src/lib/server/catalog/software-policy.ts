@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
-import { softwareSetting } from '#lib/server/db/ops.ts';
+import { softwareSetting } from '#lib/server/db/operational-schema.ts';
 
 export type SoftwareLimits = {
 	minCpu: number | null;

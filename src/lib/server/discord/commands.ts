@@ -12,7 +12,7 @@ import {
 import { addCredits, getCreditBalance } from '#lib/server/billing/credits.ts';
 import { db } from '#lib/server/db/index.ts';
 import { account, user } from '#lib/server/db/auth.schema.ts';
-import { creditAccount, invitedUser, serverBilling } from '#lib/server/db/ops.ts';
+import { creditAccount, invitedUser, serverBilling } from '#lib/server/db/operational-schema.ts';
 import {
 	byRecency,
 	summarizeInvites,
@@ -296,9 +296,7 @@ const commands: Command[] = [
 							.setTitle(action === 'clear' ? 'Invites cleared' : 'Invites deducted')
 							.setColor(0xf59e0b)
 							.setDescription(
-								action === 'clear'
-									? `Removed **${result.affected}** claimable invite(s) from ${target}.`
-									: `Removed **${result.affected}** claimable invite(s) from ${target}.`
+								`Removed **${result.affected}** claimable invite(s) from ${target}.`
 							)
 							.addFields(
 								{ name: 'Remaining', value: String(result.remaining), inline: true },

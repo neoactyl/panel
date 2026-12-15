@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
-import { isAdmin } from '#lib/server/auth/admin.ts';
+import {requireAdmin} from '#lib/server/auth/admin.ts';
 import { getRenewalSettings } from '#lib/server/billing/billing.ts';
 import { getCreditBalance, grantCredits, listCreditTransactions } from '#lib/server/billing/credits.ts';
 import { db } from '#lib/server/db/index.ts';
@@ -9,14 +9,14 @@ import { logActivity } from '#lib/server/system/logs.ts';
 import { getPanelUserId } from '#lib/server/auth/panel-auth.ts';
 import { getNumber, getQuota } from '#lib/server/config/settings.ts';
 import { getEffectiveQuota, getUserQuotaOverrides, setUserQuota } from '#lib/server/quota/user.ts';
-import { firstFormError } from '#lib/server/form-error.ts';
+import { adminFormFailure, firstFormError } from '#lib/server/form-error.ts';
 import { grantSchema, userQuotaSchema } from '#lib/schemas.ts';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
-	if (!isAdmin(locals.user)) error(403, { message: 'Administrator access is required.' });
+	requireAdmin(locals);
 
 	const target = await db
 		.select({
@@ -72,9 +72,8 @@ export const actions: Actions = {
 	save: async ({ locals, params, request }) => {
 		const form = await superValidate(request, zod4(userQuotaSchema), { id: 'quota' });
 
-		if (!isAdmin(locals.user)) {
-			return message(form, 'Administrator access is required.', { status: 403 });
-		}
+		const denied = await adminFormFailure(form, locals);
+		if (denied) return denied;
 
 		if (!form.valid) {
 			return message(form, firstFormError(form), { status: 400 });
@@ -118,9 +117,8 @@ export const actions: Actions = {
 	reset: async ({ locals, params, request }) => {
 		const form = await superValidate(request, zod4(userQuotaSchema), { id: 'quota' });
 
-		if (!isAdmin(locals.user)) {
-			return message(form, 'Administrator access is required.', { status: 403 });
-		}
+		const denied = await adminFormFailure(form, locals);
+		if (denied) return denied;
 
 		const target = await db
 			.select({ id: user.id, email: user.email })
@@ -152,9 +150,8 @@ export const actions: Actions = {
 	grant: async ({ locals, params, request }) => {
 		const form = await superValidate(request, zod4(grantSchema), { id: 'grant' });
 
-		if (!isAdmin(locals.user)) {
-			return message(form, 'Administrator access is required.', { status: 403 });
-		}
+		const denied = await adminFormFailure(form, locals);
+		if (denied) return denied;
 
 		if (!form.valid) {
 			return message(form, firstFormError(form), { status: 400 });

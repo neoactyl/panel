@@ -5,6 +5,17 @@ import { MockAdapter } from "./mock.ts";
 const SERVER_ID = "a1f9c3e2-1d4b-4b8a-9c77-0e5d2f6a1b30";
 
 describe("Mock adapter", () => {
+	it("serves blueprint pages for app and server scopes", async () => {
+		const adapter = new MockAdapter();
+
+		const app = await adapter.getPanelBlueprint("app");
+		expect(app.pages.map((page) => page.id)).toEqual(["blueprint-app"]);
+
+		const server = await adapter.getPanelBlueprint("server", SERVER_ID);
+		expect(server.pages.map((page) => page.id)).toEqual(["blueprint-server"]);
+
+		await expect(adapter.getPanelBlueprint("server", "missing")).rejects.toThrow();
+	});
   it("returns a data URL for file downloads", async () => {
     const adapter = new MockAdapter();
     await adapter.writeFile(SERVER_ID, "/hello.txt", "hello-content");

@@ -1,11 +1,24 @@
-import { asc, eq } from 'drizzle-orm';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { and, asc, eq } from 'drizzle-orm';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { db } from '#lib/server/db/index.ts';
-import { storefrontItem } from '#lib/server/db/ops.ts';
+import {
+	storefrontItem,
+	storefrontRedemption,
+	type StorefrontSuccessMode,
+} from '#lib/server/db/operational-schema.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
+import type { StorefrontItemFields } from '#lib/schemas.ts';
 
-const SUCCESS_MODES = ['console', 'redirect', 'message'] as const;
-type SuccessMode = (typeof SUCCESS_MODES)[number];
+export class StorefrontError extends Error {
+	code: 'NOT_FOUND';
+
+	constructor(message: string, code: StorefrontError['code'], cause?: unknown) {
+		super(message, { cause });
+		this.name = 'StorefrontError';
+		this.code = code;
+	}
+}
+
 export type StorefrontCatalog = {
 	nodes: { id: string; name: string }[];
 	groups: { id: number; name: string }[];
@@ -31,13 +44,73 @@ export type StorefrontItemValues = {
 	node: string;
 	softwareGroup: number | null;
 	software: number | null;
-	successMode: SuccessMode;
+	successMode: StorefrontSuccessMode;
 	successUrl: string;
 	successMessage: string;
 	sortOrder: number;
 };
 
-export const loadStorefrontCatalog = async (): Promise<StorefrontCatalog> => {
+const parseOptionalId = (raw: string): number | null | undefined => {
+	if (!raw) return null;
+	const parsed = Number(raw);
+	return Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined;
+};
+
+export type StorefrontItemFormResult = { values: StorefrontItemValues } | { error: string };
+
+export const storefrontItemValuesFromForm = (
+	data: StorefrontItemFields
+): StorefrontItemFormResult => {
+	const kind = data.kind;
+
+	if (kind === 'server' && (data.cpu ?? 0) < 1) {
+		return { error: 'CPU, memory, and disk must be at least 1 for full servers.' };
+	}
+
+	const total = (data.cpu ?? 0) + (data.memory ?? 0) + (data.disk ?? 0);
+	if (kind === 'resource' && total <= 0) {
+		return { error: 'Resource upgrades need at least one non-zero resource.' };
+	}
+
+	const softwareGroup = kind === 'server' ? parseOptionalId(data.softwareGroup) : null;
+	const software = kind === 'server' ? parseOptionalId(data.software) : null;
+
+	if (softwareGroup === undefined || software === undefined) {
+		return { error: 'Software selections must be valid catalog IDs.' };
+	}
+
+	return {
+		values: {
+			name: data.name,
+			description: data.description,
+			icon: data.icon,
+			kind,
+			enabled: data.enabled,
+			oncePerUser: data.oncePerUser,
+			price: data.price,
+			renewalPrice: kind === 'server' ? data.renewalPrice : 0,
+			durationDays: data.durationDays,
+			renewable: kind === 'server' ? data.renewable : false,
+			stackable: data.stackable,
+			removable: kind === 'server' ? data.removable : false,
+			cpu: data.cpu ?? 0,
+			memory: data.memory ?? 0,
+			disk: data.disk ?? 0,
+			node: kind === 'server' ? data.node : '',
+			softwareGroup,
+			software,
+			successMode: data.successMode,
+			successUrl: data.successUrl,
+			successMessage: data.successMessage,
+			sortOrder: data.sortOrder
+		}
+	};
+};
+
+export const loadStorefrontCatalog = async (): Promise<{
+	catalog: StorefrontCatalog;
+	catalogError: string;
+}> => {
 	try {
 		const adapter = getAdapter();
 		const [nodes, groups, software] = await Promise.all([
@@ -47,13 +120,21 @@ export const loadStorefrontCatalog = async (): Promise<StorefrontCatalog> => {
 		]);
 
 		return {
-			nodes: nodes.map((node) => ({ id: node.id, name: node.name })),
-			groups: groups.map((group) => ({ id: group.id, name: group.name })),
-			software: software.map((egg) => ({ id: egg.id, name: egg.name, groupId: egg.groupId }))
+			catalog: {
+				nodes: nodes.map((node) => ({ id: node.id, name: node.name })),
+				groups: groups.map((group) => ({ id: group.id, name: group.name })),
+				software: software.map((egg) => ({ id: egg.id, name: egg.name, groupId: egg.groupId }))
+			},
+			catalogError: ''
 		};
 	} catch (cause) {
-		console.error('Unable to load panel catalog for the storefront editor.', cause);
-		return { nodes: [], groups: [], software: [] };
+		return {
+			catalog: { nodes: [], groups: [], software: [] },
+			catalogError:
+				cause instanceof Error
+					? cause.message
+					: 'Unable to load the panel catalog for the storefront editor.'
+		};
 	}
 };
 
@@ -73,7 +154,7 @@ export const saveStorefrontItem = async (
 ) => {
 	if (id) {
 		const existing = await getStorefrontItem(id);
-		if (!existing) return false;
+		if (!existing) throw new StorefrontError('Storefront item not found.', 'NOT_FOUND');
 
 		await db
 			.update(storefrontItem)
@@ -115,4 +196,40 @@ export const deleteStorefrontItem = async (id: string, adminId?: string) => {
 	});
 
 	return true;
+};
+
+export const getEnabledStorefrontItem = async (itemId: string) =>
+	db
+		.select()
+		.from(storefrontItem)
+		.where(and(eq(storefrontItem.id, itemId), eq(storefrontItem.enabled, true)))
+		.get();
+
+export const claimRedemption = async (userId: string, itemId: string, claimKey: string | null) => {
+	const rows = await db
+		.insert(storefrontRedemption)
+		.values({
+			itemId,
+			userId,
+			serverId: null,
+			status: 'pending',
+			message: '',
+			claimKey
+		})
+		.onConflictDoNothing()
+		.returning({ id: storefrontRedemption.id });
+
+	return rows[0]?.id ?? null;
+};
+
+export const releaseRedemption = async (id: string) => {
+	await db.delete(storefrontRedemption).where(eq(storefrontRedemption.id, id)).run();
+};
+
+export const completeRedemption = async (id: string, serverId: string | null, message: string) => {
+	await db
+		.update(storefrontRedemption)
+		.set({ status: 'completed', serverId, message })
+		.where(eq(storefrontRedemption.id, id))
+		.run();
 };

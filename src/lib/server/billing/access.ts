@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { getBool } from '#lib/server/config/settings.ts';
 import { db } from '#lib/server/db/index.ts';
-import { serverBilling } from '#lib/server/db/ops.ts';
+import { serverBilling } from '#lib/server/db/operational-schema.ts';
 
 export type BillingAccessReason = 'suspended' | 'expired' | 'deleted';
 

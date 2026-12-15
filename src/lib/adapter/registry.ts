@@ -7,7 +7,7 @@
  * To add a new adapter:
  *   1. Add an entry to `PANEL_ADAPTERS` below.
  *   2. Add the matching case to `createPanelAdapter` in
- *      `src/lib/server/panel/adapters.ts`.
+ *      `src/lib/server/panel/create-panel-adapter.ts`.
  */
 export type PanelAdapterDefinition = {
 	id: string;

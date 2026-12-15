@@ -1,10 +1,23 @@
-import { sql, type SQL } from "drizzle-orm";
-import { db } from "./index.ts";
+import { sql, type SQL } from 'drizzle-orm';
+import { db } from './index.ts';
+
+/**
+ * Legacy schema safety net for pre-migration installs and test databases.
+ *
+ * Hard rule: the Drizzle schema in `operational-schema.ts` (plus `drizzle/` migrations
+ * for the auth/settings tables) is the source of truth. Never add a
+ * table to the CREATE list below without also adding it to `operational-schema.ts`
+ * (and vice versa, except `user_settings`, defined in
+ * `user-settings.ts`).
+ * `bootstrap-parity.test.ts` enforces that the two lists stay identical.
+ * Additive ALTER/index fix-ups for databases that predate a migration
+ * belong in the `migrate*` helpers further down.
+ */
 
 let ready: Promise<void> | undefined;
 
 const statements = [
-  sql`CREATE TABLE IF NOT EXISTS user_quota (
+	sql`CREATE TABLE IF NOT EXISTS user_quota (
 		user_id TEXT PRIMARY KEY NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		cpu INTEGER,
 		memory INTEGER,
@@ -15,12 +28,12 @@ const statements = [
 		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
 
-  sql`CREATE TABLE IF NOT EXISTS user_settings (
+	sql`CREATE TABLE IF NOT EXISTS user_settings (
 		user_id TEXT PRIMARY KEY NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		sound_enabled INTEGER NOT NULL DEFAULT 1,
 		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE TABLE IF NOT EXISTS activity_log (
+	sql`CREATE TABLE IF NOT EXISTS activity_log (
 		id TEXT PRIMARY KEY NOT NULL,
 		user_id TEXT REFERENCES user(id) ON DELETE SET NULL,
 		action TEXT NOT NULL,
@@ -31,9 +44,9 @@ const statements = [
 		path TEXT,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS activity_log_created_at_idx ON activity_log (created_at)`,
-  sql`CREATE INDEX IF NOT EXISTS activity_log_user_id_idx ON activity_log (user_id)`,
-  sql`CREATE TABLE IF NOT EXISTS error_log (
+	sql`CREATE INDEX IF NOT EXISTS activity_log_created_at_idx ON activity_log (created_at)`,
+	sql`CREATE INDEX IF NOT EXISTS activity_log_user_id_idx ON activity_log (user_id)`,
+	sql`CREATE TABLE IF NOT EXISTS error_log (
 		id TEXT PRIMARY KEY NOT NULL,
 		fingerprint TEXT NOT NULL UNIQUE,
 		reference TEXT NOT NULL UNIQUE,
@@ -48,8 +61,8 @@ const statements = [
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER)),
 		last_seen INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS error_log_created_at_idx ON error_log (created_at)`,
-  sql`CREATE TABLE IF NOT EXISTS storefront_item (
+	sql`CREATE INDEX IF NOT EXISTS error_log_created_at_idx ON error_log (created_at)`,
+	sql`CREATE TABLE IF NOT EXISTS storefront_item (
 		id TEXT PRIMARY KEY NOT NULL,
 		name TEXT NOT NULL,
 		description TEXT NOT NULL DEFAULT '',
@@ -69,8 +82,8 @@ const statements = [
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER)),
 		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS storefront_item_sort_idx ON storefront_item (sort_order, created_at)`,
-  sql`CREATE TABLE IF NOT EXISTS software_setting (
+	sql`CREATE INDEX IF NOT EXISTS storefront_item_sort_idx ON storefront_item (sort_order, created_at)`,
+	sql`CREATE TABLE IF NOT EXISTS software_setting (
 		key TEXT PRIMARY KEY NOT NULL,
 		group_id INTEGER NOT NULL,
 		software_id INTEGER,
@@ -87,9 +100,9 @@ const statements = [
 		environment TEXT NOT NULL DEFAULT '{}',
 		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS software_setting_group_idx ON software_setting (group_id)`,
-  sql`CREATE INDEX IF NOT EXISTS software_setting_software_idx ON software_setting (software_id)`,
-  sql`CREATE TABLE IF NOT EXISTS storefront_redemption (
+	sql`CREATE INDEX IF NOT EXISTS software_setting_group_idx ON software_setting (group_id)`,
+	sql`CREATE INDEX IF NOT EXISTS software_setting_software_idx ON software_setting (software_id)`,
+	sql`CREATE TABLE IF NOT EXISTS storefront_redemption (
 		id TEXT PRIMARY KEY NOT NULL,
 		item_id TEXT NOT NULL REFERENCES storefront_item(id) ON DELETE CASCADE,
 		user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
@@ -99,14 +112,14 @@ const statements = [
 		claim_key TEXT,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS storefront_redemption_item_idx ON storefront_redemption (item_id)`,
-  sql`CREATE INDEX IF NOT EXISTS storefront_redemption_user_idx ON storefront_redemption (user_id)`,
-  sql`CREATE TABLE IF NOT EXISTS credit_account (
+	sql`CREATE INDEX IF NOT EXISTS storefront_redemption_item_idx ON storefront_redemption (item_id)`,
+	sql`CREATE INDEX IF NOT EXISTS storefront_redemption_user_idx ON storefront_redemption (user_id)`,
+	sql`CREATE TABLE IF NOT EXISTS credit_account (
 		user_id TEXT PRIMARY KEY NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		balance INTEGER NOT NULL DEFAULT 0,
 		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE TABLE IF NOT EXISTS credit_transaction (
+	sql`CREATE TABLE IF NOT EXISTS credit_transaction (
 		id TEXT PRIMARY KEY NOT NULL,
 		user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		amount INTEGER NOT NULL,
@@ -117,9 +130,9 @@ const statements = [
 		metadata TEXT,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS credit_transaction_user_idx ON credit_transaction (user_id, created_at)`,
-  sql`CREATE INDEX IF NOT EXISTS credit_transaction_created_idx ON credit_transaction (created_at)`,
-  sql`CREATE TABLE IF NOT EXISTS credit_topup_option (
+	sql`CREATE INDEX IF NOT EXISTS credit_transaction_user_idx ON credit_transaction (user_id, created_at)`,
+	sql`CREATE INDEX IF NOT EXISTS credit_transaction_created_idx ON credit_transaction (created_at)`,
+	sql`CREATE TABLE IF NOT EXISTS credit_topup_option (
 		id TEXT PRIMARY KEY NOT NULL,
 		label TEXT NOT NULL,
 		description TEXT NOT NULL DEFAULT '',
@@ -131,8 +144,8 @@ const statements = [
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER)),
 		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS credit_topup_option_sort_idx ON credit_topup_option (sort_order, created_at)`,
-  sql`CREATE TABLE IF NOT EXISTS server_billing (
+	sql`CREATE INDEX IF NOT EXISTS credit_topup_option_sort_idx ON credit_topup_option (sort_order, created_at)`,
+	sql`CREATE TABLE IF NOT EXISTS server_billing (
 		id TEXT PRIMARY KEY NOT NULL,
 		server_id TEXT NOT NULL UNIQUE,
 		user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
@@ -151,16 +164,16 @@ const statements = [
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER)),
 		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS server_billing_renewal_idx ON server_billing (next_renewal_at)`,
-  sql`CREATE INDEX IF NOT EXISTS server_billing_user_idx ON server_billing (user_id)`,
-  sql`CREATE INDEX IF NOT EXISTS server_billing_status_idx ON server_billing (status)`,
-  sql`CREATE TABLE IF NOT EXISTS server_ownership (
+	sql`CREATE INDEX IF NOT EXISTS server_billing_renewal_idx ON server_billing (next_renewal_at)`,
+	sql`CREATE INDEX IF NOT EXISTS server_billing_user_idx ON server_billing (user_id)`,
+	sql`CREATE INDEX IF NOT EXISTS server_billing_status_idx ON server_billing (status)`,
+	sql`CREATE TABLE IF NOT EXISTS server_ownership (
 		server_id TEXT PRIMARY KEY NOT NULL,
 		user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS server_ownership_user_idx ON server_ownership (user_id)`,
-  sql`CREATE TABLE IF NOT EXISTS notification_log (
+	sql`CREATE INDEX IF NOT EXISTS server_ownership_user_idx ON server_ownership (user_id)`,
+	sql`CREATE TABLE IF NOT EXISTS notification_log (
 		id TEXT PRIMARY KEY NOT NULL,
 		user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		kind TEXT NOT NULL,
@@ -170,9 +183,9 @@ const statements = [
 		read_at INTEGER,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS notification_log_user_idx ON notification_log (user_id, created_at)`,
-  sql`CREATE INDEX IF NOT EXISTS notification_log_created_idx ON notification_log (created_at)`,
-  sql`CREATE TABLE IF NOT EXISTS afk_session (
+	sql`CREATE INDEX IF NOT EXISTS notification_log_user_idx ON notification_log (user_id, created_at)`,
+	sql`CREATE INDEX IF NOT EXISTS notification_log_created_idx ON notification_log (created_at)`,
+	sql`CREATE TABLE IF NOT EXISTS afk_session (
 		user_id TEXT PRIMARY KEY NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		last_ping_at INTEGER,
 		pending_seconds INTEGER NOT NULL DEFAULT 0,
@@ -187,7 +200,7 @@ const statements = [
 		last_user_agent TEXT,
 		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE TABLE IF NOT EXISTS earn_task (
+	sql`CREATE TABLE IF NOT EXISTS earn_task (
 		id TEXT PRIMARY KEY NOT NULL,
 		title TEXT NOT NULL,
 		description TEXT NOT NULL DEFAULT '',
@@ -200,8 +213,8 @@ const statements = [
 		sort_order INTEGER NOT NULL DEFAULT 0,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS earn_task_enabled_idx ON earn_task (enabled, sort_order)`,
-  sql`CREATE TABLE IF NOT EXISTS earn_task_completion (
+	sql`CREATE INDEX IF NOT EXISTS earn_task_enabled_idx ON earn_task (enabled, sort_order)`,
+	sql`CREATE TABLE IF NOT EXISTS earn_task_completion (
 		id TEXT PRIMARY KEY NOT NULL,
 		task_id TEXT NOT NULL REFERENCES earn_task(id) ON DELETE CASCADE,
 		user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
@@ -212,8 +225,8 @@ const statements = [
 		completed_at INTEGER,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS earn_task_completion_user_idx ON earn_task_completion (user_id, task_id, created_at)`,
-  sql`CREATE TABLE IF NOT EXISTS ad_slot (
+	sql`CREATE INDEX IF NOT EXISTS earn_task_completion_user_idx ON earn_task_completion (user_id, task_id, created_at)`,
+	sql`CREATE TABLE IF NOT EXISTS ad_slot (
 		id TEXT PRIMARY KEY NOT NULL,
 		label TEXT NOT NULL,
 		script TEXT NOT NULL,
@@ -224,8 +237,8 @@ const statements = [
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER)),
 		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS ad_slot_enabled_idx ON ad_slot (enabled, sort_order)`,
-  sql`CREATE TABLE IF NOT EXISTS voucher (
+	sql`CREATE INDEX IF NOT EXISTS ad_slot_enabled_idx ON ad_slot (enabled, sort_order)`,
+	sql`CREATE TABLE IF NOT EXISTS voucher (
 		id TEXT PRIMARY KEY NOT NULL,
 		code TEXT NOT NULL UNIQUE,
 		description TEXT NOT NULL DEFAULT '',
@@ -240,21 +253,21 @@ const statements = [
 		enabled INTEGER NOT NULL DEFAULT 1,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS voucher_enabled_idx ON voucher (enabled)`,
-  sql`CREATE TABLE IF NOT EXISTS voucher_redemption (
+	sql`CREATE INDEX IF NOT EXISTS voucher_enabled_idx ON voucher (enabled)`,
+	sql`CREATE TABLE IF NOT EXISTS voucher_redemption (
 		id TEXT PRIMARY KEY NOT NULL,
 		voucher_id TEXT NOT NULL REFERENCES voucher(id) ON DELETE CASCADE,
 		user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE UNIQUE INDEX IF NOT EXISTS voucher_redemption_voucher_user_idx ON voucher_redemption (voucher_id, user_id)`,
-  sql`CREATE INDEX IF NOT EXISTS voucher_redemption_user_idx ON voucher_redemption (user_id)`,
-  sql`CREATE TABLE IF NOT EXISTS referral_profile (
+	sql`CREATE UNIQUE INDEX IF NOT EXISTS voucher_redemption_voucher_user_idx ON voucher_redemption (voucher_id, user_id)`,
+	sql`CREATE INDEX IF NOT EXISTS voucher_redemption_user_idx ON voucher_redemption (user_id)`,
+	sql`CREATE TABLE IF NOT EXISTS referral_profile (
 		user_id TEXT PRIMARY KEY NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		code TEXT NOT NULL UNIQUE,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE TABLE IF NOT EXISTS referral (
+	sql`CREATE TABLE IF NOT EXISTS referral (
 		id TEXT PRIMARY KEY NOT NULL,
 		inviter_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		invitee_id TEXT NOT NULL UNIQUE REFERENCES user(id) ON DELETE CASCADE,
@@ -266,8 +279,8 @@ const statements = [
 		reward_server_slots INTEGER NOT NULL DEFAULT 0,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS referral_inviter_idx ON referral (inviter_id, created_at)`,
-  sql`CREATE TABLE IF NOT EXISTS discord_profile (
+	sql`CREATE INDEX IF NOT EXISTS referral_inviter_idx ON referral (inviter_id, created_at)`,
+	sql`CREATE TABLE IF NOT EXISTS discord_profile (
 		user_id TEXT PRIMARY KEY NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		discord_id TEXT NOT NULL,
 		username TEXT NOT NULL DEFAULT '',
@@ -278,7 +291,7 @@ const statements = [
 		last_checked_at INTEGER,
 		j4r_claimed_at INTEGER
 	)`,
-  sql`CREATE TABLE IF NOT EXISTS discord_membership (
+	sql`CREATE TABLE IF NOT EXISTS discord_membership (
 		user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		guild_id TEXT NOT NULL,
 		discord_id TEXT NOT NULL,
@@ -288,8 +301,8 @@ const statements = [
 		last_checked_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER)),
 		PRIMARY KEY (user_id, guild_id)
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS discord_membership_discord_idx ON discord_membership (discord_id)`,
-  sql`CREATE TABLE IF NOT EXISTS discord_j4r_claim (
+	sql`CREATE INDEX IF NOT EXISTS discord_membership_discord_idx ON discord_membership (discord_id)`,
+	sql`CREATE TABLE IF NOT EXISTS discord_j4r_claim (
 		id TEXT PRIMARY KEY NOT NULL,
 		user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		discord_id TEXT NOT NULL,
@@ -297,16 +310,16 @@ const statements = [
 		reward_coins INTEGER NOT NULL DEFAULT 0,
 		claimed_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE UNIQUE INDEX IF NOT EXISTS discord_j4r_claim_user_guild_idx ON discord_j4r_claim (user_id, guild_id)`,
-  sql`CREATE UNIQUE INDEX IF NOT EXISTS discord_j4r_claim_discord_guild_idx ON discord_j4r_claim (discord_id, guild_id)`,
-  sql`CREATE TABLE IF NOT EXISTS inviters (
+	sql`CREATE UNIQUE INDEX IF NOT EXISTS discord_j4r_claim_user_guild_idx ON discord_j4r_claim (user_id, guild_id)`,
+	sql`CREATE UNIQUE INDEX IF NOT EXISTS discord_j4r_claim_discord_guild_idx ON discord_j4r_claim (discord_id, guild_id)`,
+	sql`CREATE TABLE IF NOT EXISTS inviters (
 		discord_id TEXT PRIMARY KEY NOT NULL,
 		current_invite_count INTEGER NOT NULL DEFAULT 0,
 		total_lifetime_invites INTEGER NOT NULL DEFAULT 0,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER)),
 		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE TABLE IF NOT EXISTS invited_users (
+	sql`CREATE TABLE IF NOT EXISTS invited_users (
 		discord_id TEXT PRIMARY KEY NOT NULL,
 		inviter_id TEXT NOT NULL REFERENCES inviters(discord_id) ON DELETE CASCADE,
 		guild_id TEXT NOT NULL DEFAULT '',
@@ -317,9 +330,9 @@ const statements = [
 		rewarded_at INTEGER,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS invited_users_inviter_idx ON invited_users (inviter_id, counted)`,
-  sql`CREATE INDEX IF NOT EXISTS invited_users_guild_idx ON invited_users (guild_id)`,
-  sql`CREATE TABLE IF NOT EXISTS discord_invite_claim (
+	sql`CREATE INDEX IF NOT EXISTS invited_users_inviter_idx ON invited_users (inviter_id, counted)`,
+	sql`CREATE INDEX IF NOT EXISTS invited_users_guild_idx ON invited_users (guild_id)`,
+	sql`CREATE TABLE IF NOT EXISTS discord_invite_claim (
 		id TEXT PRIMARY KEY NOT NULL,
 		user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 		inviter_id TEXT NOT NULL,
@@ -327,8 +340,8 @@ const statements = [
 		reward_coins INTEGER NOT NULL DEFAULT 0,
 		claimed_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE INDEX IF NOT EXISTS discord_invite_claim_user_idx ON discord_invite_claim (user_id, claimed_at)`,
-  sql`CREATE TABLE IF NOT EXISTS discord_boost_reward (
+	sql`CREATE INDEX IF NOT EXISTS discord_invite_claim_user_idx ON discord_invite_claim (user_id, claimed_at)`,
+	sql`CREATE TABLE IF NOT EXISTS discord_boost_reward (
 		id TEXT PRIMARY KEY NOT NULL,
 		guild_id TEXT NOT NULL,
 		discord_id TEXT NOT NULL,
@@ -338,114 +351,81 @@ const statements = [
 		credited_at INTEGER,
 		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsecond') * 1000 AS INTEGER))
 	)`,
-  sql`CREATE UNIQUE INDEX IF NOT EXISTS discord_boost_reward_unique_idx ON discord_boost_reward (guild_id, discord_id, premium_since)`,
-  sql`CREATE INDEX IF NOT EXISTS discord_boost_reward_user_idx ON discord_boost_reward (user_id, created_at)`,
-  sql`CREATE TABLE IF NOT EXISTS _bootstrap_meta (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-  )`,
+	sql`CREATE UNIQUE INDEX IF NOT EXISTS discord_boost_reward_unique_idx ON discord_boost_reward (guild_id, discord_id, premium_since)`,
+	sql`CREATE INDEX IF NOT EXISTS discord_boost_reward_user_idx ON discord_boost_reward (user_id, created_at)`,
 ];
 
 const lookupIndexes: Array<{ table: string; statement: SQL }> = [
-  { table: "account", statement: sql`CREATE INDEX IF NOT EXISTS account_provider_account_idx ON account (provider_id, account_id)` },
-  { table: "user", statement: sql`CREATE INDEX IF NOT EXISTS user_role_idx ON "user" (role)` },
-  { table: "user", statement: sql`CREATE INDEX IF NOT EXISTS user_created_at_idx ON "user" (created_at)` },
-  { table: "session", statement: sql`CREATE INDEX IF NOT EXISTS session_expires_at_idx ON session (expires_at)` },
-  { table: "verification", statement: sql`CREATE INDEX IF NOT EXISTS verification_expires_at_idx ON verification (expires_at)` },
-  { table: "error_log", statement: sql`CREATE INDEX IF NOT EXISTS error_log_user_idx ON error_log (user_id)` },
-  { table: "server_billing", statement: sql`CREATE INDEX IF NOT EXISTS server_billing_item_idx ON server_billing (storefront_item_id)` },
-  { table: "server_billing", statement: sql`CREATE INDEX IF NOT EXISTS server_billing_status_renewal_idx ON server_billing (status, next_renewal_at)` },
-  { table: "earn_task_completion", statement: sql`CREATE INDEX IF NOT EXISTS earn_task_completion_task_idx ON earn_task_completion (task_id, user_id)` },
+	{
+		table: 'account',
+		statement: sql`CREATE INDEX IF NOT EXISTS account_provider_account_idx ON account (provider_id, account_id)`,
+	},
+	{ table: 'user', statement: sql`CREATE INDEX IF NOT EXISTS user_role_idx ON "user" (role)` },
+	{ table: 'user', statement: sql`CREATE INDEX IF NOT EXISTS user_created_at_idx ON "user" (created_at)` },
+	{ table: 'session', statement: sql`CREATE INDEX IF NOT EXISTS session_expires_at_idx ON session (expires_at)` },
+	{
+		table: 'verification',
+		statement: sql`CREATE INDEX IF NOT EXISTS verification_expires_at_idx ON verification (expires_at)`,
+	},
+	{ table: 'error_log', statement: sql`CREATE INDEX IF NOT EXISTS error_log_user_idx ON error_log (user_id)` },
+	{
+		table: 'server_billing',
+		statement: sql`CREATE INDEX IF NOT EXISTS server_billing_item_idx ON server_billing (storefront_item_id)`,
+	},
+	{
+		table: 'server_billing',
+		statement: sql`CREATE INDEX IF NOT EXISTS server_billing_status_renewal_idx ON server_billing (status, next_renewal_at)`,
+	},
+	{
+		table: 'earn_task_completion',
+		statement: sql`CREATE INDEX IF NOT EXISTS earn_task_completion_task_idx ON earn_task_completion (task_id, user_id)`,
+	},
 ];
 
-const BOOTSTRAP_VERSION = "1";
+const addMissingColumns = async (table: string, columns: Record<string, string>) => {
+	const existing = new Set(
+		(await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info(${table})`)).map(
+			({ name }) => name,
+		),
+	);
+
+	for (const [column, ddl] of Object.entries(columns)) {
+		if (!existing.has(column)) {
+			await db.run(sql.raw(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`));
+		}
+	}
+};
 
 const migrateUserQuota = async () => {
-  const columns = new Set(
-    (
-      await db.all<{ name: string }>(
-        sql`SELECT name FROM pragma_table_info('user_quota')`,
-      )
-    ).map(({ name }) => name),
-  );
-
-  if (!columns.has("max_databases")) {
-    await db.run(sql`ALTER TABLE user_quota ADD COLUMN max_databases INTEGER`);
-  }
-  if (!columns.has("max_allocations")) {
-    await db.run(
-      sql`ALTER TABLE user_quota ADD COLUMN max_allocations INTEGER`,
-    );
-  }
+	await addMissingColumns('user_quota', {
+		max_databases: 'INTEGER',
+		max_allocations: 'INTEGER'
+	});
 };
 
 const migrateStorefrontItems = async () => {
-  const columns = new Set(
-    (
-      await db.all<{ name: string }>(
-        sql`SELECT name FROM pragma_table_info('storefront_item')`,
-      )
-    ).map(({ name }) => name),
-  );
-
-  if (!columns.has("kind")) {
-    await db.run(
-      sql`ALTER TABLE storefront_item ADD COLUMN kind TEXT NOT NULL DEFAULT 'server'`,
-    );
-  }
-  if (!columns.has("price")) {
-    await db.run(
-      sql`ALTER TABLE storefront_item ADD COLUMN price INTEGER NOT NULL DEFAULT 0`,
-    );
-  }
-  if (!columns.has("renewal_price")) {
-    await db.run(
-      sql`ALTER TABLE storefront_item ADD COLUMN renewal_price INTEGER NOT NULL DEFAULT 0`,
-    );
-  }
-  if (!columns.has("duration_days")) {
-    await db.run(
-      sql`ALTER TABLE storefront_item ADD COLUMN duration_days INTEGER NOT NULL DEFAULT 30`,
-    );
-  }
-  if (!columns.has("renewable")) {
-    await db.run(
-      sql`ALTER TABLE storefront_item ADD COLUMN renewable INTEGER NOT NULL DEFAULT 1`,
-    );
-  }
-  if (!columns.has("stackable")) {
-    await db.run(
-      sql`ALTER TABLE storefront_item ADD COLUMN stackable INTEGER NOT NULL DEFAULT 1`,
-    );
-  }
-  if (!columns.has("removable")) {
-    await db.run(
-      sql`ALTER TABLE storefront_item ADD COLUMN removable INTEGER NOT NULL DEFAULT 0`,
-    );
-  }
+	await addMissingColumns('storefront_item', {
+		kind: "TEXT NOT NULL DEFAULT 'server'",
+		price: 'INTEGER NOT NULL DEFAULT 0',
+		renewal_price: 'INTEGER NOT NULL DEFAULT 0',
+		duration_days: 'INTEGER NOT NULL DEFAULT 30',
+		renewable: 'INTEGER NOT NULL DEFAULT 1',
+		stackable: 'INTEGER NOT NULL DEFAULT 1',
+		removable: 'INTEGER NOT NULL DEFAULT 0'
+	});
 };
 
 const migrateStorefrontRedemptions = async () => {
-  const columns = new Set(
-    (
-      await db.all<{ name: string }>(
-        sql`SELECT name FROM pragma_table_info('storefront_redemption')`,
-      )
-    ).map(({ name }) => name),
-  );
+	await addMissingColumns('storefront_redemption', {
+		claim_key: 'TEXT'
+	});
 
-  if (!columns.has("claim_key")) {
-    await db.run(
-      sql`ALTER TABLE storefront_redemption ADD COLUMN claim_key TEXT`,
-    );
-  }
-
-  // Backfill claim keys for existing once-per-user / non-stackable claims so
-  // the unique index can be created and future duplicates are blocked. Only the
-  // earliest claim per (item, user) is stamped, and only while that group has
-  // no stamped row yet, so re-running this is a no-op. Any legacy duplicates
-  // keep a NULL key so the index still builds.
-  await db.run(sql`
+	// Backfill claim keys for existing once-per-user / non-stackable claims so
+	// the unique index can be created and future duplicates are blocked. Only the
+	// earliest claim per (item, user) is stamped, and only while that group has
+	// no stamped row yet, so re-running this is a no-op. Any legacy duplicates
+	// keep a NULL key so the index still builds.
+	await db.run(sql`
   		UPDATE storefront_redemption
   		SET claim_key = item_id || ':' || user_id
   		WHERE claim_key IS NULL
@@ -467,95 +447,43 @@ const migrateStorefrontRedemptions = async () => {
   			)
   	`);
 
-  try {
-    await db.run(
-      sql`CREATE UNIQUE INDEX IF NOT EXISTS storefront_redemption_claim_idx ON storefront_redemption (claim_key)`,
-    );
-  } catch (cause) {
-    console.error(
-      "Unable to create the storefront claim index; duplicate claims may be possible until existing rows are cleaned up.",
-      cause,
-    );
-  }
+	try {
+		await db.run(
+			sql`CREATE UNIQUE INDEX IF NOT EXISTS storefront_redemption_claim_idx ON storefront_redemption (claim_key)`,
+		);
+	} catch (cause) {
+		console.error(
+			'Unable to create the storefront claim index; duplicate claims may be possible until existing rows are cleaned up.',
+			cause,
+		);
+	}
 };
 
 const migrateErrorLog = async () => {
-  const columns = new Set(
-    (
-      await db.all<{ name: string }>(
-        sql`SELECT name FROM pragma_table_info('error_log')`,
-      )
-    ).map(({ name }) => name),
-  );
+	await addMissingColumns('error_log', {
+		fingerprint: 'TEXT',
+		count: 'INTEGER NOT NULL DEFAULT 1',
+		last_seen: 'INTEGER NOT NULL DEFAULT 0'
+	});
 
-  if (!columns.has("fingerprint")) {
-    await db.run(sql`ALTER TABLE error_log ADD COLUMN fingerprint TEXT`);
-  }
-  if (!columns.has("count")) {
-    await db.run(
-      sql`ALTER TABLE error_log ADD COLUMN count INTEGER NOT NULL DEFAULT 1`,
-    );
-  }
-  if (!columns.has("last_seen")) {
-    await db.run(
-      sql`ALTER TABLE error_log ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0`,
-    );
-  }
-
-  await db.run(
-    sql`UPDATE error_log SET fingerprint = 'legacy:' || id WHERE fingerprint IS NULL`,
-  );
-  await db.run(
-    sql`UPDATE error_log SET last_seen = created_at WHERE last_seen = 0 OR last_seen IS NULL`,
-  );
-  await db.run(
-    sql`CREATE UNIQUE INDEX IF NOT EXISTS error_log_fingerprint_idx ON error_log (fingerprint)`,
-  );
-  await db.run(
-    sql`CREATE INDEX IF NOT EXISTS error_log_last_seen_idx ON error_log (last_seen)`,
-  );
+	await db.run(sql`UPDATE error_log SET fingerprint = 'legacy:' || id WHERE fingerprint IS NULL`);
+	await db.run(sql`UPDATE error_log SET last_seen = created_at WHERE last_seen = 0 OR last_seen IS NULL`);
+	await db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS error_log_fingerprint_idx ON error_log (fingerprint)`);
+	await db.run(sql`CREATE INDEX IF NOT EXISTS error_log_last_seen_idx ON error_log (last_seen)`);
 };
 
 const migrateSoftwareSettings = async () => {
-  const columns = new Set(
-    (
-      await db.all<{ name: string }>(
-        sql`SELECT name FROM pragma_table_info('software_setting')`,
-      )
-    ).map(({ name }) => name),
-  );
-
-  if (!columns.has("docker_image")) {
-    await db.run(
-      sql`ALTER TABLE software_setting ADD COLUMN docker_image TEXT NOT NULL DEFAULT ''`,
-    );
-  }
-  if (!columns.has("startup_command")) {
-    await db.run(
-      sql`ALTER TABLE software_setting ADD COLUMN startup_command TEXT NOT NULL DEFAULT ''`,
-    );
-  }
-  if (!columns.has("environment")) {
-    await db.run(
-      sql`ALTER TABLE software_setting ADD COLUMN environment TEXT NOT NULL DEFAULT '{}'`,
-    );
-  }
+	await addMissingColumns('software_setting', {
+		docker_image: "TEXT NOT NULL DEFAULT ''",
+		startup_command: "TEXT NOT NULL DEFAULT ''",
+		environment: "TEXT NOT NULL DEFAULT '{}'"
+	});
 };
 
 const migrateServerBilling = async () => {
-  const columns = new Set(
-    (
-      await db.all<{ name: string }>(
-        sql`SELECT name FROM pragma_table_info('server_billing')`,
-      )
-    ).map(({ name }) => name),
-  );
-
-  if (!columns.has("deletion_warned_at")) {
-    await db.run(
-      sql`ALTER TABLE server_billing ADD COLUMN deletion_warned_at INTEGER`,
-    );
-  }
+	await addMissingColumns('server_billing', {
+		deletion_warned_at: 'INTEGER'
+	});
 };
 
 /**
@@ -564,32 +492,24 @@ const migrateServerBilling = async () => {
  * The first row for a server wins.
  */
 const migrateServerOwnership = async () => {
-  await db.run(sql`
+	await db.run(sql`
 		INSERT OR IGNORE INTO server_ownership (server_id, user_id)
 		SELECT server_id, user_id FROM server_billing WHERE server_id IS NOT NULL AND status <> 'deleted'
 	`);
-  await db.run(sql`
+	await db.run(sql`
 		INSERT OR IGNORE INTO server_ownership (server_id, user_id)
 		SELECT server_id, user_id FROM storefront_redemption WHERE server_id IS NOT NULL
 	`);
 };
 
 const migrateUsers = async () => {
-  const columns = new Set(
-    (
-      await db.all<{ name: string }>(
-        sql`SELECT name FROM pragma_table_info('user')`,
-      )
-    ).map(({ name }) => name),
-  );
-
-  if (!columns.has("stripe_customer_id")) {
-    await db.run(sql`ALTER TABLE user ADD COLUMN stripe_customer_id TEXT`);
-  }
+	await addMissingColumns('user', {
+		stripe_customer_id: 'TEXT'
+	});
 };
 
 const migrateDiscordJ4rClaims = async () => {
-  await db.run(sql`
+	await db.run(sql`
 		INSERT OR IGNORE INTO discord_j4r_claim (id, user_id, discord_id, guild_id, reward_coins, claimed_at)
 		SELECT lower(hex(randomblob(16))), user_id, discord_id, guild_id, 0, j4r_claimed_at
 		FROM discord_profile
@@ -598,139 +518,74 @@ const migrateDiscordJ4rClaims = async () => {
 };
 
 const migrateInvitedUsers = async () => {
-  const columns = new Set(
-    (
-      await db.all<{ name: string }>(
-        sql`SELECT name FROM pragma_table_info('invited_users')`,
-      )
-    ).map(({ name }) => name),
-  );
-
-  if (!columns.has("rewarded_at")) {
-    await db.run(sql`ALTER TABLE invited_users ADD COLUMN rewarded_at INTEGER`);
-  }
+	await addMissingColumns('invited_users', {
+		rewarded_at: 'INTEGER'
+	});
 };
 
 const migrateEarnTaskCompletion = async () => {
-  const columns = new Set(
-    (
-      await db.all<{ name: string }>(
-        sql`SELECT name FROM pragma_table_info('earn_task_completion')`,
-      )
-    ).map(({ name }) => name),
-  );
+	await addMissingColumns('earn_task_completion', {
+		token: 'TEXT',
+		verified_at: 'INTEGER'
+	});
 
-  if (!columns.has("token")) {
-    await db.run(sql`ALTER TABLE earn_task_completion ADD COLUMN token TEXT`);
-  }
-  if (!columns.has("verified_at")) {
-    await db.run(
-      sql`ALTER TABLE earn_task_completion ADD COLUMN verified_at INTEGER`,
-    );
-  }
-
-  await db.run(
-    sql`CREATE UNIQUE INDEX IF NOT EXISTS earn_task_completion_token_idx ON earn_task_completion (token)`,
-  );
+	await db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS earn_task_completion_token_idx ON earn_task_completion (token)`);
 };
 
 const migrateAfkSession = async () => {
-  const columns = new Set(
-    (
-      await db.all<{ name: string }>(
-        sql`SELECT name FROM pragma_table_info('afk_session')`,
-      )
-    ).map(({ name }) => name),
-  );
-
-  if (!columns.has("strikes")) {
-    await db.run(
-      sql`ALTER TABLE afk_session ADD COLUMN strikes INTEGER NOT NULL DEFAULT 0`,
-    );
-  }
-  if (!columns.has("cooldown_until")) {
-    await db.run(
-      sql`ALTER TABLE afk_session ADD COLUMN cooldown_until INTEGER`,
-    );
-  }
-  if (!columns.has("last_session_id")) {
-    await db.run(sql`ALTER TABLE afk_session ADD COLUMN last_session_id TEXT`);
-  }
-  if (!columns.has("last_seq")) {
-    await db.run(
-      sql`ALTER TABLE afk_session ADD COLUMN last_seq INTEGER NOT NULL DEFAULT 0`,
-    );
-  }
-  if (!columns.has("last_client_ip")) {
-    await db.run(sql`ALTER TABLE afk_session ADD COLUMN last_client_ip TEXT`);
-  }
-  if (!columns.has("last_user_agent")) {
-    await db.run(sql`ALTER TABLE afk_session ADD COLUMN last_user_agent TEXT`);
-  }
+	await addMissingColumns('afk_session', {
+		strikes: 'INTEGER NOT NULL DEFAULT 0',
+		cooldown_until: 'INTEGER',
+		last_session_id: 'TEXT',
+		last_seq: 'INTEGER NOT NULL DEFAULT 0',
+		last_client_ip: 'TEXT',
+		last_user_agent: 'TEXT'
+	});
 };
 
 export const ensureOperationalSchema = () => {
-  if (!ready) {
-    ready = (async () => {
-      for (const statement of statements) {
-        await db.run(statement);
-      }
+	if (!ready) {
+		ready = (async () => {
+			for (const statement of statements) {
+				await db.run(statement);
+			}
 
-      const existingTables = new Set(
-        (
-          await db.all<{ name: string }>(
-            sql`SELECT name FROM sqlite_master WHERE type = 'table'`,
-          )
-        ).map(({ name }) => name),
-      );
+			const existingTables = new Set(
+				(await db.all<{ name: string }>(sql`SELECT name FROM sqlite_master WHERE type = 'table'`)).map(
+					({ name }) => name,
+				),
+			);
 
-      for (const { table, statement } of lookupIndexes) {
-        if (!existingTables.has(table)) continue;
-        try {
-          await db.run(statement);
-        } catch (cause) {
-          console.warn(
-            `[db] Could not create lookup index on ${table}:`,
-            cause,
-          );
-        }
-      }
+			for (const { table, statement } of lookupIndexes) {
+				if (!existingTables.has(table)) continue;
+				try {
+					await db.run(statement);
+				} catch (cause) {
+					console.warn(`[db] Could not create lookup index on ${table}:`, cause);
+				}
+			}
 
-      const markerRows = await db
-        .all<{ value: string }>(
-          sql`SELECT value FROM _bootstrap_meta WHERE key = 'version'`,
-        )
-        .catch(() => [] as Array<{ value: string }>);
-      const marker = markerRows[0];
+			// The additive helpers below are idempotent by design, so they
+			// run on every boot (memoized once per process by `ready`)
+			// instead of sitting behind a version stamp that developers
+			// must remember to bump.
+			await migrateUsers();
+			await migrateServerBilling();
+			await migrateServerOwnership();
+			await migrateUserQuota();
+			await migrateStorefrontItems();
+			await migrateStorefrontRedemptions();
+			await migrateErrorLog();
+			await migrateSoftwareSettings();
+			await migrateInvitedUsers();
+			await migrateEarnTaskCompletion();
+			await migrateAfkSession();
+			await migrateDiscordJ4rClaims();
+		})().catch((cause) => {
+			ready = undefined;
+			throw cause;
+		});
+	}
 
-      const alreadyMigrated = Number(marker?.value ?? 0) >= Number(BOOTSTRAP_VERSION);
-
-      if (!alreadyMigrated) {
-        await migrateUsers();
-        await migrateServerBilling();
-        await migrateServerOwnership();
-        await migrateUserQuota();
-        await migrateStorefrontItems();
-        await migrateStorefrontRedemptions();
-        await migrateErrorLog();
-        await migrateSoftwareSettings();
-        await migrateInvitedUsers();
-        await migrateEarnTaskCompletion();
-        await migrateAfkSession();
-        await migrateDiscordJ4rClaims();
-
-        await db
-          .run(
-            sql`INSERT INTO _bootstrap_meta (key, value) VALUES ('version', ${BOOTSTRAP_VERSION})
-                ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-          )
-          .catch(() => undefined);
-      }
-    })().catch((cause) => {
-      ready = undefined;
-      throw cause;
-    });
-  }
-
-  return ready;
+	return ready;
 };

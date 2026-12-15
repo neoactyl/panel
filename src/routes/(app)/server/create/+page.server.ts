@@ -1,8 +1,10 @@
+import { requireUser } from '#lib/server/auth/admin.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { AdapterError, type CreateServer } from '#lib/adapter/sdk.ts';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
-import { createServerBilling, getRenewalSettings } from '#lib/server/billing/billing.ts';
-import { addCredits, CreditError, getCreditBalance, spendCredits } from '#lib/server/billing/credits.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
+import { getRenewalSettings } from '#lib/server/billing/billing.ts';
+import { provisionServer } from '#lib/server/billing/provision.ts';
+import { CreditError, getCreditBalance } from '#lib/server/billing/credits.ts';
 import { getBool, getDefaultServerLimits } from '#lib/server/config/settings.ts';
 import { toOptionalInt } from '#lib/server/forms.ts';
 import {
@@ -10,8 +12,9 @@ import {
 	effectiveSoftwarePolicy,
 	getSoftwarePolicies
 } from '#lib/server/catalog/software-policy.ts';
-import { assertWithinQuota, quotaIsEnforced, remainingResources, resourceTotals, withUserQuotaLock } from '#lib/server/quota/resources.ts';
+import { quotaIsEnforced, remainingResources, resourceTotals } from '#lib/server/quota/resources.ts';
 import { getEffectiveQuota } from '#lib/server/quota/user.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const describeRange = (minimum: number, maximum: number, label: string) =>
@@ -30,7 +33,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		error(404, 'Server creation is not supported');
 	}
 
-	adapter.refreshCatalog();
+	await adapter.refreshCatalog();
 
 	const [nodes, allNests, allEggs, servers, policies] = await Promise.all([
 		adapter.getNodes(),
@@ -78,6 +81,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
 	create: async ({ locals, request }) => {
+		const user = requireUser(locals);
+
 		const data = await request.formData();
 		const name = String(data.get('name') ?? '').trim();
 		const description = String(data.get('description') ?? '').trim();
@@ -91,37 +96,37 @@ export const actions: Actions = {
 		const allocations = toOptionalInt(data.get('allocations'), 0);
 
 		if (name.length < 2) {
-			return fail(400, { message: 'Server name must be at least 2 characters.' });
+			return fail(400, { error: 'Server name must be at least 2 characters.' });
 		}
 
 		if (name.length > 100 || description.length > 255) {
-			return fail(400, { message: 'Server name or description is too long.' });
+			return fail(400, { error: 'Server name or description is too long.' });
 		}
 
 		if (cpu === null || ram === null || disk === null) {
-			return fail(400, { message: 'Resource values must be positive whole numbers.' });
+			return fail(400, { error: 'Resource values must be positive whole numbers.' });
 		}
 
 		if (databases === null || allocations === null) {
-			return fail(400, { message: 'Database and allocation counts must be whole numbers.' });
+			return fail(400, { error: 'Database and allocation counts must be whole numbers.' });
 		}
 
 		if (software === null || softwareGroup === null) {
-			return fail(400, { message: 'Choose a valid nest and egg.' });
+			return fail(400, { error: 'Choose a valid nest and egg.' });
 		}
 
 		if (software === undefined || softwareGroup === undefined || !node) {
-			return fail(400, { message: 'Choose a nest, egg, and node.' });
+			return fail(400, { error: 'Choose a nest, egg, and node.' });
 		}
 
-		const adapter = getUserAdapter(locals.user?.id, locals.panelUserId);
+		const adapter = getUserAdapter(user.id, locals.panelUserId);
 
 		if (!getBool('server.allowCreate')) {
-			return fail(403, { message: 'Server creation is disabled.' });
+			return fail(403, { error: 'Server creation is disabled.' });
 		}
 
 		if (!adapter.capabilities.servers.create) {
-			return fail(403, { message: 'Server creation is not supported.' });
+			return fail(403, { error: 'Server creation is not supported.' });
 		}
 
 		const policies = await getSoftwarePolicies();
@@ -131,16 +136,16 @@ export const actions: Actions = {
 		);
 
 		if (!policy.visible) {
-			return fail(400, { message: 'That egg is not available for deployment.' });
+			return fail(400, { error: 'That egg is not available for deployment.' });
 		}
 
 		let eggVariables: Awaited<ReturnType<typeof adapter.getSoftwareVariables>> = [];
 
 		if (policy.editableVariables.length > 0) {
 			try {
-				eggVariables = await adapter.getSoftwareVariables(softwareGroup, software);
+				eggVariables = await adapter.getSoftwareVariables({ softwareGroup, software });
 			} catch {
-				return fail(400, { message: 'Unable to load the egg variables for this server.' });
+				return fail(400, { error: 'Unable to load the egg variables for this server.' });
 			}
 		}
 
@@ -159,15 +164,15 @@ export const actions: Actions = {
 
 			const text = String(value);
 			if (text.length > 2000) {
-				return fail(400, { message: `${variableKey} is too long.` });
+				return fail(400, { error: `${variableKey} is too long.` });
 			}
 
 			variables[variableKey] = text;
 		}
 
 		const defaults = getDefaultServerLimits();
-		const quotaEnforced = quotaIsEnforced() && Boolean(locals.user?.id);
-		const effectiveQuota = quotaEnforced ? await getEffectiveQuota(locals.user?.id) : null;
+		const quotaEnforced = quotaIsEnforced();
+		const effectiveQuota = quotaEnforced ? await getEffectiveQuota(user.id) : null;
 		const requestedDatabases = databases ?? 0;
 		const requestedAllocations = allocations ?? 0;
 
@@ -177,7 +182,7 @@ export const actions: Actions = {
 			requestedDatabases > effectiveQuota.maxDatabases
 		) {
 			return fail(400, {
-				message: `You can add at most ${effectiveQuota.maxDatabases} database${effectiveQuota.maxDatabases === 1 ? '' : 's'} to a server.`
+				error: `You can add at most ${effectiveQuota.maxDatabases} database${effectiveQuota.maxDatabases === 1 ? '' : 's'} to a server.`
 			});
 		}
 
@@ -187,7 +192,7 @@ export const actions: Actions = {
 			requestedAllocations > effectiveQuota.maxAllocations
 		) {
 			return fail(400, {
-				message: `You can add at most ${effectiveQuota.maxAllocations} extra allocation${effectiveQuota.maxAllocations === 1 ? '' : 's'} to a server.`
+				error: `You can add at most ${effectiveQuota.maxAllocations} extra allocation${effectiveQuota.maxAllocations === 1 ? '' : 's'} to a server.`
 			});
 		}
 
@@ -214,13 +219,13 @@ export const actions: Actions = {
 		const maximumDisk = policy.maxDisk ?? Number.POSITIVE_INFINITY;
 
 		if (cpu !== undefined && (cpu < minimumCpu || cpu > maximumCpu)) {
-			return fail(400, { message: describeRange(minimumCpu, maximumCpu, 'CPU') });
+			return fail(400, { error: describeRange(minimumCpu, maximumCpu, 'CPU') });
 		}
 		if (ram !== undefined && (ram < minimumRam || ram > maximumRam)) {
-			return fail(400, { message: describeRange(minimumRam, maximumRam, 'Memory') });
+			return fail(400, { error: describeRange(minimumRam, maximumRam, 'Memory') });
 		}
 		if (disk !== undefined && (disk < minimumDisk || disk > maximumDisk)) {
-			return fail(400, { message: describeRange(minimumDisk, maximumDisk, 'Disk') });
+			return fail(400, { error: describeRange(minimumDisk, maximumDisk, 'Disk') });
 		}
 
 		const resolvedCpu = Math.min(
@@ -243,14 +248,14 @@ export const actions: Actions = {
 		);
 
 		if (resolvedCpu < 1 || resolvedRam < 1 || resolvedDisk < 1) {
-			return fail(400, { message: 'No remaining resources are available to allocate.' });
+			return fail(400, { error: 'No remaining resources are available to allocate.' });
 		}
 
 		if (resolvedRam > freeMemory) {
-			return fail(400, { message: 'Memory request exceeds the free capacity on this node.' });
+			return fail(400, { error: 'Memory request exceeds the free capacity on this node.' });
 		}
 		if (resolvedDisk > freeDisk) {
-			return fail(400, { message: 'Disk request exceeds the free capacity on this node.' });
+			return fail(400, { error: 'Disk request exceeds the free capacity on this node.' });
 		}
 
 		const input: CreateServer = {
@@ -271,85 +276,48 @@ export const actions: Actions = {
 
 		const renewal = getRenewalSettings();
 		const cost = renewal.enabled && renewal.creationCostEnabled ? Math.max(0, renewal.creationCost) : 0;
-		const reference = `server:create:${crypto.randomUUID()}`;
-		let charged = 0;
 
-		if (cost > 0) {
-			if (!locals.user) {
-				return fail(401, { message: 'You need to be signed in to create a server.' });
-			}
-
-			try {
-				await spendCredits({
-					userId: locals.user.id,
-					amount: cost,
-					kind: 'server_create',
-					reference,
-					description: `Created server ${name}`,
-					metadata: {
-						name,
-						cpu: resolvedCpu,
-						ram: resolvedRam,
-						disk: resolvedDisk,
-						databases: requestedDatabases,
-						allocations: requestedAllocations
+		const provisioned = await provisionServer({
+			adapter,
+			userId: user.id,
+			server: input,
+			cost,
+			chargeKind: 'server_create',
+			reference: `server:create:${crypto.randomUUID()}`,
+			chargeDescription: `Created server ${name}`,
+			chargeMetadata: {
+				name,
+				cpu: resolvedCpu,
+				ram: resolvedRam,
+				disk: resolvedDisk,
+				databases: requestedDatabases,
+				allocations: requestedAllocations
+			},
+			billing: renewal.enabled
+				? {
+						storefrontItemId: null,
+						baseRenewalPrice: renewal.defaultRenewalPrice,
+						renewalPrice: renewal.defaultRenewalPrice,
+						intervalDays: renewal.intervalDays,
+						autoRenew: false
 					}
-				});
-				charged = cost;
-			} catch (cause) {
-				if (cause instanceof CreditError) {
-					return fail(402, { message: cause.message });
-				}
+				: null,
+			refundDescription: 'Refund for a failed server creation'
+		});
 
-				throw cause;
+		if (!provisioned.ok) {
+			if (provisioned.stage === 'charge' && provisioned.cause instanceof CreditError) {
+				return actionFailure(provisioned.cause, undefined, { status: 402 });
 			}
+
+			if (provisioned.cause instanceof AdapterError) {
+				return actionFailure(provisioned.cause);
+			}
+
+			throw provisioned.cause;
 		}
 
-		let serverId: string;
-
-		try {
-			const server = await withUserQuotaLock(locals.user?.id ?? 'anonymous', async () => {
-				const freshQuota = quotaIsEnforced()
-					? await getEffectiveQuota(locals.user?.id)
-					: null;
-				await assertWithinQuota(adapter, input, freshQuota ?? undefined);
-				return adapter.createServer(input);
-			});
-			serverId = server.id;
-		} catch (cause) {
-			if (charged > 0 && locals.user) {
-				await addCredits({
-					userId: locals.user.id,
-					amount: charged,
-					kind: 'refund',
-					reference: `refund:${reference}`,
-					description: 'Refund for a failed server creation'
-				});
-			}
-
-			if (cause instanceof AdapterError) {
-				return fail(400, { message: cause.message });
-			}
-
-			throw cause;
-		}
-
-		if (renewal.enabled && locals.user) {
-			try {
-				await createServerBilling({
-					serverId,
-					userId: locals.user.id,
-					baseRenewalPrice: renewal.defaultRenewalPrice,
-					renewalPrice: renewal.defaultRenewalPrice,
-					intervalDays: renewal.intervalDays,
-					autoRenew: false
-				});
-			} catch (cause) {
-				console.error('Unable to create billing for a new server.', cause);
-			}
-		}
-
-		redirect(303, `/server/${serverId}/console`);
+		redirect(303, `/server/${provisioned.server.id}/console`);
 	}
 };
 

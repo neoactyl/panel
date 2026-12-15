@@ -7,7 +7,7 @@ import {
 	discordJ4rClaim,
 	discordMembership,
 	discordProfile
-} from '#lib/server/db/ops.ts';
+} from '#lib/server/db/operational-schema.ts';
 import { getDiscordRewardConfig } from '#lib/server/rewards/config.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { notifyUser } from '#lib/server/system/notifications.ts';
@@ -25,8 +25,8 @@ export type DiscordCode =
 export class DiscordError extends Error {
 	code: DiscordCode;
 
-	constructor(message: string, code: DiscordCode) {
-		super(message);
+	constructor(message: string, code: DiscordCode, cause?: unknown) {
+		super(message, { cause });
 		this.name = 'DiscordError';
 		this.code = code;
 	}
@@ -209,7 +209,7 @@ const fetchBotMembership = async (guildId: string, discordId: string, botToken: 
 	);
 
 	if (response.status === 404) return { member: false, roles: [] as string[], username: '' };
-	if (!response.ok) throw new Error(`Discord returned ${response.status}`);
+	if (!response.ok) throw new DiscordError(`Discord returned ${response.status}`, 'LOOKUP_FAILED');
 
 	const body = (await response.json()) as GuildMember;
 
@@ -227,7 +227,9 @@ const fetchOAuthMembership = async (accessToken: string) => {
 		8000
 	);
 
-	if (!guildResponse.ok) throw new Error(`Discord returned ${guildResponse.status}`);
+	if (!guildResponse.ok) {
+		throw new DiscordError(`Discord returned ${guildResponse.status}`, 'LOOKUP_FAILED');
+	}
 
 	const guilds = (await guildResponse.json()) as Array<{ id?: string }>;
 	const meResponse = await fetchWithTimeout(
@@ -457,8 +459,6 @@ export const syncDiscordMembership = async (
 	});
 };
 
-export const getDiscordState = async (userId: string, force = false): Promise<DiscordState> =>
-	syncDiscordMembership(userId, { force });
 
 export const claimJ4R = async (userId: string, guildId: string) => {
 	const settings = getDiscordRewardConfig();

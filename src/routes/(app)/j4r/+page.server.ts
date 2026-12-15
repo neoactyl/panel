@@ -1,19 +1,16 @@
+import { requireUser } from '#lib/server/auth/admin.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import { getAuth } from '#lib/server/auth/auth.ts';
 import {
-	DiscordError,
 	claimJ4R,
-	getDiscordState,
-	syncDiscordMembership
-} from '#lib/server/integrations/discord.ts';
+		syncDiscordMembership
+} from '#lib/server/discord/membership.ts';
 import { getNumber, getSetting } from '#lib/server/config/settings.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-const message = (cause: unknown) =>
-	cause instanceof DiscordError ? cause.message : 'Discord verification failed. Please try again.';
-
 export const load: PageServerLoad = async ({ locals }) => {
-	const state = await getDiscordState(locals.user!.id);
+	const state = await syncDiscordMembership(requireUser(locals).id);
 
 	return {
 		state,
@@ -24,6 +21,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
 	link: async (event) => {
+		requireUser(event.locals);
+
 		let url: string | undefined;
 
 		try {
@@ -38,8 +37,7 @@ export const actions: Actions = {
 
 			url = result.url;
 		} catch (cause) {
-			if (cause instanceof DiscordError) return fail(400, { error: cause.message });
-			return fail(400, { error: 'Discord linking is currently unavailable.' });
+			return actionFailure(cause, 'Discord linking is currently unavailable.');
 		}
 
 		if (!url) {
@@ -51,10 +49,10 @@ export const actions: Actions = {
 
 	verify: async ({ locals }) => {
 		try {
-			const state = await syncDiscordMembership(locals.user!.id, { force: true });
+			const state = await syncDiscordMembership(requireUser(locals).id, { force: true });
 			return { state };
 		} catch (cause) {
-			return fail(400, { error: message(cause) });
+			return actionFailure(cause, 'Discord verification failed. Please try again.');
 		}
 	},
 
@@ -67,10 +65,10 @@ export const actions: Actions = {
 		}
 
 		try {
-			const result = await claimJ4R(locals.user!.id, guildId);
+			const result = await claimJ4R(requireUser(locals).id, guildId);
 			return { claimed: result.reward, claimedGuildId: result.guildId };
 		} catch (cause) {
-			return fail(400, { error: message(cause) });
+			return actionFailure(cause, 'Discord verification failed. Please try again.');
 		}
 	}
 };

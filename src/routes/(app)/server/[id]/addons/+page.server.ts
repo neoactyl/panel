@@ -1,30 +1,17 @@
+import { requireUser } from '#lib/server/auth/admin.ts';
 import { error, fail } from '@sveltejs/kit';
-import { AdapterError } from '#lib/adapter/sdk.ts';
-import { getUserAdapter } from '#lib/server/panel/adapter.ts';
+import { getUserAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import {
 	defaultAddonDirectory,
 	installAddon,
-	searchAddons,
-	type AddonLoader,
-	type AddonSource
+	parseAddonLoader,
+	parseAddonSource,
+	searchAddons
 } from '#lib/server/panel/addons.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { getBool, getSetting } from '#lib/server/config/settings.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
 import type { Actions, PageServerLoad } from './$types';
-
-const loaders: AddonLoader[] = [
-	'paper',
-	'spigot',
-	'purpur',
-	'fabric',
-	'forge',
-	'neoforge',
-	'quilt',
-	'any'
-];
-
-const parseLoader = (value: string | null): AddonLoader =>
-	loaders.includes(value as AddonLoader) ? (value as AddonLoader) : 'paper';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	if (!getBool('addons.enabled')) {
@@ -32,8 +19,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	}
 
 	const query = (url.searchParams.get('q') ?? '').trim();
-	const loader = parseLoader(url.searchParams.get('loader'));
-	const source = (url.searchParams.get('source') ?? 'all') as AddonSource | 'all';
+	const loader = parseAddonLoader(url.searchParams.get('loader'), 'paper');
+	const source = parseAddonSource(url.searchParams.get('source')) ?? 'all';
 
 	let results: Awaited<ReturnType<typeof searchAddons>>['results'] = [];
 	let errors: string[] = [];
@@ -58,15 +45,20 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 
 export const actions: Actions = {
 	install: async ({ locals, params, request }) => {
+		requireUser(locals);
+
 		if (!getBool('addons.enabled')) {
 			return fail(400, { error: 'The addon installer is disabled.' });
 		}
 
 		const data = await request.formData();
-		const source = String(data.get('source') ?? 'modrinth') as AddonSource;
+		const source = parseAddonSource(String(data.get('source') ?? 'modrinth'));
+		if (!source) {
+			return fail(400, { error: 'Choose a valid addon source.' });
+		}
 		const projectId = String(data.get('projectId') ?? '').trim();
 		const versionId = String(data.get('versionId') ?? '').trim() || undefined;
-		const loader = parseLoader(String(data.get('loader') ?? 'paper'));
+		const loader = parseAddonLoader(String(data.get('loader') ?? 'paper'), 'paper');
 		const rawDirectory = String(data.get('directory') ?? '/plugins').trim() || '/plugins';
 		const directorySegments = rawDirectory
 			.replace(/\\/g, '/')
@@ -100,10 +92,7 @@ export const actions: Actions = {
 
 			return { installed: entry.name, directory };
 		} catch (cause) {
-			if (cause instanceof AdapterError) return fail(400, { error: cause.message });
-			return fail(400, {
-				error: cause instanceof Error ? cause.message : 'The addon could not be installed.'
-			});
+			return actionFailure(cause, 'The addon could not be installed.');
 		}
 	}
 };

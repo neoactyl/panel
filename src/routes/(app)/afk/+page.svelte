@@ -17,31 +17,9 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import NoticeBanner from '#lib/components/app/NoticeBanner.svelte';
 	import type { PageProps } from './$types';
+	import type { AfkState } from '#lib/server/afk/service.ts';
 
-	type AfkState = {
-		enabled: boolean;
-		coinsPerMinute: number;
-		dailyCapMinutes: number;
-		minimumPayoutMinutes: number;
-		heartbeatSeconds: number;
-		maxHeartbeatGapSeconds: number;
-		idleTimeoutSeconds: number;
-		requireVisible: boolean;
-		requireFocus: boolean;
-		requireInteraction: boolean;
-		challengeEnabled: boolean;
-		challengeWindowSeconds: number;
-		dayResetHourUtc: number;
-		earnedToday: number;
-		remainingMinutes: number;
-		pendingSeconds: number;
-		nextCreditInSeconds: number;
-		totalEarned: number;
-		balance: number;
-		strikes: number;
-		cooldownUntil: string | null;
-		serverTime: number;
-	};
+
 
 	type Challenge = {
 		id: string;
@@ -54,7 +32,7 @@
 	};
 
 	type ServerMessage =
-		| { type: 'hello'; serverTime: number; sessionId: string; config: unknown; state: AfkState }
+		| { type: 'hello'; serverTime: number; sessionId: string; state: AfkState }
 		| {
 				type: 'tick';
 				serverTime: number;

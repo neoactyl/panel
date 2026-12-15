@@ -76,7 +76,7 @@
 		variablesError = '';
 
 		adapter
-			.getSoftwareVariables(egg.groupId, egg.id)
+			.getSoftwareVariables({ softwareGroup: egg.groupId, software: egg.id })
 			.then((list) => {
 				if (cancelled) return;
 
@@ -229,7 +229,7 @@
 		if (step > 0) step -= 1;
 	};
 
-	const actionError = $derived(errorMessage || form?.message || '');
+	const actionError = $derived(errorMessage || form?.error || '');
 
 	const enhanceCreate: SubmitFunction = () => {
 		creating = true;

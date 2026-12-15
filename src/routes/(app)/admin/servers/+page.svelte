@@ -38,9 +38,9 @@
 		</NoticeBanner>
 	{/if}
 
-	{#if form?.message || form?.success}
-		<NoticeBanner tone={form?.message ? 'error' : 'success'}>
-			{form?.message ?? form?.success}
+	{#if form?.error || form?.success}
+		<NoticeBanner tone={form?.error ? 'error' : 'success'}>
+			{form?.error ?? form?.success}
 		</NoticeBanner>
 	{/if}
 

@@ -14,7 +14,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import type { Backup } from '#lib/adapter/sdk.ts';
 	import { formatBytes, formatDateTime } from '#lib/format.ts';
-	import { BACKUP_STATUS_STYLES } from '#lib/status.ts';
+	import { BACKUP_STATUS_STYLES } from '#lib/adapter/status.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

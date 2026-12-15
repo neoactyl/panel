@@ -1,19 +1,19 @@
 import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
-import { serverOwnership } from '#lib/server/db/ops.ts';
+import { serverOwnership } from '#lib/server/db/operational-schema.ts';
 
 /**
  * Ownership records for adapters that cannot link panel accounts to Neoactyl
  * accounts. They map a panel server id to the Neoactyl user that created it.
  */
-export const getServerOwner = async (serverId: string): Promise<string | undefined> => {
+export const getServerOwner = async (serverId: string): Promise<string | null> => {
 	const row = await db
 		.select({ userId: serverOwnership.userId })
 		.from(serverOwnership)
 		.where(eq(serverOwnership.serverId, serverId))
 		.get();
 
-	return row?.userId;
+	return row?.userId ?? null;
 };
 
 export const recordServerOwner = async (serverId: string, userId: string) => {

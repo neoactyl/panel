@@ -3,7 +3,7 @@ import { ensureOperationalSchema } from '#lib/server/db/bootstrap.ts';
 import { loadSettings } from '#lib/server/config/settings.ts';
 import { startDiscordBot, stopDiscordBot } from '#lib/server/discord/bot.ts';
 import { flushLogs, logError, pruneExpiredLogs } from '#lib/server/system/logs.ts';
-import { createBanner } from '#lib/taag.ts';
+import { createBanner } from '#lib/server/banner.ts';
 
 const inflight = new Set<Promise<unknown>>();
 let initialized = false;
@@ -45,7 +45,7 @@ const fireAndForget = (fn: () => unknown, label = 'background task') => {
 	inflight.add(task);
 };
 
-const runRenewalsOnce = async () => {
+const runPeriodicMaintenanceOnce = async () => {
 	if (renewalsRunning) return;
 	renewalsRunning = true;
 
@@ -72,7 +72,7 @@ export const initializeServer = () => {
 
 	console.log(createBanner());
 
-	fireAndForget(runRenewalsOnce, 'renewals');
+	fireAndForget(runPeriodicMaintenanceOnce, 'periodic maintenance');
 	if (embeddedBotEnabled()) {
 		void startDiscordBot().catch((cause) => {
 			console.error('[discord] Unable to start the embedded invite bot.', cause);
@@ -80,7 +80,7 @@ export const initializeServer = () => {
 	}
 
 	renewalsTimer = setInterval(
-		() => fireAndForget(runRenewalsOnce, 'renewals'),
+		() => fireAndForget(runPeriodicMaintenanceOnce, 'periodic maintenance'),
 		RENEWALS_INTERVAL_MS
 	);
 	renewalsTimer.unref();

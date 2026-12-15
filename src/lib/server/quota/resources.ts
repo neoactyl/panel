@@ -1,5 +1,6 @@
 import { AdapterError } from '#lib/adapter/sdk.ts';
-import type { Adapter, CreateServer, Server } from '#lib/adapter/sdk.ts';
+import type { CreateServer, Server } from '#lib/adapter/sdk.ts';
+import type { Adapter } from '#lib/server/panel/base.ts';
 import {
 	getDefaultServerLimits,
 	getNumber,

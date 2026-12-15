@@ -1,5 +1,7 @@
-import { AdapterError } from './sdk';
+import { AdapterError, PANEL_ERROR_CODES, type PanelErrorCode } from './sdk.ts';
+import type { Adapter } from '#lib/server/panel/base.ts';
 import type {
+	ClientAdapterMethod,
 	Activity,
 	Allocation,
 	Backup,
@@ -31,33 +33,51 @@ import type {
 	UpdateSubuser,
 	UploadFile,
 	User
-} from './sdk';
+} from './sdk.ts';
 
 const call = async <T>(method: string, ...args: unknown[]): Promise<T> => {
-	const response = await fetch('/api/adapter', {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ method, args })
-	});
+	let response: Response;
+
+	try {
+		response = await fetch('/api/adapter', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ method, args })
+		});
+	} catch (cause) {
+		throw new AdapterError('The panel request failed. Please try again.', 'NETWORK', undefined, cause);
+	}
 
 	if (!response.ok) {
 		const body = (await response.json().catch(() => null)) as
 			| { message?: string; code?: string }
 			| null;
 
+		const rawCode = body?.code as PanelErrorCode | undefined;
+		const code: PanelErrorCode = PANEL_ERROR_CODES.includes(rawCode as PanelErrorCode)
+			? (rawCode as PanelErrorCode)
+			: 'UNKNOWN';
+
 		throw new AdapterError(
 			body?.message ?? `Adapter request failed (${response.status})`,
-			'UNKNOWN',
+			code,
 			response.status
 		);
 	}
 
-	return (await response.json()) as T;
+	try {
+		return (await response.json()) as T;
+	} catch (cause) {
+		throw new AdapterError(
+			'Malformed JSON response from the panel.',
+			'UNKNOWN',
+			response.status,
+			cause
+		);
+	}
 };
 
-export const adapter = {
-	connect: () => call<boolean>('connect'),
-	getCurrentUser: () => call<User>('getCurrentUser'),
+export const adapter: Pick<Adapter, ClientAdapterMethod> = {
 	getServers: () => call<Server[]>('getServers'),
 	getServer: (id: string) => call<Server>('getServer', id),
 	getNodes: () => call<Node[]>('getNodes'),
@@ -65,12 +85,10 @@ export const adapter = {
 		call<PanelActionResult>('runPanelAction', request),
 	updateServer: (id: string, input: UpdateServer) => call<Server>('updateServer', id, input),
 	deleteServer: (id: string) => call<void>('deleteServer', id),
-	suspendServer: (id: string) => call<void>('suspendServer', id),
-	unsuspendServer: (id: string) => call<void>('unsuspendServer', id),
 	listSoftwares: () => call<Software[]>('listSoftwares'),
 	listSoftwareGroups: () => call<SoftwareGroup[]>('listSoftwareGroups'),
-	getSoftwareVariables: (softwareGroup: number, software: number) =>
-		call<SoftwareVariable[]>('getSoftwareVariables', softwareGroup, software),
+	getSoftwareVariables: (input: { softwareGroup: number; software: number }) =>
+		call<SoftwareVariable[]>('getSoftwareVariables', input),
 
 	startServer: (id: string) => call<void>('startServer', id),
 	stopServer: (id: string) => call<void>('stopServer', id),
@@ -144,8 +162,6 @@ export const adapter = {
 	deleteFiles: (id: string, paths: string[]) => call<void>('deleteFiles', id, paths),
 	chmodFiles: (id: string, paths: string[], mode: string, recursive = false) =>
 		call<void>('chmodFiles', id, paths, mode, recursive),
-	renameFile: (id: string, from: string, to: string) =>
-		call<void>('renameFile', id, from, to),
 	copyFile: (id: string, from: string, to: string) => call<void>('copyFile', id, from, to),
 	compressFiles: (id: string, paths: string[], name: string) =>
 		call<FileEntry>('compressFiles', id, paths, name),

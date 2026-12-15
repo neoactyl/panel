@@ -1,7 +1,7 @@
 import { and, eq, gt, gte, sql } from 'drizzle-orm';
 import { fetchWithTimeout } from '#lib/http.ts';
 import { db } from '#lib/server/db/index.ts';
-import { activityLog } from '#lib/server/db/ops.ts';
+import { activityLog } from '#lib/server/db/operational-schema.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { getBool, getNumber } from '#lib/server/config/settings.ts';
 
@@ -10,8 +10,8 @@ export type SecurityCode = 'REGISTRATION_BLOCKED' | 'VPN_BLOCKED' | 'LOGIN_LOCKE
 export class SecurityError extends Error {
 	code: SecurityCode;
 
-	constructor(message: string, code: SecurityCode) {
-		super(message);
+	constructor(message: string, code: SecurityCode, cause?: unknown) {
+		super(message, { cause });
 		this.name = 'SecurityError';
 		this.code = code;
 	}
@@ -20,6 +20,21 @@ export class SecurityError extends Error {
 const failures = new Map<string, number[]>();
 const proxyCache = new Map<string, { expires: number; blocked: boolean; reason?: string }>();
 const PROXY_TTL = 6 * 60 * 60 * 1000;
+
+let vpnLookupFailureLogged = false;
+let loginLockoutFailureLogged = false;
+
+const MAX_SECURITY_CACHE_ENTRIES = 1000;
+
+const evictStaleFailureEntries = (windowMs: number) => {
+	if (failures.size <= MAX_SECURITY_CACHE_ENTRIES) return;
+
+	const cutoff = Date.now() - windowMs;
+	for (const [knownIp, stamps] of failures) {
+		if (stamps.every((at) => at <= cutoff)) failures.delete(knownIp);
+	}
+	if (failures.size > MAX_SECURITY_CACHE_ENTRIES) failures.clear();
+};
 
 export const getClientIp = (event: { getClientAddress: () => string }): string => {
 	try {
@@ -78,9 +93,28 @@ export const checkVpnOrProxy = async (
 			expires: Date.now() + PROXY_TTL
 		};
 
+		vpnLookupFailureLogged = false;
+
+		if (proxyCache.size > MAX_SECURITY_CACHE_ENTRIES) {
+			const sweepAt = Date.now();
+			for (const [cachedIp, entry] of proxyCache) {
+				if (entry.expires <= sweepAt) proxyCache.delete(cachedIp);
+			}
+			if (proxyCache.size > MAX_SECURITY_CACHE_ENTRIES) proxyCache.clear();
+		}
+
 		proxyCache.set(ip, result);
 		return result;
-	} catch {
+	} catch (cause) {
+		// Fail open: ip-api being unreachable must not block registrations
+		// site-wide. Log once per outage so the degradation is visible.
+		if (!vpnLookupFailureLogged) {
+			vpnLookupFailureLogged = true;
+			console.error(
+				'[security] VPN/proxy lookup failed; registrations fail open until it recovers.',
+				cause,
+			);
+		}
 		return { blocked: false };
 	}
 };
@@ -135,6 +169,7 @@ export const assertLoginAllowed = async (ip: string) => {
 	const windowMs = windowMinutes * 60 * 1000;
 	const now = Date.now();
 	const recent = (failures.get(ip) ?? []).filter((at) => now - at < windowMs);
+	evictStaleFailureEntries(windowMs);
 	failures.set(ip, recent);
 
 	let persisted = 0;
@@ -158,7 +193,18 @@ export const assertLoginAllowed = async (ip: string) => {
 			.where(and(...conditions))
 			.limit(max);
 		persisted = rows.length;
-	} catch {
+		loginLockoutFailureLogged = false;
+	} catch (cause) {
+		// Fail open on the persisted count only: the in-memory failures
+		// above still count, and a DB outage must not lock users out.
+		// Log once per outage so the degradation is visible.
+		if (!loginLockoutFailureLogged) {
+			loginLockoutFailureLogged = true;
+			console.error(
+				'[security] Unable to read persisted login failures; lockout falls back to in-memory counts.',
+				cause,
+			);
+		}
 	}
 
 	const attempts = Math.max(recent.length, persisted);
@@ -178,6 +224,7 @@ export const recordLoginFailure = (ip: string, email: string) => {
 	const now = Date.now();
 	const recent = (failures.get(ip) ?? []).filter((at) => now - at < windowMs);
 	recent.push(now);
+	evictStaleFailureEntries(windowMs);
 	failures.set(ip, recent);
 
 	logActivity({

@@ -1,13 +1,14 @@
 ﻿import { error, redirect } from '@sveltejs/kit';
-import { isAdmin, requireAdmin } from '#lib/server/auth/admin.ts';
+import {requireAdmin} from '#lib/server/auth/admin.ts';
 import { toInt } from '#lib/server/forms.ts';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import {
 	getSoftwarePolicy,
 	resetSoftwarePolicy,
 	saveSoftwarePolicy
 } from '#lib/server/catalog/software-policy.ts';
-import { firstFormError } from '#lib/server/form-error.ts';
+import { adminFormFailure, firstFormError } from '#lib/server/form-error.ts';
+import { logActivity } from '#lib/server/system/logs.ts';
 import { softwarePolicySchema, emptySchema } from '#lib/schemas.ts';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
@@ -41,7 +42,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	let variablesError = '';
 
 	try {
-		variables = await adapter.getSoftwareVariables(groupId, softwareId);
+		variables = await adapter.getSoftwareVariables({ softwareGroup: groupId, software: softwareId });
 	} catch (cause) {
 		variablesError =
 			cause instanceof Error ? cause.message : 'Unable to load egg variables from the panel.';
@@ -77,12 +78,11 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 
 export const actions: Actions = {
 	save: async ({ locals, params, request }) => {
-		const fd = await request.formData();
-		const form = await superValidate(fd, zod4(softwarePolicySchema), { id: 'policy' });
+		const formData = await request.formData();
+		const form = await superValidate(formData, zod4(softwarePolicySchema), { id: 'policy' });
 
-		if (!isAdmin(locals.user)) {
-			return message(form, 'Administrator access is required.', { status: 403 });
-		}
+		const denied = await adminFormFailure(form, locals);
+		if (denied) return denied;
 
 		const groupId = toInt(params.groupId);
 		const softwareId = toInt(params.softwareId);
@@ -129,15 +129,21 @@ export const actions: Actions = {
 			environment
 		});
 
+		logActivity({
+			userId: locals.user?.id,
+			action: 'admin.software.policy.save',
+			message: `Saved software policy for software ${softwareId}.`,
+			metadata: { groupId, softwareId }
+		});
+
 		redirect(303, '/admin/software');
 	},
 
 	reset: async ({ locals, params, request }) => {
 		const form = await superValidate(request, zod4(emptySchema), { id: 'reset' });
 
-		if (!isAdmin(locals.user)) {
-			return message(form, 'Administrator access is required.', { status: 403 });
-		}
+		const denied = await adminFormFailure(form, locals);
+		if (denied) return denied;
 
 		const softwareId = toInt(params.softwareId);
 		if (softwareId === null) {
@@ -145,6 +151,12 @@ export const actions: Actions = {
 		}
 
 		await resetSoftwarePolicy(softwareId);
+		logActivity({
+			userId: locals.user?.id,
+			action: 'admin.software.policy.reset',
+			message: `Reset software policy for software ${softwareId}.`,
+			metadata: { softwareId }
+		});
 		redirect(303, '/admin/software');
 	}
 };

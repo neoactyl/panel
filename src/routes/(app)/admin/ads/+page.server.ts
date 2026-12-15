@@ -6,7 +6,7 @@ import {
 	listAdSlots,
 	setAdSlotEnabled,
 	updateAdSlot
-} from '#lib/server/billing/ads.ts';
+} from '#lib/server/rewards/ads.ts';
 import { formBoolean, formNumber, formString } from '#lib/server/forms.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -73,7 +73,11 @@ export const actions: Actions = {
 		const data = await request.formData();
 		const id = formString(data, 'id');
 		const enabled = formBoolean(data, 'enabled');
-		await setAdSlotEnabled(id, enabled);
+		try {
+			await setAdSlotEnabled(id, enabled);
+		} catch (cause) {
+			return actionFailure(cause);
+		}
 		logActivity({
 			userId: locals.user?.id,
 			action: 'ads.toggle',

@@ -7,7 +7,7 @@ import {
 	discordProfile,
 	invitedUser,
 	inviter
-} from '#lib/server/db/ops.ts';
+} from '#lib/server/db/operational-schema.ts';
 import {
 	byRecency,
 	isInviteClaimable,
@@ -28,8 +28,8 @@ const DISCORD_EPOCH = 1420070400000n;
 export class InviteRewardError extends Error {
 	code: 'DISABLED' | 'NOT_LINKED' | 'NO_INVITES' | 'CONFLICT' | 'NOT_FOUND' | 'INVALID';
 
-	constructor(message: string, code: InviteRewardError['code']) {
-		super(message);
+	constructor(message: string, code: InviteRewardError['code'], cause?: unknown) {
+		super(message, { cause });
 		this.name = 'InviteRewardError';
 		this.code = code;
 	}

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { ensureOperationalSchema } from '#lib/server/db/bootstrap.ts';
-import { activityLog, errorLog } from '#lib/server/db/ops.ts';
+import { activityLog, errorLog } from '#lib/server/db/operational-schema.ts';
 
 export const LOG_RETENTION_DAYS = 30;
 const LOG_RETENTION_MS = LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000;
@@ -42,12 +42,14 @@ type AggregatedError = ErrorInput & {
 };
 
 const FLUSH_DELAY_MS = 250;
+const FLUSH_MAX_DELAY_MS = 30_000;
 const MAX_QUEUE = 500;
 
 let activityQueue: ActivityInput[] = [];
 const errorQueue = new Map<string, AggregatedError>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let flushPromise: Promise<void> | undefined;
+let consecutiveFlushFailures = 0;
 
 const safeMetadata = (metadata: unknown) => {
 	if (metadata === undefined) return null;
@@ -87,10 +89,14 @@ const fingerprintError = (entry: ErrorInput) => {
 
 const schedule = () => {
 	if (timer) return;
+	const delay =
+		consecutiveFlushFailures > 0
+			? Math.min(FLUSH_DELAY_MS * 2 ** consecutiveFlushFailures, FLUSH_MAX_DELAY_MS)
+			: FLUSH_DELAY_MS;
 	timer = setTimeout(() => {
 		timer = undefined;
 		void flushLogs();
-	}, FLUSH_DELAY_MS);
+	}, delay);
 	timer.unref?.();
 };
 
@@ -202,7 +208,9 @@ const doFlushLogs = async () => {
 				})
 				.run();
 		}
+		consecutiveFlushFailures = 0;
 	} catch (cause) {
+		consecutiveFlushFailures += 1;
 		console.error('Database logging failed; entries requeued for the next flush.', cause);
 		const droppedActivities = Math.max(0, activityQueue.length + activities.length - MAX_REQUEUE);
 		if (droppedActivities > 0) {
@@ -282,7 +290,7 @@ export const pruneExpiredLogs = async (options: { force?: boolean } = {}) => {
 };
 
 /** Remove every activity and error record, including any queued entries. */
-export const clearLogs = async () => {
+export const clearLogs = async (userId?: string | null) => {
 	await flushLogs().catch(() => undefined);
 	if (timer) {
 		clearTimeout(timer);
@@ -293,4 +301,9 @@ export const clearLogs = async () => {
 	await ensureOperationalSchema();
 	await db.delete(activityLog).run();
 	await db.delete(errorLog).run();
+	logActivity({
+		userId: userId ?? null,
+		action: 'admin.logs.clear',
+		message: 'Cleared activity and error logs.'
+	});
 };

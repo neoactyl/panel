@@ -1,12 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { user } from './auth.schema';
-
-export const task = sqliteTable('task', {
-	id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
-	title: text('title').notNull(),
-	priority: integer('priority').notNull().default(1)
-});
+import { user } from './auth.schema.ts';
 
 export const panelAccount = sqliteTable('panel_account', {
 	userId: text('user_id')
@@ -19,6 +13,6 @@ export const panelAccount = sqliteTable('panel_account', {
 		.notNull()
 });
 
-export * from './auth.schema';
-export * from './settings';
-export * from './ops';
+export * from './auth.schema.ts';
+export * from './settings.ts';
+export * from './operational-schema.ts';

@@ -3,7 +3,8 @@ import { actionFailure } from '#lib/server/action-error.ts';
 import { adminFailure, requireAdmin } from '#lib/server/auth/admin.ts';
 import { formBoolean, formNumber, formString } from '#lib/server/forms.ts';
 import { db } from '#lib/server/db/index.ts';
-import { creditAccount, referral } from '#lib/server/db/ops.ts';
+import { logActivity } from '#lib/server/system/logs.ts';
+import { creditAccount, referral } from '#lib/server/db/operational-schema.ts';
 import {
 	createEarnTask,
 	createVoucher,
@@ -13,7 +14,7 @@ import {
 	listVouchers,
 	updateEarnTask,
 	updateVoucher
-} from '#lib/server/billing/earn.ts';
+} from '#lib/server/rewards/earn.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -60,6 +61,7 @@ export const actions: Actions = {
 				expiresAt: expires || null,
 				enabled: true
 			});
+			logActivity({ userId: locals.user?.id, action: 'admin.economy.voucher.create', message: 'Created a voucher.' });
 			return { created: 'Voucher created.' };
 		} catch (cause) {
 			return actionFailure(cause);
@@ -71,9 +73,14 @@ export const actions: Actions = {
 		if (denied) return denied;
 
 		const data = await request.formData();
-		await updateVoucher(formString(data, 'id'), {
-			enabled: formBoolean(data, 'enabled')
-		});
+		try {
+			await updateVoucher(formString(data, 'id'), {
+				enabled: formBoolean(data, 'enabled')
+			});
+		} catch (cause) {
+			return actionFailure(cause);
+		}
+		logActivity({ userId: locals.user?.id, action: 'admin.economy.voucher.toggle', message: 'Toggled a voucher.' });
 		return { updated: true };
 	},
 
@@ -82,7 +89,12 @@ export const actions: Actions = {
 		if (denied) return denied;
 
 		const data = await request.formData();
-		await deleteVoucher(formString(data, 'id'));
+		try {
+			await deleteVoucher(formString(data, 'id'));
+		} catch (cause) {
+			return actionFailure(cause);
+		}
+		logActivity({ userId: locals.user?.id, action: 'admin.economy.voucher.delete', message: 'Deleted a voucher.' });
 		return { deleted: true };
 	},
 
@@ -104,6 +116,7 @@ export const actions: Actions = {
 				enabled: true,
 				sortOrder: formNumber(data, 'sortOrder')
 			});
+			logActivity({ userId: locals.user?.id, action: 'admin.economy.task.create', message: 'Created an earn task.' });
 			return { created: 'Task created.' };
 		} catch (cause) {
 			return actionFailure(cause);
@@ -115,9 +128,14 @@ export const actions: Actions = {
 		if (denied) return denied;
 
 		const data = await request.formData();
-		await updateEarnTask(formString(data, 'id'), {
-			enabled: formBoolean(data, 'enabled')
-		});
+		try {
+			await updateEarnTask(formString(data, 'id'), {
+				enabled: formBoolean(data, 'enabled')
+			});
+		} catch (cause) {
+			return actionFailure(cause);
+		}
+		logActivity({ userId: locals.user?.id, action: 'admin.economy.task.toggle', message: 'Toggled an earn task.' });
 		return { updated: true };
 	},
 
@@ -126,7 +144,12 @@ export const actions: Actions = {
 		if (denied) return denied;
 
 		const data = await request.formData();
-		await deleteEarnTask(formString(data, 'id'));
+		try {
+			await deleteEarnTask(formString(data, 'id'));
+		} catch (cause) {
+			return actionFailure(cause);
+		}
+		logActivity({ userId: locals.user?.id, action: 'admin.economy.task.delete', message: 'Deleted an earn task.' });
 		return { deleted: true };
 	}
 };

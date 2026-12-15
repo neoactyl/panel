@@ -1,18 +1,17 @@
 import { error } from '@sveltejs/kit';
 import {
 	AdapterError,
-	assertAdapterContract,
-	type Adapter,
 	type CreateServer,
 	type PanelActionRequest,
 	type PanelScope,
 	type Server
 } from '#lib/adapter/sdk.ts';
+import { assertAdapterContract, type Adapter } from './base.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { getServerBillingAccess } from '#lib/server/billing/access.ts';
 import { getPanelConfig, getSettingsVersion } from '#lib/server/config/settings.ts';
 import { DEFAULT_PANEL_ADAPTER, findPanelAdapter } from '#lib/adapter/registry.ts';
-import { createPanelAdapter } from './adapters.ts';
+import { createPanelAdapter } from './create-panel-adapter.ts';
 import {
 	deleteServerOwner,
 	getServerOwner,
@@ -77,7 +76,8 @@ const normalizeFailure = (method: string, cause: unknown): AdapterError => {
 			: new AdapterError(
 					'The panel request failed. Please try again.',
 					'UNKNOWN',
-					502
+					502,
+					cause
 				);
 
 	logActivity({
@@ -87,7 +87,8 @@ const normalizeFailure = (method: string, cause: unknown): AdapterError => {
 		metadata: {
 			method,
 			code: normalized.code,
-			statusCode: normalized.statusCode
+			statusCode: normalized.statusCode,
+			causeStack: cause instanceof Error ? cause.stack : undefined
 		}
 	});
 
@@ -141,7 +142,7 @@ export const getAdapter = (): Adapter => {
 	return guarded;
 };
 
-const SERVER_METHODS = new Set([
+const SERVER_METHODS = new Set<keyof Adapter>([
 	'getServer',
 	'updateServer',
 	'deleteServer',
@@ -208,7 +209,7 @@ type ScopedHooks = {
 	remove: (serverId: string) => Promise<void>;
 };
 
-const METHOD_CAPABILITY: Record<string, string> = {
+const METHOD_CAPABILITY: Partial<Record<keyof Adapter, string>> = {
 	startServer: 'servers.power',
 	stopServer: 'servers.power',
 	restartServer: 'servers.power',
@@ -277,7 +278,7 @@ const capabilityAllows = (target: Adapter, path: string | undefined): boolean =>
 	return current === true;
 };
 
-const FILE_PATH_ARGS: Record<string, number[]> = {
+const FILE_PATH_ARGS: Partial<Record<keyof Adapter, number[]>> = {
 	getFileDownloadUrl: [0],
 	listFiles: [0],
 	readFile: [0],
@@ -294,7 +295,7 @@ const FILE_PATH_ARGS: Record<string, number[]> = {
 	downloadToServer: [0]
 };
 
-const FILE_NAME_ARGS: Record<string, number[]> = {
+const FILE_NAME_ARGS: Partial<Record<keyof Adapter, number[]>> = {
 	createFile: [1],
 	createDirectory: [1],
 	compressFiles: [1],
@@ -395,19 +396,23 @@ const scopedAdapter = (target: Adapter, hooks: ScopedHooks): Adapter => {
 				};
 			}
 
-			if (typeof property === 'string' && SERVER_METHODS.has(property) && typeof value === 'function') {
+			if (
+				typeof property === 'string' &&
+				SERVER_METHODS.has(property as keyof Adapter) &&
+				typeof value === 'function'
+			) {
 				return async (serverId: string, ...args: unknown[]) => {
 					await hooks.ensureOwned(serverId);
 
-					if (!capabilityAllows(base, METHOD_CAPABILITY[property])) {
+					if (!capabilityAllows(base, METHOD_CAPABILITY[property as keyof Adapter])) {
 						throw new AdapterError('This operation is not supported by the connected panel.', 'UNSUPPORTED', 400);
 					}
 
-					const pathIndexes = FILE_PATH_ARGS[property] ?? [];
+					const pathIndexes = FILE_PATH_ARGS[property as keyof Adapter] ?? [];
 					for (const index of pathIndexes) {
 						if (index < args.length) args[index] = confinePath(args[index]);
 					}
-					for (const index of FILE_NAME_ARGS[property] ?? []) {
+					for (const index of FILE_NAME_ARGS[property as keyof Adapter] ?? []) {
 						if (index < args.length) args[index] = confineName(args[index]);
 					}
 
@@ -531,7 +536,7 @@ const dbOwnedAdapter = (target: Adapter, userId: string): Adapter => {
 	});
 };
 
-export const getAdapterForUser = (panelUserId: string): Adapter => {
+const getAdapterForPanelUser = (panelUserId: string): Adapter => {
 	const base = rawAdapter();
 
 	return base.capabilities.accounts.link
@@ -541,7 +546,7 @@ export const getAdapterForUser = (panelUserId: string): Adapter => {
 
 // Server methods that must keep working while a server is suspended: reading
 // it so the UI can show the suspension, and deleting it entirely.
-const BILLING_UNRESTRICTED_METHODS = new Set(['getServer', 'deleteServer']);
+const BILLING_UNRESTRICTED_METHODS = new Set<keyof Adapter>(['getServer', 'deleteServer']);
 
 const billingGuardedAdapters = new WeakMap<Adapter, Adapter>();
 
@@ -563,7 +568,10 @@ const billingGuardAdapter = (base: Adapter): Adapter => {
 
 			if (typeof value !== 'function' || typeof property !== 'string') return value;
 
-			if (!SERVER_METHODS.has(property) || BILLING_UNRESTRICTED_METHODS.has(property)) {
+			if (
+				!SERVER_METHODS.has(property as keyof Adapter) ||
+				BILLING_UNRESTRICTED_METHODS.has(property as keyof Adapter)
+			) {
 				return function passThrough(this: unknown, ...args: unknown[]) {
 					return value.apply(target, args);
 				};
@@ -591,7 +599,18 @@ const billingGuardAdapter = (base: Adapter): Adapter => {
 	return wrapped;
 };
 
-export const getUserAdapter = (userId?: string, panelUserId?: string): Adapter => {
+export const canUseUserAdapter = (userId?: string, panelUserId?: string | null): boolean => {
+	const base = getAdapter();
+
+	if (!base.capabilities.accounts.link) {
+		if (getPanelConfig().adapter === 'mock') return true;
+		return Boolean(userId);
+	}
+
+	return Boolean(panelUserId);
+};
+
+export const getUserAdapter = (userId?: string, panelUserId?: string | null): Adapter => {
 	const base = getAdapter();
 
 	// Adapters with panel accounts must always scope server access to the
@@ -619,5 +638,5 @@ export const getUserAdapter = (userId?: string, panelUserId?: string): Adapter =
 		});
 	}
 
-	return billingGuardAdapter(getAdapterForUser(panelUserId));
+	return billingGuardAdapter(getAdapterForPanelUser(panelUserId));
 };

@@ -3,7 +3,7 @@ import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { addCreditsWith } from '#lib/server/billing/credits.ts';
 import { db, withBusyRetry } from '#lib/server/db/index.ts';
 import { user } from '#lib/server/db/auth.schema.ts';
-import { activityLog, referral, referralProfile } from '#lib/server/db/ops.ts';
+import { activityLog, referral, referralProfile } from '#lib/server/db/operational-schema.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { notifyUser } from '#lib/server/system/notifications.ts';
 import { getBool, getNumber } from '#lib/server/config/settings.ts';
@@ -18,7 +18,17 @@ const makeCode = () => {
 	return code;
 };
 
-export const getReferralCode = async (userId: string): Promise<string> => {
+export class ReferralError extends Error {
+	code: 'GENERATION_FAILED';
+
+	constructor(message: string, code: ReferralError['code'], cause?: unknown) {
+		super(message, { cause });
+		this.name = 'ReferralError';
+		this.code = code;
+	}
+}
+
+export const ensureReferralCode = async (userId: string): Promise<string> => {
 	const existing = await db
 		.select({ code: referralProfile.code })
 		.from(referralProfile)
@@ -46,7 +56,7 @@ export const getReferralCode = async (userId: string): Promise<string> => {
 		}
 	}
 
-	throw new Error('Could not generate a referral code.');
+	throw new ReferralError('Could not generate a referral code.', 'GENERATION_FAILED');
 };
 
 export const resolveReferralCode = async (code: string) => {
@@ -211,7 +221,7 @@ export type ReferralStats = {
 
 export const getReferralStats = async (userId: string): Promise<ReferralStats> => {
 	const enabled = getBool('invites.enabled');
-	const code = await getReferralCode(userId);
+	const code = await ensureReferralCode(userId);
 
 	const [rows, countRow, totals] = await Promise.all([
 		db

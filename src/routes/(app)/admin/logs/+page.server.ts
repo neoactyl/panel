@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
 import { count, desc, gte } from 'drizzle-orm';
-import { isAdmin, requireAdmin } from '#lib/server/auth/admin.ts';
+import { requireAdmin } from '#lib/server/auth/admin.ts';
 import { db } from '#lib/server/db/index.ts';
-import { activityLog, errorLog } from '#lib/server/db/ops.ts';
+import { activityLog, errorLog } from '#lib/server/db/operational-schema.ts';
 import {
 	clearLogs,
 	LOG_RETENTION_DAYS,
@@ -14,7 +14,7 @@ import type { Actions, PageServerLoad } from './$types';
 const PER_PAGE = 25;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	if (!isAdmin(locals.user)) error(403, { message: 'Administrator access is required.' });
+	requireAdmin(locals);
 
 	await pruneExpiredLogs();
 
@@ -72,7 +72,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 export const actions: Actions = {
 	clear: async ({ locals }) => {
 		requireAdmin(locals);
-		await clearLogs();
+		await clearLogs(locals.user?.id);
 		return { cleared: true };
 	}
 };

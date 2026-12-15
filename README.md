@@ -53,12 +53,13 @@ The goal is to support different types of server management systems without requ
 
 #### Available Adapters
 
-| Adapter       | Description                                                                                  |
-| ------------- | -------------------------------------------------------------------------------------------- |
-| **Calagopus** | Connects Neoactyl to Calagopus.                                                              |
-| **Mock**      | Provides a mock backend for development and testing without a live server management system. |
+| Adapter           | Description                                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **Mock**          | Simulated servers, files, backups, and console. Used for development.                                            |
+| **Calagopus**     | Connects to a Calagopus panel using a URL and API token.                                                         |
+| **Pterodactyl**   | Connects to a Pterodactyl panel using an Application API key and an optional Client API key.                     |
 
-These are currently the only available adapters. Other backends will need their own adapter implementations before they can be used with Neoactyl.
+Other backends will need their own adapter implementations before they can be used with Neoactyl.
 
 ### Administration
 

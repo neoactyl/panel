@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { getAdapter } from '#lib/server/panel/adapter.ts';
+import { getAdapter } from '#lib/server/panel/guarded-adapter.ts';
 import { db } from '#lib/server/db/index.ts';
 import { panelAccount } from '#lib/server/db/schema.ts';
 import { fetchWithTimeout } from '#lib/http.ts';
@@ -14,9 +14,10 @@ export type PanelIdentity = {
 export class PanelAuthError extends Error {
 	constructor(
 		message: string,
-		readonly code: 'INVALID' | 'EXISTS' | 'UNAVAILABLE'
+		readonly code: 'INVALID' | 'EXISTS' | 'UNAVAILABLE',
+		cause?: unknown
 	) {
-		super(message);
+		super(message, { cause });
 		this.name = 'PanelAuthError';
 	}
 }
@@ -50,7 +51,7 @@ const panelFetch = async (path: string, init: RequestInit = {}) => {
 		return await fetchWithTimeout(endpoint(path), init);
 	} catch (cause) {
 		if (cause instanceof PanelAuthError) throw cause;
-		throw new PanelAuthError('The panel is currently unavailable.', 'UNAVAILABLE');
+		throw new PanelAuthError('The panel is currently unavailable.', 'UNAVAILABLE', cause);
 	}
 };
 
@@ -65,7 +66,7 @@ const identityFrom = (body: PanelUserResponse): PanelIdentity | null => {
 	return {
 		id: body.user.uuid,
 		email: body.user.email,
-		username: body.user.username ?? body.user.email.split('@')[0] ?? body.user.email
+		username: body.user.username ?? (body.user.email.split('@')[0] || body.user.email)
 	};
 };
 
@@ -119,7 +120,7 @@ const findPanelUser = async (email: string): Promise<PanelIdentity | null> => {
 	return {
 		id: match.uuid,
 		email: match.email,
-		username: match.username ?? match.email.split('@')[0] ?? match.email
+		username: match.username ?? (match.email.split('@')[0] || match.email)
 	};
 };
 
@@ -206,7 +207,7 @@ export const registerPanelUser = async (
 	);
 };
 
-const panelUserIdCache = new Map<string, { panelUserId: string | undefined; expires: number }>();
+const panelUserIdCache = new Map<string, { panelUserId: string | null; expires: number }>();
 const PANEL_USER_ID_CACHE_TTL_MS = 30_000;
 
 export const invalidatePanelUserIdCache = (userId?: string) => {
@@ -245,7 +246,7 @@ export const getPanelAccount = async (userId: string) => {
 		.get();
 };
 
-export const getPanelUserId = async (userId: string): Promise<string | undefined> => {
+export const getPanelUserId = async (userId: string): Promise<string | null> => {
 	const cached = panelUserIdCache.get(userId);
 	if (cached && cached.expires > Date.now()) return cached.panelUserId;
 
@@ -257,19 +258,19 @@ export const getPanelUserId = async (userId: string): Promise<string | undefined
 
 	if (panelUserIdCache.size > 1000) panelUserIdCache.clear();
 	panelUserIdCache.set(userId, {
-		panelUserId: row?.panelUserId,
+		panelUserId: row?.panelUserId ?? null,
 		expires: Date.now() + PANEL_USER_ID_CACHE_TTL_MS
 	});
 
-	return row?.panelUserId;
+	return row?.panelUserId ?? null;
 };
 
-export const getPanelAccountOwner = async (panelUserId: string): Promise<string | undefined> => {
+export const getPanelAccountOwner = async (panelUserId: string): Promise<string | null> => {
 	const row = await db
 		.select({ userId: panelAccount.userId })
 		.from(panelAccount)
 		.where(eq(panelAccount.panelUserId, panelUserId))
 		.get();
 
-	return row?.userId;
+	return row?.userId ?? null;
 };
