@@ -10,21 +10,12 @@ export type AfkBeatInput = {
 	gapSeconds: number;
 	previous: AfkActivity;
 	current: AfkActivity;
-	/** Number of trusted-ish input events reported since the previous beat. */
-	interactions: number;
-	lastInteractionAt: number;
 	paused: boolean;
 	challengePending: boolean;
 	cooldownUntil: number;
 	config: Pick<
 		AfkConfig,
-		| 'requireVisible'
-		| 'requireFocus'
-		| 'requireInteraction'
-		| 'idleTimeoutSeconds'
-		| 'minInteractionsPerBeat'
-		| 'minHeartbeatGapSeconds'
-		| 'maxHeartbeatGapSeconds'
+		'requireVisible' | 'requireFocus' | 'minHeartbeatGapSeconds' | 'maxHeartbeatGapSeconds'
 	>;
 };
 
@@ -35,7 +26,6 @@ export type AfkBeatReason =
 	| 'challenge'
 	| 'hidden'
 	| 'unfocused'
-	| 'idle'
 	| 'too-soon';
 
 export type AfkBeatResult = {
@@ -65,19 +55,6 @@ export const evaluateAfkBeat = (input: AfkBeatInput): AfkBeatResult => {
 
 	if (config.requireFocus && (!input.previous.focused || !input.current.focused)) {
 		return { eligible: false, seconds: 0, reason: 'unfocused' };
-	}
-
-	if (config.requireInteraction) {
-		const recentlyActive =
-			config.idleTimeoutSeconds > 0 &&
-			input.lastInteractionAt > 0 &&
-			input.now - input.lastInteractionAt <= config.idleTimeoutSeconds * 1000;
-
-		const requiredInteractions = Math.max(1, config.minInteractionsPerBeat);
-
-		if (!recentlyActive && input.interactions < requiredInteractions) {
-			return { eligible: false, seconds: 0, reason: 'idle' };
-		}
 	}
 
 	const seconds = Math.max(0, Math.min(input.gapSeconds, config.maxHeartbeatGapSeconds));

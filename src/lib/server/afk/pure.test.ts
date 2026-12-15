@@ -52,17 +52,12 @@ const baseBeat = (overrides: Partial<AfkBeatInput> = {}): AfkBeatInput => ({
 	gapSeconds: 15,
 	previous: { visible: true, focused: true },
 	current: { visible: true, focused: true },
-	interactions: 1,
-	lastInteractionAt: 1_000_000,
 	paused: false,
 	challengePending: false,
 	cooldownUntil: 0,
 	config: {
 		requireVisible: true,
 		requireFocus: true,
-		requireInteraction: true,
-		idleTimeoutSeconds: 300,
-		minInteractionsPerBeat: 1,
 		minHeartbeatGapSeconds: 8,
 		maxHeartbeatGapSeconds: 45
 	},
@@ -110,36 +105,14 @@ describe('evaluateAfkBeat', () => {
 		).toBe(true);
 	});
 
-	it('pauses idle sessions and honours the minimum interactions setting', () => {
-		expect(
-			evaluateAfkBeat(
-				baseBeat({
-					interactions: 0,
-					lastInteractionAt: 1_000_000 - 301_000
-				})
-			).reason
-		).toBe('idle');
-
-		expect(
-			evaluateAfkBeat(
-				baseBeat({
-					interactions: 2,
-					lastInteractionAt: 1_000_000 - 301_000,
-					config: { ...baseBeat().config, minInteractionsPerBeat: 3 }
-				})
-			).reason
-		).toBe('idle');
-	});
-
-	it('treats recent interaction as activity when an idle timeout is set', () => {
-		expect(
-			evaluateAfkBeat(
-				baseBeat({
-					interactions: 0,
-					lastInteractionAt: 1_000_000 - 10_000
-				})
-			).eligible
-		).toBe(true);
+	it('credits beats with no mouse or keyboard interaction at all', () => {
+		// AFK means away from keyboard: eligibility never depends on
+		// client-reported input activity.
+		expect(evaluateAfkBeat(baseBeat({ gapSeconds: 30 }))).toEqual({
+			eligible: true,
+			seconds: 30,
+			reason: 'eligible'
+		});
 	});
 });
 

@@ -94,7 +94,6 @@ beforeAll(async () => {
 		'afk.maxHeartbeatGapSeconds': '600',
 		'afk.requireVisible': 'false',
 		'afk.requireFocus': 'false',
-		'afk.requireInteraction': 'false',
 		'afk.challengeEnabled': 'false',
 		'afk.sessionTicketSeconds': '600',
 	});

@@ -53,7 +53,6 @@ type Connection = {
 	lastBeatAt: number;
 	lastSeq: number;
 	previous: AfkActivity;
-	lastInteractionAt: number;
 	eligibleRemainderMs: number;
 
 	paused: boolean;
@@ -84,7 +83,6 @@ type ClientMessage =
 			seq: number;
 			visible?: boolean;
 			focused?: boolean;
-			interactions?: number;
 	  }
 	| { type: 'answer'; id: string; option: string }
 	| { type: 'pause' }
@@ -94,7 +92,6 @@ type ClientMessage =
 const MAX_MESSAGE_BYTES = 8 * 1024;
 const MAX_MESSAGES_PER_WINDOW = 24;
 const MESSAGE_WINDOW_MS = 10_000;
-const MAX_INTERACTIONS_PER_BEAT = 240;
 const PING_INTERVAL_MS = 30_000;
 
 const nowMs = () => Date.now();
@@ -636,7 +633,6 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 		}
 
 		clearChallenge(connection);
-		connection.lastInteractionAt = now;
 
 		if (elapsed < challenge.minResponseMs + 120) {
 			connection.fastAnswers += 1;
@@ -684,7 +680,6 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 				visible: message.visible === true,
 				focused: message.focused === true,
 			};
-			connection.lastInteractionAt = Number(message.interactions) > 0 ? now : connection.lastInteractionAt;
 			sendTick(connection, {
 				serverTime: now,
 				state: connection.state,
@@ -703,22 +698,8 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 			visible: message.visible === true,
 			focused: message.focused === true,
 		};
-		const interactions = Math.max(
-			0,
-			Math.min(MAX_INTERACTIONS_PER_BEAT, Math.floor(Number(message.interactions) || 0)),
-		);
-
-		if (interactions > 0) {
-			connection.lastInteractionAt = now;
-		}
-		if (interactions > 160) {
-			noteSuspicion(connection, 2, 'implausible-interactions');
-		}
-
-		if (config.requireInteraction && connection.lastBeatAt > 0) {
-			if (noteHeartbeatRegularity(connection, gapSeconds) && !connection.challenge) {
-				issueChallenge(connection);
-			}
+		if (noteHeartbeatRegularity(connection, gapSeconds) && !connection.challenge) {
+			issueChallenge(connection);
 		}
 
 		const beat = evaluateAfkBeat({
@@ -726,8 +707,6 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 			gapSeconds,
 			previous: connection.previous,
 			current,
-			interactions,
-			lastInteractionAt: connection.lastInteractionAt,
 			paused: connection.paused,
 			challengePending: connection.challenge !== null,
 			cooldownUntil: connection.cooldownUntil,
@@ -831,7 +810,6 @@ export const attachAfkGateway = (httpServer: HttpServer, options: AfkGatewayOpti
 			lastBeatAt: 0,
 			lastSeq: 0,
 			previous: { visible: true, focused: true },
-			lastInteractionAt: nowMs(),
 			eligibleRemainderMs: 0,
 			paused: false,
 			cooldownUntil: 0,

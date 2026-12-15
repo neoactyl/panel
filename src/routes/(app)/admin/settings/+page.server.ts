@@ -144,12 +144,6 @@ const extraSections: ExtraSection[] = [
 				'Time beyond this gap is never credited, even if the tab was open.',
 			),
 			afkField(
-				'afk.idleTimeoutSeconds',
-				'Idle timeout (seconds)',
-				'number',
-				'No input for this long pauses earnings. 0 requires input on every heartbeat.',
-			),
-			afkField(
 				'afk.requireVisible',
 				'Require visible tab',
 				'boolean',
@@ -160,18 +154,6 @@ const extraSections: ExtraSection[] = [
 				'Require focused window',
 				'boolean',
 				'Unfocused windows stop the timer on the next heartbeat.',
-			),
-			afkField(
-				'afk.requireInteraction',
-				'Require user interaction',
-				'boolean',
-				'The session only earns while recent mouse, touch, scroll or keyboard input is present.',
-			),
-			afkField(
-				'afk.minInteractionsPerBeat',
-				'Minimum interactions per beat',
-				'number',
-				'Used when the idle timeout is 0.',
 			),
 			afkField(
 				'afk.challengeEnabled',
@@ -385,8 +367,6 @@ const numberBounds: Partial<Record<SettingKey, { min?: number; max?: number }>> 
 	'afk.heartbeatSeconds': { min: 5, max: 120 },
 	'afk.minHeartbeatGapSeconds': { min: 2, max: 119 },
 	'afk.maxHeartbeatGapSeconds': { min: 5, max: 600 },
-	'afk.idleTimeoutSeconds': { min: 0, max: 86_400 },
-	'afk.minInteractionsPerBeat': { min: 0, max: 100 },
 	'afk.challengeMinSeconds': { min: 10, max: 86_400 },
 	'afk.challengeMaxSeconds': { min: 10, max: 86_400 },
 	'afk.challengeWindowSeconds': { min: 5, max: 300 },

@@ -60,7 +60,6 @@
 	let socketLive = $state(false);
 	let socketUrl = $state('');
 	let seq = 0;
-	let interactions = 0;
 	let visible = $state(true);
 	let focused = $state(true);
 	let paused = $state(false);
@@ -198,10 +197,6 @@
 		focused = document.hasFocus();
 	};
 
-	const markInteraction = () => {
-		interactions = Math.min(1000, interactions + 1);
-	};
-
 	const clearTimers = () => {
 		if (heartbeatTimer) clearTimeout(heartbeatTimer);
 		heartbeatTimer = undefined;
@@ -229,11 +224,9 @@
 				type: 'heartbeat',
 				seq,
 				visible,
-				focused,
-				interactions
+				focused
 			})
 		);
-		interactions = 0;
 		scheduleHeartbeat();
 	};
 
@@ -446,7 +439,6 @@
 
 			if (payload.state) applyState(payload.state);
 			seq = 0;
-			interactions = 0;
 			sessionEarned = 0;
 			sessionStarted = new Date();
 			attachSocket(payload.wsUrl);
@@ -542,10 +534,6 @@
 			}
 		};
 
-		window.addEventListener('pointerdown', markInteraction, { passive: true });
-		window.addEventListener('keydown', markInteraction);
-		window.addEventListener('touchstart', markInteraction, { passive: true });
-		window.addEventListener('wheel', markInteraction, { passive: true });
 		window.addEventListener('focus', onFocus);
 		window.addEventListener('blur', onBlur);
 		document.addEventListener('visibilitychange', onVisibility);
@@ -560,10 +548,6 @@
 				} catch {}
 			}
 			socket = null;
-			window.removeEventListener('pointerdown', markInteraction);
-			window.removeEventListener('keydown', markInteraction);
-			window.removeEventListener('touchstart', markInteraction);
-			window.removeEventListener('wheel', markInteraction);
 			window.removeEventListener('focus', onFocus);
 			window.removeEventListener('blur', onBlur);
 			document.removeEventListener('visibilitychange', onVisibility);
