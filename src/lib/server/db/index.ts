@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/libsql';
 import { createClient } from '@libsql/client';
-import * as schema from './schema';
+import * as schema from './schema.ts';
 import { databaseConfig } from './connection.ts';
 
 /**

@@ -7,7 +7,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import { user } from "./auth.schema";
+import { user } from "./auth.schema.ts";
 
 const timestamp = (name: string) =>
   integer(name, { mode: "timestamp_ms" })
