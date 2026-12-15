@@ -21,6 +21,9 @@ const failures = new Map<string, number[]>();
 const proxyCache = new Map<string, { expires: number; blocked: boolean; reason?: string }>();
 const PROXY_TTL = 6 * 60 * 60 * 1000;
 
+let vpnLookupFailureLogged = false;
+let loginLockoutFailureLogged = false;
+
 export const getClientIp = (event: { getClientAddress: () => string }): string => {
 	try {
 		return normalizeIp(event.getClientAddress());
@@ -78,9 +81,19 @@ export const checkVpnOrProxy = async (
 			expires: Date.now() + PROXY_TTL
 		};
 
+		vpnLookupFailureLogged = false;
 		proxyCache.set(ip, result);
 		return result;
-	} catch {
+	} catch (cause) {
+		// Fail open: ip-api being unreachable must not block registrations
+		// site-wide. Log once per outage so the degradation is visible.
+		if (!vpnLookupFailureLogged) {
+			vpnLookupFailureLogged = true;
+			console.error(
+				'[security] VPN/proxy lookup failed; registrations fail open until it recovers.',
+				cause,
+			);
+		}
 		return { blocked: false };
 	}
 };
@@ -158,7 +171,18 @@ export const assertLoginAllowed = async (ip: string) => {
 			.where(and(...conditions))
 			.limit(max);
 		persisted = rows.length;
-	} catch {
+		loginLockoutFailureLogged = false;
+	} catch (cause) {
+		// Fail open on the persisted count only: the in-memory failures
+		// above still count, and a DB outage must not lock users out.
+		// Log once per outage so the degradation is visible.
+		if (!loginLockoutFailureLogged) {
+			loginLockoutFailureLogged = true;
+			console.error(
+				'[security] Unable to read persisted login failures; lockout falls back to in-memory counts.',
+				cause,
+			);
+		}
 	}
 
 	const attempts = Math.max(recent.length, persisted);

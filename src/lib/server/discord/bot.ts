@@ -660,14 +660,9 @@ export const startDiscordBot = async (): Promise<Client | null> => {
 	if (state.ready && state.client) return state.client;
 	if (state.starting) return state.starting;
 
-	const promise = start()
-		.catch((cause) => {
-			console.error('[discord] Unable to start the embedded invite bot.', cause);
-			return null;
-		})
-		.finally(() => {
-			if (state.starting === promise) state.starting = null;
-		});
+	const promise = start().finally(() => {
+		if (state.starting === promise) state.starting = null;
+	});
 
 	state.starting = promise;
 	return promise;
