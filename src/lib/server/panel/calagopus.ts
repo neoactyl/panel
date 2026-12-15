@@ -688,10 +688,11 @@ export class Calagopus extends Adapter {
     }));
   }
 
-  override async getSoftwareVariables(
-    softwareGroup: number,
-    software: number,
-  ): Promise<SoftwareVariable[]> {
+  override async getSoftwareVariables(input: {
+    softwareGroup: number;
+    software: number;
+  }): Promise<SoftwareVariable[]> {
+    const { softwareGroup, software } = input;
     const { nest, egg } = await this.#deployEgg(software, softwareGroup);
 
     return this.cached(
@@ -842,7 +843,7 @@ export class Calagopus extends Adapter {
     const extraAllocations = Math.max(0, Math.floor(input.allocations ?? 0));
     const [allocations, variables] = await Promise.all([
       this.#allocationsForNode(node.id, 1 + extraAllocations),
-      this.getSoftwareVariables(input.software, input.softwareGroup).catch(
+      this.getSoftwareVariables({ softwareGroup: input.softwareGroup, software: input.software }).catch(
         () => [] as SoftwareVariable[],
       ),
     ]);

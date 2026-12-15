@@ -717,10 +717,10 @@ export abstract class Adapter {
   abstract listSoftwares(): Promise<Software[]>;
   abstract listSoftwareGroups(): Promise<SoftwareGroup[]>;
 
-  async getSoftwareVariables(
-    _softwareGroup: number,
-    _software: number,
-  ): Promise<SoftwareVariable[]> {
+  async getSoftwareVariables(_input: {
+    softwareGroup: number;
+    software: number;
+  }): Promise<SoftwareVariable[]> {
     this.unsupported("getSoftwareVariables");
   }
 

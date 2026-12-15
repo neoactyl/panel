@@ -41,7 +41,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	let variablesError = '';
 
 	try {
-		variables = await adapter.getSoftwareVariables(groupId, softwareId);
+		variables = await adapter.getSoftwareVariables({ softwareGroup: groupId, software: softwareId });
 	} catch (cause) {
 		variablesError =
 			cause instanceof Error ? cause.message : 'Unable to load egg variables from the panel.';

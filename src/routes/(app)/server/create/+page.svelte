@@ -76,7 +76,7 @@
 		variablesError = '';
 
 		adapter
-			.getSoftwareVariables(egg.groupId, egg.id)
+			.getSoftwareVariables({ softwareGroup: egg.groupId, software: egg.id })
 			.then((list) => {
 				if (cancelled) return;
 

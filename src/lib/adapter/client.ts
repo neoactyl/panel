@@ -72,8 +72,8 @@ export const adapter: Pick<Adapter, ClientAdapterMethod> = {
 	deleteServer: (id: string) => call<void>('deleteServer', id),
 	listSoftwares: () => call<Software[]>('listSoftwares'),
 	listSoftwareGroups: () => call<SoftwareGroup[]>('listSoftwareGroups'),
-	getSoftwareVariables: (softwareGroup: number, software: number) =>
-		call<SoftwareVariable[]>('getSoftwareVariables', softwareGroup, software),
+	getSoftwareVariables: (input: { softwareGroup: number; software: number }) =>
+		call<SoftwareVariable[]>('getSoftwareVariables', input),
 
 	startServer: (id: string) => call<void>('startServer', id),
 	stopServer: (id: string) => call<void>('stopServer', id),

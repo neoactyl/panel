@@ -899,10 +899,11 @@ export class Pterodactyl extends Adapter {
     return chosen;
   }
 
-  override async getSoftwareVariables(
-    softwareGroup: number,
-    software: number,
-  ): Promise<SoftwareVariable[]> {
+  override async getSoftwareVariables(input: {
+    softwareGroup: number;
+    software: number;
+  }): Promise<SoftwareVariable[]> {
+    const { softwareGroup, software } = input;
     const { nest, egg } = await this.#deployEgg(software, softwareGroup);
 
     return this.cached(
@@ -1036,7 +1037,7 @@ export class Pterodactyl extends Adapter {
       this.#deployEgg(input.software, input.softwareGroup),
       this.#nodeForDeployment(input.node),
       this.#resolveUserId(input.ownerId),
-      this.getSoftwareVariables(input.software, input.softwareGroup).catch(
+      this.getSoftwareVariables({ softwareGroup: input.softwareGroup, software: input.software }).catch(
         () => [] as SoftwareVariable[],
       ),
     ]);

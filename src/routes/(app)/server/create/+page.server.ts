@@ -138,7 +138,7 @@ export const actions: Actions = {
 
 		if (policy.editableVariables.length > 0) {
 			try {
-				eggVariables = await adapter.getSoftwareVariables(softwareGroup, software);
+				eggVariables = await adapter.getSoftwareVariables({ softwareGroup, software });
 			} catch {
 				return fail(400, { message: 'Unable to load the egg variables for this server.' });
 			}

@@ -1400,7 +1400,10 @@ export class MockAdapter extends Adapter {
     return [{ id: 0, name: "Minecraft", description: "Java Edition servers" }];
   }
 
-  override async getSoftwareVariables(): Promise<SoftwareVariable[]> {
+  override async getSoftwareVariables(_input: {
+    softwareGroup: number;
+    software: number;
+  }): Promise<SoftwareVariable[]> {
     return [
       {
         key: "SERVER_JARFILE",
