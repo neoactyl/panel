@@ -5,6 +5,7 @@ import {
 	getStorefrontItem,
 	loadStorefrontCatalog,
 	saveStorefrontItem,
+	StorefrontError,
 	type StorefrontItemValues
 } from '#lib/server/catalog/storefront-admin.ts';
 import { adminFormFailure, firstFormError } from '#lib/server/form-error.ts';
@@ -120,8 +121,14 @@ export const actions: Actions = {
 			sortOrder: form.data.sortOrder
 		};
 
-		const saved = await saveStorefrontItem(params.id, values, locals.user?.id);
-		if (!saved) return message(form, 'Storefront item not found.', { status: 404 });
+		try {
+			await saveStorefrontItem(params.id, values, locals.user?.id);
+		} catch (cause) {
+			if (cause instanceof StorefrontError && cause.code === 'NOT_FOUND') {
+				return message(form, 'Storefront item not found.', { status: 404 });
+			}
+			throw cause;
+		}
 
 		redirect(303, '/admin/storefront');
 	},

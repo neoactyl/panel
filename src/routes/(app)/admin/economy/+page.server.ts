@@ -124,9 +124,13 @@ export const actions: Actions = {
 		if (denied) return denied;
 
 		const data = await request.formData();
-		await updateEarnTask(formString(data, 'id'), {
-			enabled: formBoolean(data, 'enabled')
-		});
+		try {
+			await updateEarnTask(formString(data, 'id'), {
+				enabled: formBoolean(data, 'enabled')
+			});
+		} catch (cause) {
+			return actionFailure(cause);
+		}
 		logActivity({ userId: locals.user?.id, action: 'admin.economy.task.toggle', message: 'Toggled an earn task.' });
 		return { updated: true };
 	},

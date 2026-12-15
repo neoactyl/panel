@@ -649,7 +649,7 @@ export const updateCreditTopupOption = async (
   if (!updated)
     throw new TopupError(
       "That credit package no longer exists.",
-      "INVALID_OPTION",
+      "NOT_FOUND",
     );
 
   return updated;

@@ -6,6 +6,16 @@ import { logActivity } from '#lib/server/system/logs.ts';
 
 const SUCCESS_MODES = ['console', 'redirect', 'message'] as const;
 type SuccessMode = (typeof SUCCESS_MODES)[number];
+export class StorefrontError extends Error {
+	code: 'NOT_FOUND';
+
+	constructor(message: string, code: StorefrontError['code']) {
+		super(message);
+		this.name = 'StorefrontError';
+		this.code = code;
+	}
+}
+
 export type StorefrontCatalog = {
 	nodes: { id: string; name: string }[];
 	groups: { id: number; name: string }[];
@@ -73,7 +83,7 @@ export const saveStorefrontItem = async (
 ) => {
 	if (id) {
 		const existing = await getStorefrontItem(id);
-		if (!existing) return false;
+		if (!existing) throw new StorefrontError('Storefront item not found.', 'NOT_FOUND');
 
 		await db
 			.update(storefrontItem)
