@@ -144,12 +144,6 @@ const extraSections: ExtraSection[] = [
 				'Time beyond this gap is never credited, even if the tab was open.',
 			),
 			afkField(
-				'afk.idleTimeoutSeconds',
-				'Idle timeout (seconds)',
-				'number',
-				'No input for this long pauses earnings. 0 requires input on every heartbeat.',
-			),
-			afkField(
 				'afk.requireVisible',
 				'Require visible tab',
 				'boolean',
@@ -160,18 +154,6 @@ const extraSections: ExtraSection[] = [
 				'Require focused window',
 				'boolean',
 				'Unfocused windows stop the timer on the next heartbeat.',
-			),
-			afkField(
-				'afk.requireInteraction',
-				'Require user interaction',
-				'boolean',
-				'The session only earns while recent mouse, touch, scroll or keyboard input is present.',
-			),
-			afkField(
-				'afk.minInteractionsPerBeat',
-				'Minimum interactions per beat',
-				'number',
-				'Used when the idle timeout is 0.',
 			),
 			afkField(
 				'afk.challengeEnabled',
@@ -385,8 +367,6 @@ const numberBounds: Partial<Record<SettingKey, { min?: number; max?: number }>> 
 	'afk.heartbeatSeconds': { min: 5, max: 120 },
 	'afk.minHeartbeatGapSeconds': { min: 2, max: 119 },
 	'afk.maxHeartbeatGapSeconds': { min: 5, max: 600 },
-	'afk.idleTimeoutSeconds': { min: 0, max: 86_400 },
-	'afk.minInteractionsPerBeat': { min: 0, max: 100 },
 	'afk.challengeMinSeconds': { min: 10, max: 86_400 },
 	'afk.challengeMaxSeconds': { min: 10, max: 86_400 },
 	'afk.challengeWindowSeconds': { min: 5, max: 300 },
@@ -426,6 +406,15 @@ for (const key of PANEL_SETTING_KEYS) {
 			.max(48, 'The app name must be 48 characters or fewer.');
 	} else if (key === 'brand.description') {
 		settingsShape[key] = z.string().trim().max(160, 'The description is too long.');
+	} else if (key === 'legal.termsUrl' || key === 'legal.privacyUrl') {
+		settingsShape[key] = z
+			.string()
+			.trim()
+			.refine(
+				(value) =>
+					!value || value.startsWith('/') || /^https?:\/\//i.test(value),
+				{ message: 'Enter a valid http(s) URL or site-relative path, or leave blank.' },
+			);
 	} else if (key === 'panel.adapter') {
 		settingsShape[key] = z.enum(PANEL_ADAPTER_IDS, {
 			message: 'Choose a valid panel adapter.',

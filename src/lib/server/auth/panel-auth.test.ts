@@ -175,3 +175,49 @@ describe('panel account linking', () => {
 		expect(await panelAuth.getPanelAccountOwner('p-9')).toBe('user-1');
 	});
 });
+
+describe('resetPanelPassword', () => {
+	it('patches the password of an existing panel user found by email', async () => {
+		stubFetch((url, init) => {
+			if (url.pathname === '/api/admin/users' && init?.method !== 'POST') {
+				return json({
+					users: {
+						data: [{ uuid: 'p-7', email: 'reset@example.com', username: 'resetter' }],
+					},
+				});
+			}
+			if (url.pathname === '/api/admin/users/p-7' && init?.method === 'PATCH') {
+				return json({});
+			}
+			return json({}, 404);
+		});
+
+		await expect(
+			panelAuth.resetPanelPassword('Reset User', 'reset@example.com', 'new-secret-1'),
+		).resolves.toEqual({ id: 'p-7', email: 'reset@example.com', username: 'resetter' });
+
+		const patch = calls.find((call) => call.pathname === '/api/admin/users/p-7');
+		expect(patch?.body).toEqual({ password: 'new-secret-1' });
+	});
+
+	it('creates the panel account when none exists for the email', async () => {
+		stubFetch((url, init) => {
+			if (url.pathname === '/api/admin/users' && init?.method !== 'POST') {
+				return json({ users: { data: [], total: 0 } });
+			}
+			if (url.pathname === '/api/admin/users' && init?.method === 'POST') {
+				return json({ user: { uuid: 'p-new', email: 'fresh@example.com', username: 'fresh' } });
+			}
+			return json({}, 404);
+		});
+
+		await expect(
+			panelAuth.resetPanelPassword('Fresh User', 'fresh@example.com', 'new-secret-2'),
+		).resolves.toEqual({ id: 'p-new', email: 'fresh@example.com', username: 'fresh' });
+
+		const create = calls.find(
+			(call) => call.pathname === '/api/admin/users' && call.body !== null,
+		);
+		expect(create?.body).toMatchObject({ email: 'fresh@example.com', password: 'new-secret-2' });
+	});
+});

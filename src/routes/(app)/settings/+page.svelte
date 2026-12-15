@@ -26,7 +26,7 @@
 	import IconBrandGithub from '@tabler/icons-svelte/icons/brand-github';
 	import IconBrandDiscord from '@tabler/icons-svelte/icons/brand-discord';
 	import IconExternalLink from '@tabler/icons-svelte/icons/external-link';
-	import { panelSchema, passwordSchema, profileSchema } from '#lib/schemas.ts';
+	import { panelPasswordResetSchema, panelSchema, passwordSchema, profileSchema } from '#lib/schemas.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -43,12 +43,19 @@
 		id: 'password',
 		validators: zod4Client(passwordSchema)
 	});
+	const panelReset = superForm(untrack(() => data.panelResetForm), {
+		id: 'panel-reset',
+		validators: zod4Client(panelPasswordResetSchema)
+	});
+	const panelVerify = superForm(untrack(() => data.panelVerifyForm), { id: 'panel-verify' });
 	const revoke = superForm(untrack(() => data.revokeForm), { id: 'revoke' });
 	const signoutForm = superForm(untrack(() => data.signoutForm), { id: 'signout' });
 
 	const displayName = fieldProxy(profile, 'name');
 	const panelEmail = fieldProxy(panelForm, 'email');
 	const panelPassword = fieldProxy(panelForm, 'password');
+	const panelResetPassword = fieldProxy(panelReset, 'password');
+	const panelResetConfirm = fieldProxy(panelReset, 'confirmPassword');
 
 	const {
 		enhance: enhanceProfile,
@@ -68,6 +75,13 @@
 		submitting: savingPassword,
 		errors: passwordErrors
 	} = security;
+	const {
+		enhance: enhancePanelReset,
+		message: panelResetMessage,
+		submitting: resettingPanelPassword,
+		errors: panelResetErrors
+	} = panelReset;
+	const { enhance: enhancePanelVerify, message: panelVerifyMessage } = panelVerify;
 	const { enhance: enhanceRevoke, message: revokeMessage, submitting: revoking } = revoke;
 	const { enhance: enhanceSignout, submitting: signingOut } = signoutForm;
 
@@ -316,6 +330,122 @@
 							{/if}
 						</div>
 					</form>
+				{/if}
+			</Card.Content></Card.Root>
+			{/if}
+
+			{#if !data.panelLinked && data.panelUrl}
+			<Card.Root class="border-white/10 bg-[#1a1a1a] shadow-none py-0 gap-0"><Card.Content class="p-6">
+				<div class="mb-5 flex items-center gap-2 text-white/50">
+					<IconInfoSquare class="h-4 w-4" />
+					<span class="text-xs font-semibold tracking-widest uppercase">Panel login info</span>
+				</div>
+
+				<dl class="space-y-2 text-sm">
+					<div class="flex flex-wrap items-baseline gap-x-3">
+						<dt class="text-white/40">Panel URL</dt>
+						<dd>
+							<a
+								href={data.panelUrl}
+								target="_blank"
+								rel="noopener noreferrer"
+								class="font-medium text-indigo-300 hover:text-indigo-200"
+							>{data.panelUrl}</a>
+						</dd>
+					</div>
+					<div class="flex flex-wrap items-baseline gap-x-3">
+						<dt class="text-white/40">Username</dt>
+						<dd class="font-medium text-white">{user.email}</dd>
+					</div>
+				</dl>
+
+				{#if data.panelLinkAvailable}
+					{#if data.requiresEmailVerification && !user.emailVerified}
+						<p class="mt-4 text-xs text-white/40">
+							Confirm your email address first — we will send you a verification link, then you can set a new panel password.
+						</p>
+						<form method="POST" action="?/sendVerification" use:enhancePanelVerify class="mt-3 flex items-center gap-3">
+							<Button
+								type="submit"
+								variant="outline"
+								size="sm"
+								class="border border-indigo-500/40 bg-indigo-500/15 px-4 py-2 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/25 normal-case tracking-normal"
+							>
+								Send verification email
+							</Button>
+							{#if $panelVerifyMessage && typeof $panelVerifyMessage !== 'string'}
+								<span
+									class="text-xs font-medium
+										{$panelVerifyMessage.status === 'success' ? 'text-emerald-300' : 'text-red-300'}"
+								>
+									{$panelVerifyMessage.text}
+								</span>
+							{/if}
+						</form>
+					{:else}
+						<p class="mt-4 text-xs text-white/40">
+							Resetting your panel password also links your panel account. You will use the new password at the panel URL above.
+						</p>
+						<form
+							method="POST"
+							action="?/resetPanelPassword"
+							use:enhancePanelReset
+							class="mt-4 grid max-w-lg gap-4 sm:grid-cols-2"
+						>
+							<div class="flex flex-col gap-1.5">
+								<Label class="tracking-widest text-white/40">New panel password</Label>
+								<Input
+									type="password"
+									name="password"
+									autocomplete="new-password"
+									required
+									class="focus:ring-1 focus:ring-indigo-500"
+									bind:value={$panelResetPassword}
+								/>
+								{#if $panelResetErrors.password}
+									<span class="text-xs font-medium text-red-300">{$panelResetErrors.password.join(' ')}</span>
+								{/if}
+							</div>
+							<div class="flex flex-col gap-1.5">
+								<Label class="tracking-widest text-white/40">Confirm panel password</Label>
+								<Input
+									type="password"
+									name="confirmPassword"
+									autocomplete="new-password"
+									required
+									class="focus:ring-1 focus:ring-indigo-500"
+									bind:value={$panelResetConfirm}
+								/>
+								{#if $panelResetErrors.confirmPassword}
+									<span class="text-xs font-medium text-red-300">{$panelResetErrors.confirmPassword.join(' ')}</span>
+								{/if}
+							</div>
+							<div class="flex items-center gap-3 sm:col-span-2">
+								<Button
+									type="submit"
+									variant="outline"
+									size="sm"
+									disabled={$resettingPanelPassword}
+									class="border border-indigo-500/40 bg-indigo-500/15 px-4 py-2 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/25 disabled:opacity-50 normal-case tracking-normal"
+								>
+									{$resettingPanelPassword ? 'Resetting...' : 'Reset panel password'}
+								</Button>
+								{#if $panelResetMessage && typeof $panelResetMessage !== 'string'}
+									<span
+										class="text-xs font-medium
+											{$panelResetMessage.status === 'success' ? 'text-emerald-300' : 'text-red-300'}"
+									>
+										{$panelResetMessage.text}
+									</span>
+								{/if}
+							</div>
+						</form>
+					{/if}
+				{:else}
+					<p class="mt-4 text-xs text-white/40">
+						This panel does not support account linking. Sign in at the panel URL above with your panel
+						username and password, or use its forgot-password flow if you do not remember it.
+					</p>
 				{/if}
 			</Card.Content></Card.Root>
 			{/if}

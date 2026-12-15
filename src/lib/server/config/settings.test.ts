@@ -74,6 +74,24 @@ describe("settings store", () => {
 		expect(settings.getSetting("panel.token")).toBe("super-secret-token");
 	});
 
+	it("exposes legal links and derives the agreement requirement", async () => {
+		expect(settings.getLegalLinks()).toEqual({ termsUrl: "", privacyUrl: "" });
+		expect(settings.legalAgreementRequired()).toBe(false);
+
+		await settings.updateSettings({
+			"legal.termsUrl": "https://example.com/terms",
+			"legal.privacyUrl": "/privacy",
+		});
+		expect(settings.getLegalLinks()).toEqual({
+			termsUrl: "https://example.com/terms",
+			privacyUrl: "/privacy",
+		});
+		expect(settings.legalAgreementRequired()).toBe(true);
+
+		await settings.updateSettings({ "legal.termsUrl": "", "legal.privacyUrl": "" });
+		expect(settings.legalAgreementRequired()).toBe(false);
+	});
+
 	it("ignores unknown setting keys", async () => {
 		await settings.updateSettings({ "not.a.real.key": "x" } as never);
 		expect(settings.getSetting("brand.name")).toBe("Reloaded");

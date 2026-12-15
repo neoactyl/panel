@@ -20,7 +20,9 @@ import { registerSchema } from '#lib/schemas.ts';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { superValidate, message } from 'sveltekit-superforms/server';
 import { eq } from 'drizzle-orm';
-import { getBool } from '#lib/server/config/settings.ts';
+import { getBool, getLegalLinks, legalAgreementRequired } from '#lib/server/config/settings.ts';
+import { serverEnv } from '#lib/server/config/env.ts';
+import { setLegalAgreementCookie } from '#lib/server/legal-agreement.ts';
 import { hasAdmin } from '#lib/server/auth/admin.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -43,12 +45,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		ref,
 		referrer: referrer?.name ?? null,
+		legal: getLegalLinks(),
+		legalRequired: legalAgreementRequired(),
 		registerForm: await superValidate(zod4(registerSchema), { id: 'register' })
 	};
 };
 
 export const actions: Actions = {
-	default: async (event) => {
+	agreeLegal: async ({ cookies, url }) => {
+		setLegalAgreementCookie(cookies, serverEnv.BETTER_AUTH_SECRET, url.protocol === 'https:');
+		return { agreed: true };
+	},
+
+	register: async (event) => {
 		const { url } = event;
 		const form = await superValidate(event.request, zod4(registerSchema), { id: 'register' });
 
@@ -73,6 +82,12 @@ export const actions: Actions = {
 
 		if (!form.valid) {
 			return message(form, 'Please review the highlighted fields.', { status: 400 });
+		}
+
+		if (legalAgreementRequired() && !form.data.acceptLegal) {
+			return message(form, 'You must accept the Terms of Service and Privacy Policy to create an account.', {
+				status: 400
+			});
 		}
 
 		const email = form.data.email.trim().toLowerCase();

@@ -8,11 +8,8 @@ export type AfkConfig = {
 	heartbeatSeconds: number;
 	minHeartbeatGapSeconds: number;
 	maxHeartbeatGapSeconds: number;
-	idleTimeoutSeconds: number;
 	requireVisible: boolean;
 	requireFocus: boolean;
-	requireInteraction: boolean;
-	minInteractionsPerBeat: number;
 	challengeEnabled: boolean;
 	challengeMinSeconds: number;
 	challengeMaxSeconds: number;
@@ -36,10 +33,8 @@ export type AfkPublicConfig = {
 	minimumPayoutMinutes: number;
 	heartbeatSeconds: number;
 	maxHeartbeatGapSeconds: number;
-	idleTimeoutSeconds: number;
 	requireVisible: boolean;
 	requireFocus: boolean;
-	requireInteraction: boolean;
 	challengeEnabled: boolean;
 	challengeWindowSeconds: number;
 	dayResetHourUtc: number;
@@ -77,10 +72,8 @@ export const readAfkConfig = (): AfkConfig => {
 		minimumPayoutMinutes: Math.max(1, getNumber('afk.minimumPayoutMinutes')),
 		heartbeatSeconds,
 		maxHeartbeatGapSeconds,
-		idleTimeoutSeconds: clamp(getNumber('afk.idleTimeoutSeconds'), 0, 86_400),
 		requireVisible: getBool('afk.requireVisible'),
 		requireFocus: getBool('afk.requireFocus'),
-		requireInteraction: getBool('afk.requireInteraction'),
 		challengeEnabled: getBool('afk.challengeEnabled'),
 		challengeWindowSeconds: clamp(getNumber('afk.challengeWindowSeconds'), 5, 300),
 		dayResetHourUtc: clamp(getNumber('afk.dayResetHourUtc'), 0, 23)
@@ -94,7 +87,6 @@ export const readAfkConfig = (): AfkConfig => {
 		enabled,
 		public: { ...publicConfig, enabled },
 		minHeartbeatGapSeconds,
-		minInteractionsPerBeat: clamp(getNumber('afk.minInteractionsPerBeat'), 0, 100),
 		challengeMinSeconds,
 		challengeMaxSeconds,
 		challengeMinResponseMs: clamp(getNumber('afk.challengeMinResponseMs'), 0, 10_000),

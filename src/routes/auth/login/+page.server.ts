@@ -15,6 +15,9 @@ import {
 	recordLoginFailure
 } from '#lib/server/auth/security.ts';
 import { redirect } from '@sveltejs/kit';
+import { getLegalLinks, legalAgreementRequired } from '#lib/server/config/settings.ts';
+import { serverEnv } from '#lib/server/config/env.ts';
+import { setLegalAgreementCookie } from '#lib/server/legal-agreement.ts';
 import { emptySchema, loginSchema } from '#lib/schemas.ts';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { superValidate, message } from 'sveltekit-superforms/server';
@@ -26,12 +29,19 @@ export const load: PageServerLoad = async ({ locals }) => {
 	}
 
 	return {
+		legal: getLegalLinks(),
+		legalRequired: legalAgreementRequired(),
 		loginForm: await superValidate(zod4(loginSchema), { id: 'login' }),
 		discordForm: await superValidate(zod4(emptySchema), { id: 'discord' })
 	};
 };
 
 export const actions: Actions = {
+	agreeLegal: async ({ cookies, url }) => {
+		setLegalAgreementCookie(cookies, serverEnv.BETTER_AUTH_SECRET, url.protocol === 'https:');
+		return { agreed: true };
+	},
+
 	login: async (event) => {
 		const form = await superValidate(event.request, zod4(loginSchema), { id: 'login' });
 

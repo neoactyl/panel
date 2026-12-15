@@ -207,6 +207,56 @@ export const registerPanelUser = async (
 	);
 };
 
+export const resetPanelPassword = async (
+	name: string,
+	email: string,
+	newPassword: string,
+): Promise<PanelIdentity> => {
+	if (!panelAuthEnabled()) {
+		throw new PanelAuthError(
+			'Panel account management is not available for this adapter. Use the panel forgot-password flow instead.',
+			'UNAVAILABLE',
+		);
+	}
+
+	const { token } = getPanelConfig();
+
+	if (!token) {
+		throw new PanelAuthError('The panel is not configured.', 'UNAVAILABLE');
+	}
+
+	const existing = await findPanelUser(email);
+
+	if (!existing) {
+		if (!panelAccountCreationEnabled()) {
+			throw new PanelAuthError(
+				'Automatic panel account creation is disabled. Ask an administrator to create your panel account.',
+				'UNAVAILABLE',
+			);
+		}
+		return registerPanelUser(name, email, newPassword);
+	}
+
+	const response = await panelFetch(`/api/admin/users/${existing.id}`, {
+		method: 'PATCH',
+		headers: {
+			'content-type': 'application/json',
+			accept: 'application/json',
+			authorization: `Bearer ${token}`,
+		},
+		body: JSON.stringify({ password: newPassword }),
+	});
+
+	if (!response.ok) {
+		throw new PanelAuthError(
+			'Could not reset your panel password. Please try again or contact an administrator.',
+			'UNAVAILABLE',
+		);
+	}
+
+	return existing;
+};
+
 const panelUserIdCache = new Map<string, { panelUserId: string | null; expires: number }>();
 const PANEL_USER_ID_CACHE_TTL_MS = 30_000;
 
