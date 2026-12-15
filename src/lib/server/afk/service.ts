@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { addCredits, getCreditBalance } from '#lib/server/billing/credits.ts';
 import { db } from '#lib/server/db/index.ts';
-import { afkSession } from '#lib/server/db/ops.ts';
+import { afkSession } from '#lib/server/db/operational-schema.ts';
 import { serverEnv } from '#lib/server/config/env.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { afkDayKey, pendingSecondsCap, readAfkConfig, type AfkConfig, type AfkPublicConfig } from './config.ts';

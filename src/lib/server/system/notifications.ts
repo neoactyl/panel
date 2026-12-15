@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { user } from '#lib/server/db/auth.schema.ts';
-import { notificationLog } from '#lib/server/db/ops.ts';
+import { notificationLog } from '#lib/server/db/operational-schema.ts';
 import {
 	emailEventForNotificationKind,
 	type EmailEventKey

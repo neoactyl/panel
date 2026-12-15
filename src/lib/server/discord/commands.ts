@@ -12,7 +12,7 @@ import {
 import { addCredits, getCreditBalance } from '#lib/server/billing/credits.ts';
 import { db } from '#lib/server/db/index.ts';
 import { account, user } from '#lib/server/db/auth.schema.ts';
-import { creditAccount, invitedUser, serverBilling } from '#lib/server/db/ops.ts';
+import { creditAccount, invitedUser, serverBilling } from '#lib/server/db/operational-schema.ts';
 import {
 	byRecency,
 	summarizeInvites,

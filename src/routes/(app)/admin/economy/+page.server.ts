@@ -4,7 +4,7 @@ import { adminFailure, requireAdmin } from '#lib/server/auth/admin.ts';
 import { formBoolean, formNumber, formString } from '#lib/server/forms.ts';
 import { db } from '#lib/server/db/index.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
-import { creditAccount, referral } from '#lib/server/db/ops.ts';
+import { creditAccount, referral } from '#lib/server/db/operational-schema.ts';
 import {
 	createEarnTask,
 	createVoucher,

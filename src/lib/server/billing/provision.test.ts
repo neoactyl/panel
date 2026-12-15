@@ -8,7 +8,7 @@ type CreditModule = typeof import('./credits.ts');
 type ProvisionModule = typeof import('./provision.ts');
 type MockModule = typeof import('#lib/server/panel/mock.ts');
 type Db = typeof import('#lib/server/db/index.ts').db;
-type OpsModule = typeof import('#lib/server/db/ops.ts');
+type OpsModule = typeof import('#lib/server/db/operational-schema.ts');
 
 let credits: CreditModule;
 let provision: ProvisionModule;
@@ -57,7 +57,7 @@ beforeAll(async () => {
 	credits = await import('./credits.ts');
 	provision = await import('./provision.ts');
 	({ MockAdapter } = await import('#lib/server/panel/mock.ts'));
-	ops = await import('#lib/server/db/ops.ts');
+	ops = await import('#lib/server/db/operational-schema.ts');
 
 	const { loadSettings } = await import('#lib/server/config/settings.ts');
 	await loadSettings(true);

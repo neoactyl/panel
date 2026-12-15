@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db, withBusyRetry } from '#lib/server/db/index.ts';
-import { creditAccount, creditTransaction } from '#lib/server/db/ops.ts';
+import { creditAccount, creditTransaction } from '#lib/server/db/operational-schema.ts';
 
 export class CreditError extends Error {
 	code: 'INSUFFICIENT_CREDITS' | 'INVALID_AMOUNT' | 'DUPLICATE_REFERENCE';

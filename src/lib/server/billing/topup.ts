@@ -4,7 +4,7 @@ import { addCredits } from '#lib/server/billing/credits.ts';
 import { serverEnv } from '#lib/server/config/env.ts';
 import { getBool, getNumber, getSetting } from '#lib/server/config/settings.ts';
 import { db } from '#lib/server/db/index.ts';
-import { creditTopupOption, creditTransaction } from '#lib/server/db/ops.ts';
+import { creditTopupOption, creditTransaction } from '#lib/server/db/operational-schema.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { notifyUser } from '#lib/server/system/notifications.ts';
 

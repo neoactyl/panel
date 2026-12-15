@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 type BillingModule = typeof import('./billing.ts');
 type Db = typeof import('#lib/server/db/index.ts').db;
-type ServerBillingTable = typeof import('#lib/server/db/ops.ts').serverBilling;
+type ServerBillingTable = typeof import('#lib/server/db/operational-schema.ts').serverBilling;
 
 let billing: BillingModule;
 let db: Db;
@@ -40,7 +40,7 @@ beforeAll(async () => {
 	const { ensureOperationalSchema } = await import('#lib/server/db/bootstrap.ts');
 	await ensureOperationalSchema();
 
-	const ops = await import('#lib/server/db/ops.ts');
+	const ops = await import('#lib/server/db/operational-schema.ts');
 	serverBilling = ops.serverBilling;
 
 	const now = Date.now();

@@ -3,7 +3,7 @@ import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { addCreditsWith } from '#lib/server/billing/credits.ts';
 import { db, withBusyRetry } from '#lib/server/db/index.ts';
 import { user } from '#lib/server/db/auth.schema.ts';
-import { activityLog, referral, referralProfile } from '#lib/server/db/ops.ts';
+import { activityLog, referral, referralProfile } from '#lib/server/db/operational-schema.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { notifyUser } from '#lib/server/system/notifications.ts';
 import { getBool, getNumber } from '#lib/server/config/settings.ts';

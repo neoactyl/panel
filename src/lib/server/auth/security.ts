@@ -1,7 +1,7 @@
 import { and, eq, gt, gte, sql } from 'drizzle-orm';
 import { fetchWithTimeout } from '#lib/http.ts';
 import { db } from '#lib/server/db/index.ts';
-import { activityLog } from '#lib/server/db/ops.ts';
+import { activityLog } from '#lib/server/db/operational-schema.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { getBool, getNumber } from '#lib/server/config/settings.ts';
 

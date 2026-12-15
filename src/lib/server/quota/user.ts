@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { db } from '#lib/server/db/index.ts';
-import { userQuota } from '#lib/server/db/ops.ts';
+import { userQuota } from '#lib/server/db/operational-schema.ts';
 import { getNumber, getQuota } from '#lib/server/config/settings.ts';
 
 export type EffectiveQuota = {

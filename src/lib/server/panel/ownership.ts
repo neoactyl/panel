@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
-import { serverOwnership } from '#lib/server/db/ops.ts';
+import { serverOwnership } from '#lib/server/db/operational-schema.ts';
 
 /**
  * Ownership records for adapters that cannot link panel accounts to Neoactyl

@@ -7,7 +7,7 @@ import {
 	discordProfile,
 	invitedUser,
 	inviter
-} from '#lib/server/db/ops.ts';
+} from '#lib/server/db/operational-schema.ts';
 import {
 	byRecency,
 	isInviteClaimable,

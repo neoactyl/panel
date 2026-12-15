@@ -3,7 +3,7 @@ import { requireAdmin } from '#lib/server/auth/admin.ts';
 import { getAdapter } from '#lib/server/panel/adapter.ts';
 import { db } from '#lib/server/db/index.ts';
 import { user } from '#lib/server/db/auth.schema.ts';
-import { activityLog, creditTransaction, errorLog } from '#lib/server/db/ops.ts';
+import { activityLog, creditTransaction, errorLog } from '#lib/server/db/operational-schema.ts';
 import { getMetrics, resetMetrics } from '#lib/server/system/metrics.ts';
 import { getNumber, getPanelConfig } from '#lib/server/config/settings.ts';
 import { findPanelAdapter } from '#lib/adapter/registry.ts';

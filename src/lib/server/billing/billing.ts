@@ -5,7 +5,7 @@ import { deleteServerOwner } from '#lib/server/panel/ownership.ts';
 import { CreditError, spendCredits } from '#lib/server/billing/credits.ts';
 import { invalidateBillingAccessCache } from '#lib/server/billing/access.ts';
 import { db } from '#lib/server/db/index.ts';
-import { serverBilling } from '#lib/server/db/ops.ts';
+import { serverBilling } from '#lib/server/db/operational-schema.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { notifyUser } from '#lib/server/system/notifications.ts';
 import { getBool, getNumber, getSetting } from '#lib/server/config/settings.ts';

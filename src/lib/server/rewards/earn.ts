@@ -8,7 +8,7 @@ import {
 	spendCreditsWith,
 } from '#lib/server/billing/credits.ts';
 import { db, withBusyRetry } from '#lib/server/db/index.ts';
-import { earnTask, earnTaskCompletion, voucher, voucherRedemption } from '#lib/server/db/ops.ts';
+import { earnTask, earnTaskCompletion, voucher, voucherRedemption } from '#lib/server/db/operational-schema.ts';
 import { serverEnv } from '#lib/server/config/env.ts';
 import {
 	LinkvertiseError,

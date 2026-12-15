@@ -30,7 +30,7 @@ beforeAll(async () => {
 	const { ensureOperationalSchema } = await import("#lib/server/db/bootstrap.ts");
 	await ensureOperationalSchema();
 
-	const { notificationLog } = await import("#lib/server/db/ops.ts");
+	const { notificationLog } = await import("#lib/server/db/operational-schema.ts");
 	readNotifications = () => db.select().from(notificationLog);
 
 	notifications = await import("./notifications.ts");

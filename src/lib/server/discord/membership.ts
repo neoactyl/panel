@@ -7,7 +7,7 @@ import {
 	discordJ4rClaim,
 	discordMembership,
 	discordProfile
-} from '#lib/server/db/ops.ts';
+} from '#lib/server/db/operational-schema.ts';
 import { getDiscordRewardConfig } from '#lib/server/rewards/config.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { notifyUser } from '#lib/server/system/notifications.ts';

@@ -4,9 +4,9 @@ import { db } from './index.ts';
 /**
  * Legacy schema safety net for pre-migration installs and test databases.
  *
- * Hard rule: the Drizzle schema in `ops.ts` (plus `drizzle/` migrations
+ * Hard rule: the Drizzle schema in `operational-schema.ts` (plus `drizzle/` migrations
  * for the auth/settings tables) is the source of truth. Never add a
- * table to the CREATE list below without also adding it to `ops.ts`
+ * table to the CREATE list below without also adding it to `operational-schema.ts`
  * (and vice versa, except `user_settings`, defined in
  * `user-settings.ts`).
  * `bootstrap-parity.test.ts` enforces that the two lists stay identical.

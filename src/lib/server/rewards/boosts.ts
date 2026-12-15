@@ -2,7 +2,7 @@ import { and, desc, eq, gte, isNotNull } from 'drizzle-orm';
 import { addCreditsWith } from '#lib/server/billing/credits.ts';
 import { account } from '#lib/server/db/auth.schema.ts';
 import { db, withBusyRetry } from '#lib/server/db/index.ts';
-import { discordBoostReward } from '#lib/server/db/ops.ts';
+import { discordBoostReward } from '#lib/server/db/operational-schema.ts';
 import { getDiscordRewardConfig } from '#lib/server/rewards/config.ts';
 import { logActivity } from '#lib/server/system/logs.ts';
 import { notifyUser } from '#lib/server/system/notifications.ts';

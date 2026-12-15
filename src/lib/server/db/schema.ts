@@ -15,4 +15,4 @@ export const panelAccount = sqliteTable('panel_account', {
 
 export * from './auth.schema.ts';
 export * from './settings.ts';
-export * from './ops.ts';
+export * from './operational-schema.ts';

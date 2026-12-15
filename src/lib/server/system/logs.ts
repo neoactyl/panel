@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { ensureOperationalSchema } from '#lib/server/db/bootstrap.ts';
-import { activityLog, errorLog } from '#lib/server/db/ops.ts';
+import { activityLog, errorLog } from '#lib/server/db/operational-schema.ts';
 
 export const LOG_RETENTION_DAYS = 30;
 const LOG_RETENTION_MS = LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000;

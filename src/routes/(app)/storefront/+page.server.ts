@@ -13,7 +13,7 @@ import { getRenewalSettings } from '#lib/server/billing/billing.ts';
 import { provisionServer, refundProvisionCharge } from '#lib/server/billing/provision.ts';
 import { CreditError, spendCredits } from '#lib/server/billing/credits.ts';
 import { db } from '#lib/server/db/index.ts';
-import { storefrontItem, storefrontRedemption } from '#lib/server/db/ops.ts';
+import { storefrontItem, storefrontRedemption } from '#lib/server/db/operational-schema.ts';
 import {
 	claimRedemption,
 	completeRedemption,

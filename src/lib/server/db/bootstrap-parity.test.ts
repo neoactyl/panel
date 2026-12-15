@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { getTableName, isTable } from 'drizzle-orm/table';
 import { describe, expect, it } from 'vitest';
-import * as ops from './ops.ts';
+import * as ops from './operational-schema.ts';
 
 const bootstrapSource = readFileSync(new URL('./bootstrap.ts', import.meta.url), 'utf8');
 const bootstrapTables = [...bootstrapSource.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map(

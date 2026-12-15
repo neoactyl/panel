@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { getBool } from '#lib/server/config/settings.ts';
 import { db } from '#lib/server/db/index.ts';
-import { adSlot } from '#lib/server/db/ops.ts';
+import { adSlot } from '#lib/server/db/operational-schema.ts';
 
 export class AdError extends Error {
 	code: 'INVALID' | 'NOT_FOUND';

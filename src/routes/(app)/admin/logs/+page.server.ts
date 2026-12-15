@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { count, desc, gte } from 'drizzle-orm';
 import { requireAdmin } from '#lib/server/auth/admin.ts';
 import { db } from '#lib/server/db/index.ts';
-import { activityLog, errorLog } from '#lib/server/db/ops.ts';
+import { activityLog, errorLog } from '#lib/server/db/operational-schema.ts';
 import {
 	clearLogs,
 	LOG_RETENTION_DAYS,
