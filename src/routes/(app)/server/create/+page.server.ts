@@ -2,8 +2,9 @@ import { requireUser } from '#lib/server/auth/admin.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { AdapterError, type CreateServer } from '#lib/adapter/sdk.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
-import { createServerBilling, getRenewalSettings } from '#lib/server/billing/billing.ts';
-import { addCredits, CreditError, getCreditBalance, spendCredits } from '#lib/server/billing/credits.ts';
+import { getRenewalSettings } from '#lib/server/billing/billing.ts';
+import { provisionServer } from '#lib/server/billing/provision.ts';
+import { CreditError, getCreditBalance } from '#lib/server/billing/credits.ts';
 import { getBool, getDefaultServerLimits } from '#lib/server/config/settings.ts';
 import { toOptionalInt } from '#lib/server/forms.ts';
 import {
@@ -11,7 +12,7 @@ import {
 	effectiveSoftwarePolicy,
 	getSoftwarePolicies
 } from '#lib/server/catalog/software-policy.ts';
-import { assertWithinQuota, quotaIsEnforced, remainingResources, resourceTotals, withUserQuotaLock } from '#lib/server/quota/resources.ts';
+import { quotaIsEnforced, remainingResources, resourceTotals } from '#lib/server/quota/resources.ts';
 import { getEffectiveQuota } from '#lib/server/quota/user.ts';
 import { actionFailure } from '#lib/server/action-error.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -275,81 +276,48 @@ export const actions: Actions = {
 
 		const renewal = getRenewalSettings();
 		const cost = renewal.enabled && renewal.creationCostEnabled ? Math.max(0, renewal.creationCost) : 0;
-		const reference = `server:create:${crypto.randomUUID()}`;
-		let charged = 0;
 
-		if (cost > 0) {
-			try {
-				await spendCredits({
-					userId: user.id,
-					amount: cost,
-					kind: 'server_create',
-					reference,
-					description: `Created server ${name}`,
-					metadata: {
-						name,
-						cpu: resolvedCpu,
-						ram: resolvedRam,
-						disk: resolvedDisk,
-						databases: requestedDatabases,
-						allocations: requestedAllocations
+		const provisioned = await provisionServer({
+			adapter,
+			userId: user.id,
+			server: input,
+			cost,
+			chargeKind: 'server_create',
+			reference: `server:create:${crypto.randomUUID()}`,
+			chargeDescription: `Created server ${name}`,
+			chargeMetadata: {
+				name,
+				cpu: resolvedCpu,
+				ram: resolvedRam,
+				disk: resolvedDisk,
+				databases: requestedDatabases,
+				allocations: requestedAllocations
+			},
+			billing: renewal.enabled
+				? {
+						storefrontItemId: null,
+						baseRenewalPrice: renewal.defaultRenewalPrice,
+						renewalPrice: renewal.defaultRenewalPrice,
+						intervalDays: renewal.intervalDays,
+						autoRenew: false
 					}
-				});
-				charged = cost;
-			} catch (cause) {
-				if (cause instanceof CreditError) {
-					return actionFailure(cause, undefined, { status: 402 });
-				}
+				: null,
+			refundDescription: 'Refund for a failed server creation'
+		});
 
-				throw cause;
+		if (!provisioned.ok) {
+			if (provisioned.stage === 'charge' && provisioned.cause instanceof CreditError) {
+				return actionFailure(provisioned.cause, undefined, { status: 402 });
 			}
+
+			if (provisioned.cause instanceof AdapterError) {
+				return actionFailure(provisioned.cause);
+			}
+
+			throw provisioned.cause;
 		}
 
-		let serverId: string;
-
-		try {
-			const server = await withUserQuotaLock(user.id, async () => {
-				const freshQuota = quotaIsEnforced()
-					? await getEffectiveQuota(user.id)
-					: null;
-				await assertWithinQuota(adapter, input, freshQuota ?? undefined);
-				return adapter.createServer(input);
-			});
-			serverId = server.id;
-		} catch (cause) {
-			if (charged > 0) {
-				await addCredits({
-					userId: user.id,
-					amount: charged,
-					kind: 'refund',
-					reference: `refund:${reference}`,
-					description: 'Refund for a failed server creation'
-				});
-			}
-
-			if (cause instanceof AdapterError) {
-				return actionFailure(cause);
-			}
-
-			throw cause;
-		}
-
-		if (renewal.enabled) {
-			try {
-				await createServerBilling({
-					serverId,
-					userId: user.id,
-					baseRenewalPrice: renewal.defaultRenewalPrice,
-					renewalPrice: renewal.defaultRenewalPrice,
-					intervalDays: renewal.intervalDays,
-					autoRenew: false
-				});
-			} catch (cause) {
-				console.error('Unable to create billing for a new server.', cause);
-			}
-		}
-
-		redirect(303, `/server/${serverId}/console`);
+		redirect(303, `/server/${provisioned.server.id}/console`);
 	}
 };
 

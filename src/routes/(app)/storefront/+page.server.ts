@@ -4,15 +4,14 @@ import { fail, isRedirect, redirect } from '@sveltejs/kit';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { AdapterError, type CreateServer, type Server } from '#lib/adapter/sdk.ts';
 import {
-	assertWithinQuota,
 	quotaIsEnforced,
 	remainingResources,
 	resourceTotals,
-	withUserQuotaLock,
 } from '#lib/server/quota/resources.ts';
 import { canUseUserAdapter, getUserAdapter } from '#lib/server/panel/adapter.ts';
-import { createServerBilling, getRenewalSettings } from '#lib/server/billing/billing.ts';
-import { addCredits, CreditError, spendCredits } from '#lib/server/billing/credits.ts';
+import { getRenewalSettings } from '#lib/server/billing/billing.ts';
+import { provisionServer, refundProvisionCharge } from '#lib/server/billing/provision.ts';
+import { CreditError, spendCredits } from '#lib/server/billing/credits.ts';
 import { db } from '#lib/server/db/index.ts';
 import { storefrontItem, storefrontRedemption } from '#lib/server/db/ops.ts';
 import {
@@ -79,29 +78,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 	};
 };
 
-const refund = async (userId: string, amount: number, reference: string, description: string) => {
-	if (amount <= 0) return;
-
-	try {
-		await addCredits({
-			userId,
-			amount,
-			kind: 'refund',
-			reference: `refund:${reference}`,
-			description,
-		});
-	} catch (cause) {
-		console.error('Unable to refund storefront credits.', cause);
-		logActivity({
-			userId,
-			action: 'storefront.refund_failed',
-			severity: 'error',
-			message: `Storefront refund of ${amount} credits failed and needs a retry.`,
-			metadata: { reference, amount },
-		});
-	}
-};
-
 export const actions: Actions = {
 	claim: async ({ locals, request }) => {
 		if (!locals.user) return fail(401, { error: 'You must sign in to claim an item.' });
@@ -154,7 +130,12 @@ export const actions: Actions = {
 				});
 			} catch (cause) {
 				await releaseRedemption(claimId);
-				await refund(locals.user.id, charged, reference, 'Refund for a failed resource upgrade');
+				await refundProvisionCharge(
+					locals.user.id,
+					charged,
+					reference,
+					'Refund for a failed resource upgrade',
+				);
 				throw cause;
 			}
 
@@ -190,10 +171,9 @@ export const actions: Actions = {
 			memory: Math.max(0, item.memory),
 			disk: Math.max(0, item.disk),
 		};
-		let charged = 0;
-		let quotaGranted = false;
-		let created = false;
 		let claimId: string | null = null;
+		let provisionSucceeded = false;
+		let provisionFailed = false;
 
 		try {
 			const [nodes, groups, softwares, servers] = await Promise.all([
@@ -238,8 +218,6 @@ export const actions: Actions = {
 				});
 			}
 
-			const quotaEnforced = quotaIsEnforced();
-
 			const input: CreateServer = {
 				name: item.name,
 				description: item.description || undefined,
@@ -257,58 +235,46 @@ export const actions: Actions = {
 			claimId = await claimRedemption(locals.user.id, item.id, claimKey);
 			if (!claimId) return fail(400, { error: 'You have already claimed this item.' });
 
-			if (price > 0) {
-				try {
-					await spendCredits({
-						userId: locals.user.id,
-						amount: price,
-						kind: 'storefront_purchase',
-						reference,
-						description: `Purchased ${item.name}`,
-						metadata: { itemId: item.id },
-					});
-					charged = price;
-				} catch (cause) {
-					await releaseRedemption(claimId);
-					claimId = null;
-					if (cause instanceof CreditError) return actionFailure(cause, undefined, { status: 402 });
-					throw cause;
-				}
-			}
-
-			await addUserQuota(locals.user.id, quotaGrant);
-			quotaGranted = true;
-
-			const purchaserId = locals.user.id;
-			const server = await withUserQuotaLock(purchaserId, async () => {
-				const updatedQuota = quotaEnforced ? await getEffectiveQuota(purchaserId) : null;
-				await assertWithinQuota(adapter, input, updatedQuota ?? undefined);
-				return adapter.createServer(input);
+			const provisioned = await provisionServer({
+				adapter,
+				userId: locals.user.id,
+				server: input,
+				cost: price,
+				chargeKind: 'storefront_purchase',
+				reference,
+				chargeDescription: `Purchased ${item.name}`,
+				chargeMetadata: { itemId: item.id },
+				quotaGrant,
+				billing: renewal.enabled
+					? {
+							storefrontItemId: item.id,
+							baseRenewalPrice: item.renewalPrice,
+							renewalPrice: item.renewalPrice,
+							intervalDays: item.durationDays,
+							autoRenew: false,
+						}
+					: null,
+				refundDescription: 'Refund for a failed storefront purchase',
 			});
-			created = true;
 
-			if (renewal.enabled) {
-				try {
-					await createServerBilling({
-						serverId: server.id,
-						userId: locals.user.id,
-						storefrontItemId: item.id,
-						baseRenewalPrice: item.renewalPrice,
-						renewalPrice: item.renewalPrice,
-						intervalDays: item.durationDays,
-						autoRenew: false,
-					});
-				} catch (cause) {
-					console.error('Unable to create billing for a storefront server; deleting the server and refunding.', cause);
-					try {
-						await adapter.deleteServer(server.id);
-					} catch (deleteCause) {
-						console.error('Unable to delete storefront server after billing failure.', deleteCause);
-					}
-					created = false;
-					throw cause;
+			if (!provisioned.ok) {
+				provisionFailed = true;
+				await releaseRedemption(claimId);
+				claimId = null;
+
+				if (provisioned.stage === 'charge' && provisioned.cause instanceof CreditError) {
+					return actionFailure(provisioned.cause, undefined, { status: 402 });
 				}
+
+				if (provisioned.cause instanceof AdapterError) {
+					return actionFailure(provisioned.cause);
+				}
+
+				throw provisioned.cause;
 			}
+
+			provisionSucceeded = true;
+			const server = provisioned.server;
 
 			await completeRedemption(claimId, server.id, item.successMessage);
 
@@ -335,24 +301,11 @@ export const actions: Actions = {
 		} catch (cause) {
 			if (isRedirect(cause)) throw cause;
 
-			if (!created) {
-				if (claimId) {
-					await releaseRedemption(claimId);
-				}
-
-				if (quotaGranted) {
-					try {
-						await addUserQuota(locals.user.id, {
-							cpu: -quotaGrant.cpu,
-							memory: -quotaGrant.memory,
-							disk: -quotaGrant.disk,
-						});
-					} catch (error) {
-						console.error('Unable to revert storefront quota.', error);
-					}
-				}
-
-				await refund(locals.user.id, charged, reference, 'Refund for a failed storefront purchase');
+			// Provision failures are already compensated (quota reverted,
+			// charge refunded) inside provisionServer; earlier failures
+			// only need the redemption claim released.
+			if (!provisionSucceeded && !provisionFailed && claimId) {
+				await releaseRedemption(claimId);
 			}
 
 			if (cause instanceof AdapterError) {
