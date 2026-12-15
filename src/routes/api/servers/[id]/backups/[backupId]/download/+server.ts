@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { throwAdapterError } from '#lib/server/adapter-error.ts';
 import { getUserAdapter } from '#lib/server/panel/adapter.ts';
 import { serverFeatureEnabled } from '#lib/server/config/settings.ts';
-import { fetchSafeDownload, sanitizeDownloadFilename } from '#lib/server/downloads.ts';
+import { downloadResponse, fetchSafeDownload, sanitizeDownloadFilename } from '#lib/server/downloads.ts';
 import type { RequestHandler } from './$types';
 
 const filename = (value: string) => sanitizeDownloadFilename(value) || 'backup';
@@ -31,19 +31,5 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 
 	const response = await fetchSafeDownload(target, 'backup');
 
-	if (!response.ok || !response.body) {
-		error(502, {
-			message: `The backup host responded with ${response.status}.`,
-		});
-	}
-
-	const headers: Record<string, string> = {
-		'content-type': response.headers.get('content-type') ?? 'application/octet-stream',
-		'content-disposition': `attachment; filename="${filename(url.searchParams.get('name') ?? 'backup')}"`,
-	};
-
-	const length = response.headers.get('content-length');
-	if (length) headers['content-length'] = length;
-
-	return new Response(response.body, { headers });
+	return downloadResponse(response, filename(url.searchParams.get('name') ?? 'backup'), 'backup');
 };

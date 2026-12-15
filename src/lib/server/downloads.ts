@@ -57,3 +57,19 @@ export const fetchSafeDownload = async (target: string, label: string): Promise<
 
 export const sanitizeDownloadFilename = (value: string): string =>
 	value.replace(/["\\\r\n]/g, "_");
+
+export const downloadResponse = (response: Response, filename: string, label: string): Response => {
+	if (!response.ok || !response.body) {
+		error(502, { message: `The ${label} host responded with ${response.status}.` });
+	}
+
+	const headers: Record<string, string> = {
+		"content-type": response.headers.get("content-type") ?? "application/octet-stream",
+		"content-disposition": `attachment; filename="${filename}"`,
+	};
+
+	const length = response.headers.get("content-length");
+	if (length) headers["content-length"] = length;
+
+	return new Response(response.body, { headers });
+};
