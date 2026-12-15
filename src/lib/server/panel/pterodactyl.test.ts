@@ -494,4 +494,27 @@ describe("Pterodactyl adapter operations", () => {
       start_on_completion: true,
     });
   });
+
+  it("rejects typed requests that unexpectedly return 204", async () => {
+    stub((url, init) =>
+      url.pathname === "/api/application/servers/7"
+        ? new Response(null, { status: 204 })
+        : resolveStub(url, init),
+    );
+
+    await expect(adapter().getServer("7")).rejects.toMatchObject({
+      name: "AdapterError",
+      code: "UNKNOWN",
+      statusCode: 204,
+    });
+  });
+
+  it("accepts 204 responses on void power actions", async () => {
+    stub((url, init) => {
+      if (url.pathname.endsWith("/power")) return new Response(null, { status: 204 });
+      return resolveStub(url, init);
+    });
+
+    await expect(adapter().startServer("7")).resolves.toBeUndefined();
+  });
 });

@@ -138,11 +138,24 @@ export abstract class Adapter {
 		malformedMessage = 'Malformed JSON response',
 	): Promise<T> {
 		if (response.status === 204) {
-			return undefined as T;
+			throw new AdapterError('Unexpected empty response from the panel.', 'UNKNOWN', response.status);
 		}
 
 		try {
 			return (await response.json()) as T;
+		} catch (cause) {
+			throw new AdapterError(malformedMessage, 'UNKNOWN', response.status, cause);
+		}
+	}
+
+	protected async parsePanelVoid(
+		response: Response,
+		malformedMessage = 'Malformed JSON response',
+	): Promise<void> {
+		if (response.status === 204) return;
+
+		try {
+			await response.json();
 		} catch (cause) {
 			throw new AdapterError(malformedMessage, 'UNKNOWN', response.status, cause);
 		}

@@ -365,6 +365,11 @@ export class Pterodactyl extends Adapter {
 		return this.parsePanelJson(response, 'Malformed JSON response from the panel.');
 	}
 
+	async #jsonVoid(base: 'application' | 'client', path: string, init: RequestInit = {}): Promise<void> {
+		const response = await this.#send(base, path, init);
+		return this.parsePanelVoid(response, 'Malformed JSON response from the panel.');
+	}
+
 	#resource<T>(base: 'application' | 'client', path: string, init?: RequestInit): Promise<PteroResource<T>> {
 		return this.#json<PteroResource<T>>(base, path, init);
 	}
@@ -513,7 +518,7 @@ export class Pterodactyl extends Adapter {
 
 	async connect(): Promise<boolean> {
 		try {
-			await this.#json('application', '/api/application/nodes?page=1&per_page=1');
+			await this.#jsonVoid('application', '/api/application/nodes?page=1&per_page=1');
 			return true;
 		} catch {
 			return false;
@@ -687,7 +692,7 @@ export class Pterodactyl extends Adapter {
 		if (input.memory !== undefined) body.memory = input.memory;
 		if (input.disk !== undefined) body.disk = input.disk;
 
-		await this.#json('application', `/api/application/nodes/${encode(id)}`, this.#jsonInit('PATCH', body));
+		await this.#jsonVoid('application', `/api/application/nodes/${encode(id)}`, this.#jsonInit('PATCH', body));
 
 		this.invalidateCache('nodes');
 		this.invalidateCache('nodes:detailed');
@@ -961,7 +966,7 @@ export class Pterodactyl extends Adapter {
 		const limits = current.limits;
 
 		if (input.name !== undefined || input.description !== undefined) {
-			await this.#json(
+			await this.#jsonVoid(
 				'application',
 				`/api/application/servers/${encode(resolved.appId)}/details`,
 				this.#jsonInit('PATCH', {
@@ -979,7 +984,7 @@ export class Pterodactyl extends Adapter {
 			input.databases !== undefined ||
 			input.allocations !== undefined
 		) {
-			await this.#json(
+			await this.#jsonVoid(
 				'application',
 				`/api/application/servers/${encode(resolved.appId)}/build`,
 				this.#jsonInit('PATCH', {
@@ -1005,7 +1010,7 @@ export class Pterodactyl extends Adapter {
 	override async deleteServer(id: string): Promise<void> {
 		const resolved = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'application',
 			`/api/application/servers/${encode(resolved.appId)}?force=true`,
 			this.#jsonInit('DELETE'),
@@ -1018,7 +1023,7 @@ export class Pterodactyl extends Adapter {
 
 	override async suspendServer(id: string): Promise<void> {
 		const resolved = await this.#resolveServer(id);
-		await this.#json(
+		await this.#jsonVoid(
 			'application',
 			`/api/application/servers/${encode(resolved.appId)}/suspend`,
 			this.#jsonInit('POST', {}),
@@ -1027,7 +1032,7 @@ export class Pterodactyl extends Adapter {
 
 	override async unsuspendServer(id: string): Promise<void> {
 		const resolved = await this.#resolveServer(id);
-		await this.#json(
+		await this.#jsonVoid(
 			'application',
 			`/api/application/servers/${encode(resolved.appId)}/unsuspend`,
 			this.#jsonInit('POST', {}),
@@ -1036,7 +1041,7 @@ export class Pterodactyl extends Adapter {
 
 	async #power(id: string, action: string): Promise<void> {
 		const { identifier } = await this.#resolveServer(id);
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/power`,
 			this.#jsonInit('POST', { signal: action }),
@@ -1061,7 +1066,7 @@ export class Pterodactyl extends Adapter {
 
 	override async reinstallServer(id: string): Promise<void> {
 		const resolved = await this.#resolveServer(id);
-		await this.#json(
+		await this.#jsonVoid(
 			'application',
 			`/api/application/servers/${encode(resolved.appId)}/reinstall`,
 			this.#jsonInit('POST', {}),
@@ -1070,7 +1075,7 @@ export class Pterodactyl extends Adapter {
 
 	override async sendCommand(id: string, command: string): Promise<void> {
 		const { identifier } = await this.#resolveServer(id);
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/command`,
 			this.#jsonInit('POST', { command }),
@@ -1272,7 +1277,7 @@ export class Pterodactyl extends Adapter {
 	override async createDirectory(id: string, directory: string, name: string): Promise<FileEntry> {
 		const { identifier } = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/files/create-folder`,
 			this.#jsonInit('POST', {
@@ -1303,7 +1308,7 @@ export class Pterodactyl extends Adapter {
 
 		await Promise.all(
 			[...groups].map(([root, files]) =>
-				this.#json(
+				this.#jsonVoid(
 					'client',
 					`/api/client/servers/${encode(identifier)}/files/delete`,
 					this.#jsonInit('POST', {
@@ -1318,7 +1323,7 @@ export class Pterodactyl extends Adapter {
 	override async renameFile(id: string, from: string, to: string): Promise<void> {
 		const { identifier } = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/files/rename`,
 			this.#jsonInit('POST', {
@@ -1331,7 +1336,7 @@ export class Pterodactyl extends Adapter {
 	override async copyFile(id: string, from: string, to: string): Promise<void> {
 		const { identifier } = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/files/copy`,
 			this.#jsonInit('POST', {
@@ -1345,7 +1350,7 @@ export class Pterodactyl extends Adapter {
 		const { identifier } = await this.#resolveServer(id);
 		const first = paths[0] ?? FILES_ROOT;
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/files/compress`,
 			this.#jsonInit('POST', {
@@ -1366,7 +1371,7 @@ export class Pterodactyl extends Adapter {
 	override async decompressFile(id: string, path: string): Promise<void> {
 		const { identifier } = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/files/decompress`,
 			this.#jsonInit('POST', {
@@ -1399,7 +1404,7 @@ export class Pterodactyl extends Adapter {
 
 		await Promise.all(
 			[...groups].map(([root, files]) =>
-				this.#json(
+				this.#jsonVoid(
 					'client',
 					`/api/client/servers/${encode(identifier)}/files/chmod`,
 					this.#jsonInit('POST', { root: this.#panelPath(root), files }),
@@ -1510,7 +1515,7 @@ export class Pterodactyl extends Adapter {
 	override async deleteBackup(id: string, backupId: string): Promise<void> {
 		const { identifier } = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/backups/${encode(backupId)}`,
 			this.#jsonInit('DELETE'),
@@ -1520,7 +1525,7 @@ export class Pterodactyl extends Adapter {
 	override async restoreBackup(id: string, backupId: string): Promise<void> {
 		const { identifier } = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/backups/${encode(backupId)}/restore`,
 			this.#jsonInit('POST', { truncate: false }),
@@ -1583,7 +1588,7 @@ export class Pterodactyl extends Adapter {
 	override async deleteDatabase(id: string, databaseId: string): Promise<void> {
 		const { identifier } = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/databases/${encode(databaseId)}`,
 			this.#jsonInit('DELETE'),
@@ -1631,7 +1636,7 @@ export class Pterodactyl extends Adapter {
 	override async deleteAllocation(id: string, allocationId: string): Promise<void> {
 		const { identifier } = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/allocations/${encode(allocationId)}`,
 			this.#jsonInit('DELETE'),
@@ -1643,7 +1648,7 @@ export class Pterodactyl extends Adapter {
 	override async setPrimaryAllocation(id: string, allocationId: string): Promise<Allocation[]> {
 		const { identifier } = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/allocations/${encode(allocationId)}`,
 			this.#jsonInit('POST', {}),
@@ -1754,7 +1759,7 @@ export class Pterodactyl extends Adapter {
 					sequence_id: task.sequence_id ?? index + 1,
 				}));
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/schedules/${encode(scheduleId)}`,
 			this.#jsonInit('POST', {
@@ -1778,7 +1783,7 @@ export class Pterodactyl extends Adapter {
 	override async deleteSchedule(id: string, scheduleId: string): Promise<void> {
 		const { identifier } = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/schedules/${encode(scheduleId)}`,
 			this.#jsonInit('DELETE'),
@@ -1807,7 +1812,7 @@ export class Pterodactyl extends Adapter {
 	override async updateStartup(id: string, input: UpdateStartup): Promise<Startup> {
 		const { identifier } = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/startup`,
 			this.#jsonInit('PUT', Object.fromEntries(input.variables.map((variable) => [variable.key, variable.value]))),
@@ -1818,7 +1823,7 @@ export class Pterodactyl extends Adapter {
 			const current = await this.#appServer(resolved.appId);
 			const limits = current.limits;
 
-			await this.#json(
+			await this.#jsonVoid(
 				'application',
 				`/api/application/servers/${encode(resolved.appId)}/build`,
 				this.#jsonInit('PATCH', {
@@ -1889,7 +1894,7 @@ export class Pterodactyl extends Adapter {
 	override async deleteSubuser(id: string, subuserId: string): Promise<void> {
 		const { identifier } = await this.#resolveServer(id);
 
-		await this.#json(
+		await this.#jsonVoid(
 			'client',
 			`/api/client/servers/${encode(identifier)}/users/${encode(subuserId)}`,
 			this.#jsonInit('DELETE'),
