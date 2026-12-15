@@ -208,23 +208,37 @@ export const setAutoRenew = async (userId: string, serverId: string, enabled: bo
 	return true;
 };
 
-const resumeBillingServer = async (serverId: string) => {
+const setBillingSuspension = async (serverId: string, suspended: boolean): Promise<boolean> => {
 	const adapter = getAdapter();
 
 	try {
-		const unsuspend = (
-			adapter as typeof adapter & {
-				unsuspendServer?: (serverId: string) => Promise<void>;
+		if (adapter.capabilities.servers.suspend) {
+			if (suspended) {
+				await adapter.suspendServer(serverId);
+			} else {
+				await adapter.unsuspendServer(serverId);
 			}
-		).unsuspendServer;
-
-		if (adapter.capabilities.servers.suspend && unsuspend) {
-			await unsuspend.call(adapter, serverId);
-		} else if (adapter.capabilities.servers.power) {
-			await adapter.startServer(serverId);
+			return true;
 		}
+
+		if (adapter.capabilities.servers.power) {
+			if (suspended) {
+				await adapter.stopServer(serverId);
+			} else {
+				await adapter.startServer(serverId);
+			}
+			return true;
+		}
+
+		return false;
 	} catch (cause) {
-		console.error(`Unable to unsuspend server ${serverId}.`, cause);
+		console.error(
+			suspended
+				? `Unable to suspend server ${serverId} for billing.`
+				: `Unable to unsuspend server ${serverId}.`,
+			cause,
+		);
+		return false;
 	}
 };
 
@@ -248,26 +262,7 @@ const suspendBilling = async (billing: typeof serverBilling.$inferSelect, reason
 	if (claimed.length === 0) return;
 	invalidateBillingAccessCache(billing.serverId);
 
-	const adapter = getAdapter();
-	let suspended = false;
-
-	try {
-		const suspend = (
-			adapter as typeof adapter & {
-				suspendServer?: (serverId: string) => Promise<void>;
-			}
-		).suspendServer;
-
-		if (adapter.capabilities.servers.suspend && suspend) {
-			await suspend.call(adapter, billing.serverId);
-			suspended = true;
-		} else if (adapter.capabilities.servers.power) {
-			await adapter.stopServer(billing.serverId);
-			suspended = true;
-		}
-	} catch (cause) {
-		console.error(`Unable to suspend server ${billing.serverId} for billing.`, cause);
-	}
+	const suspended = await setBillingSuspension(billing.serverId, true);
 
 	logActivity({
 		action: 'billing.suspend',
@@ -500,7 +495,7 @@ export const renewBillingNow = async (userId: string, serverId: string) => {
 	invalidateBillingAccessCache(serverId);
 
 	if (billing.status === 'suspended') {
-		await resumeBillingServer(billing.serverId);
+		await setBillingSuspension(billing.serverId, false);
 	}
 
 	await notifyUser({
@@ -598,7 +593,7 @@ const processSuspendedBilling = async (
 
 	if (billing.renewalPrice <= 0) {
 		await markRenewed(billing, now, true);
-		await resumeBillingServer(billing.serverId);
+		await setBillingSuspension(billing.serverId, false);
 		return 'renewed';
 	}
 
@@ -610,7 +605,7 @@ const processSuspendedBilling = async (
 	try {
 		await chargeRenewal(billing);
 		await markRenewed(billing, now, true);
-		await resumeBillingServer(billing.serverId);
+		await setBillingSuspension(billing.serverId, false);
 		await notifyRenewed(billing);
 		return 'renewed';
 	} catch (cause) {
