@@ -12,17 +12,19 @@ import { getStripeClient, getStripeCredentials, handleStripeEvent } from '#lib/s
 
 const BASE_URL = serverEnv.BETTER_AUTH_URL || serverEnv.ORIGIN;
 
-if (
-	BASE_URL.startsWith('http://') &&
-	!['localhost', '127.0.0.1'].some((host) => BASE_URL.includes(`://${host}`)) &&
-	process.env.NODE_ENV === 'production'
-) {
-	console.warn(
-		`[auth] BASE_URL is ${BASE_URL} (plain HTTP) in production: session cookies ` +
-			`will be issued without the Secure flag. Terminate TLS in front of the app ` +
-			`and set ORIGIN/BETTER_AUTH_URL to the public https:// URL.`,
-	);
-}
+const warnOnPlainHttpBaseUrl = () => {
+	if (
+		BASE_URL.startsWith('http://') &&
+		!['localhost', '127.0.0.1'].some((host) => BASE_URL.includes(`://${host}`)) &&
+		process.env.NODE_ENV === 'production'
+	) {
+		console.warn(
+			`[auth] BASE_URL is ${BASE_URL} (plain HTTP) in production: session cookies ` +
+				`will be issued without the Secure flag. Terminate TLS in front of the app ` +
+				`and set ORIGIN/BETTER_AUTH_URL to the public https:// URL.`,
+		);
+	}
+};
 
 const discordCredentials = () => {
 	const clientId = getSetting('discord.clientId').trim() || serverEnv.DISCORD_CLIENT_ID || '';
@@ -170,25 +172,21 @@ const runtimeKey = (discord: ReturnType<typeof discordCredentials>) => {
 	)}|${getBool('email.events.emailVerification')}|${getBool('auth.registration')}`;
 };
 
-const initialDiscord = discordCredentials();
-const initialStripe = stripeRuntime();
-let cached: { key: string; auth: Auth } = {
-	key: runtimeKey(initialDiscord),
-	auth: buildAuth(initialDiscord, initialStripe),
-};
-
-export let auth = cached.auth;
+let cached: { key: string; auth: Auth } | undefined;
 
 export const getAuth = () => {
 	const discord = discordCredentials();
 	const key = runtimeKey(discord);
 
-	if (cached.key === key) {
-		auth = cached.auth;
-		return auth;
+	if (cached?.key === key) {
+		return cached.auth;
 	}
 
-	auth = buildAuth(discord, stripeRuntime());
+	if (!cached) {
+		warnOnPlainHttpBaseUrl();
+	}
+
+	const auth = buildAuth(discord, stripeRuntime());
 	cached = { key, auth };
 	return auth;
 };
