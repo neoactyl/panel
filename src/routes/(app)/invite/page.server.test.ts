@@ -3,12 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("$app/server", () => ({
-	getRequestEvent: () => {
-		throw new Error("not in a request");
-	}
-}));
-
 import { load } from "./+page.server.ts";
 
 beforeAll(async () => {

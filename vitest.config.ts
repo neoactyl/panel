@@ -11,11 +11,17 @@ export default defineConfig({
 				new URL('./src/lib/server/config/env-private.stub.ts', import.meta.url),
 			),
 			'$app/env': fileURLToPath(new URL('./src/lib/server/config/env.stub.ts', import.meta.url)),
+			'$app/server': fileURLToPath(
+				new URL('./src/lib/server/config/app-server.stub.ts', import.meta.url),
+			),
 		},
 	},
 	test: {
 		include: ['src/**/*.test.ts'],
 		environment: 'node',
+		// Inline superforms so its internal $app/server import goes through
+		// Vite resolution (and the alias above) instead of Node's.
+		server: { deps: { inline: ['sveltekit-superforms'] } },
 		coverage: {
 			provider: 'v8',
 			include: ['src/lib/server/**/*.ts'],

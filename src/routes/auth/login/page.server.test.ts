@@ -1,10 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("$app/server", () => ({
-	getRequestEvent: () => {
-		throw new Error("not in a request");
-	}
-}));
 vi.mock("sveltekit-superforms/server", () => ({
 	superValidate: async () => ({ valid: true, data: {}, errors: {} }),
 	message: (form: unknown) => form
