@@ -532,7 +532,7 @@ const dbOwnedAdapter = (target: Adapter, userId: string): Adapter => {
 	});
 };
 
-const getAdapterForUser = (panelUserId: string): Adapter => {
+const getAdapterForPanelUser = (panelUserId: string): Adapter => {
 	const base = rawAdapter();
 
 	return base.capabilities.accounts.link
@@ -631,5 +631,5 @@ export const getUserAdapter = (userId?: string, panelUserId?: string | null): Ad
 		});
 	}
 
-	return billingGuardAdapter(getAdapterForUser(panelUserId));
+	return billingGuardAdapter(getAdapterForPanelUser(panelUserId));
 };
