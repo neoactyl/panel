@@ -531,7 +531,7 @@ const dbOwnedAdapter = (target: Adapter, userId: string): Adapter => {
 	});
 };
 
-export const getAdapterForUser = (panelUserId: string): Adapter => {
+const getAdapterForUser = (panelUserId: string): Adapter => {
 	const base = rawAdapter();
 
 	return base.capabilities.accounts.link
