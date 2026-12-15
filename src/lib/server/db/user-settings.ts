@@ -11,8 +11,8 @@ export const userSettings = sqliteTable('user_settings', {
     .notNull()
 });
 
-export const getUserSetting = async (userId: string, key: string): Promise<boolean> => {
-  if (key !== 'soundEnabled') return true;
+export const getUserSetting = async (userId: string, key: 'soundEnabled'): Promise<boolean> => {
+  void key;
   
   const rows = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
   if (rows.length === 0) return true;
@@ -20,8 +20,8 @@ export const getUserSetting = async (userId: string, key: string): Promise<boole
   return rows[0]?.soundEnabled ?? true;
 };
 
-export const setUserSetting = async (userId: string, key: string, value: boolean): Promise<void> => {
-  if (key !== 'soundEnabled') return;
+export const setUserSetting = async (userId: string, key: 'soundEnabled', value: boolean): Promise<void> => {
+  void key;
   
   const existing = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
   
