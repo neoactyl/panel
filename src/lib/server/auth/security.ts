@@ -24,6 +24,18 @@ const PROXY_TTL = 6 * 60 * 60 * 1000;
 let vpnLookupFailureLogged = false;
 let loginLockoutFailureLogged = false;
 
+const MAX_SECURITY_CACHE_ENTRIES = 1000;
+
+const evictStaleFailureEntries = (windowMs: number) => {
+	if (failures.size <= MAX_SECURITY_CACHE_ENTRIES) return;
+
+	const cutoff = Date.now() - windowMs;
+	for (const [knownIp, stamps] of failures) {
+		if (stamps.every((at) => at <= cutoff)) failures.delete(knownIp);
+	}
+	if (failures.size > MAX_SECURITY_CACHE_ENTRIES) failures.clear();
+};
+
 export const getClientIp = (event: { getClientAddress: () => string }): string => {
 	try {
 		return normalizeIp(event.getClientAddress());
@@ -82,6 +94,15 @@ export const checkVpnOrProxy = async (
 		};
 
 		vpnLookupFailureLogged = false;
+
+		if (proxyCache.size > MAX_SECURITY_CACHE_ENTRIES) {
+			const sweepAt = Date.now();
+			for (const [cachedIp, entry] of proxyCache) {
+				if (entry.expires <= sweepAt) proxyCache.delete(cachedIp);
+			}
+			if (proxyCache.size > MAX_SECURITY_CACHE_ENTRIES) proxyCache.clear();
+		}
+
 		proxyCache.set(ip, result);
 		return result;
 	} catch (cause) {
@@ -148,6 +169,7 @@ export const assertLoginAllowed = async (ip: string) => {
 	const windowMs = windowMinutes * 60 * 1000;
 	const now = Date.now();
 	const recent = (failures.get(ip) ?? []).filter((at) => now - at < windowMs);
+	evictStaleFailureEntries(windowMs);
 	failures.set(ip, recent);
 
 	let persisted = 0;
@@ -202,6 +224,7 @@ export const recordLoginFailure = (ip: string, email: string) => {
 	const now = Date.now();
 	const recent = (failures.get(ip) ?? []).filter((at) => now - at < windowMs);
 	recent.push(now);
+	evictStaleFailureEntries(windowMs);
 	failures.set(ip, recent);
 
 	logActivity({
