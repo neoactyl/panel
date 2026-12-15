@@ -55,7 +55,7 @@ Server-only modules live under `src/lib/server` and are imported with the `#lib/
 
 The adapter layer is the boundary between the panel and a game hosting backend.
 
-- `src/lib/adapter/sdk.ts` defines the contract: `Adapter`, capabilities, and normalized types such as `Server`, `Node`, `Backup`, and `Schedule`.
+- `src/lib/adapter/sdk.ts` defines the contract types and capabilities; `src/lib/server/panel/base.ts` holds the abstract `Adapter` implementation (authenticated requests, error mapping) that real adapters extend. Normalized types include `Server`, `Node`, `Backup`, and `Schedule`.
 - `src/lib/adapter/client.ts` is the typed browser client used by Svelte components.
 - `src/lib/server/panel/adapter.ts` selects and caches an adapter from panel settings. It also wraps calls with error normalization, activity logging, and per-user ownership checks. Adapters that cannot link panel accounts use the `server_ownership` table so server ids stay bound to Neoactyl users.
 - `src/lib/server/panel/calagopus.ts`, `pterodactyl.ts`, and `mock.ts` are the current implementations.
@@ -63,6 +63,16 @@ The adapter layer is the boundary between the panel and a game hosting backend.
 Adapters declare capabilities so the UI can hide unsupported features. Required methods throw `AdapterError` with a normalized code (`UNAUTHORIZED`, `NOT_FOUND`, `VALIDATION`, `NETWORK`, `UNSUPPORTED`, and so on), which the server logs and the UI can display safely.
 
 See [Adapters](adapters.md) for implementation details.
+
+## Discord
+
+All Discord API interaction is owned by `src/lib/server/discord/`:
+
+- `bot.ts` — the embedded gateway bot (sharding, invite/boost event tracking).
+- `commands.ts` — slash commands.
+- `membership.ts` — linked-account OAuth membership sync and join-for-reward (J4R) claims, including the `DiscordError` codes routes translate.
+
+`src/lib/server/rewards/` owns only payout rules and computation (invite counting, boost reward amounts, reward configuration); it contains no Discord API calls. Membership sync reads reward configuration from `rewards/config.ts` and pays through the billing module.
 
 ## Data layer
 

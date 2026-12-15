@@ -4,7 +4,7 @@ import { getAuth } from '#lib/server/auth/auth.ts';
 import {
 	claimJ4R,
 		syncDiscordMembership
-} from '#lib/server/integrations/discord.ts';
+} from '#lib/server/discord/membership.ts';
 import { getNumber, getSetting } from '#lib/server/config/settings.ts';
 import { actionFailure } from '#lib/server/action-error.ts';
 import type { Actions, PageServerLoad } from './$types';
